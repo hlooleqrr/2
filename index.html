@@ -6514,6 +6514,47 @@ function bankAdminTableSource(id){
     military:[]
   };
 }
+/* R102: personal-debt buyout settlement rules (owner-controlled inside fino99_finance_config). */
+function fino99BuyoutRulesDefaults(){
+  return {minEarlySettlement:5000,lowDebtNoticeEnabled:true,lowDebtNoticeMin:5000,lowDebtNoticeMax:10000,
+    lowDebtNoticeText:'علمًا بأن بعض جهات التمويل قد لا تقبل شراء المديونيات ذات المبالغ المنخفضة، وذلك حسب سياستها التمويلية'};
+}
+function fino99DefaultBankMinSettlement(id){
+  const map={SNB:5000,RAJHI:5000,RIYAD:5000,SAB:5000,ANB:5000,BSF:5000,JAZIRA:5000,BILAD:5000,ENBD:25000,SAIB:50000,ALINMA:5000,GIB:5000};
+  return Object.prototype.hasOwnProperty.call(map,id)?map[id]:0;
+}
+function fino99BuyoutAmountOr(v,fallback){
+  if(v===null||v===undefined||String(v).trim()==='')return fallback;
+  const n=Number(v);
+  return Number.isFinite(n)&&n>=0?n:fallback;
+}
+function normalizeFINOBuyoutRules(raw){
+  const d=fino99BuyoutRulesDefaults(),x=raw&&typeof raw==='object'?raw:{};
+  const text=String(x.lowDebtNoticeText??'').trim();
+  return {
+    minEarlySettlement:fino99BuyoutAmountOr(x.minEarlySettlement,d.minEarlySettlement),
+    lowDebtNoticeEnabled:typeof x.lowDebtNoticeEnabled==='boolean'?x.lowDebtNoticeEnabled:d.lowDebtNoticeEnabled,
+    lowDebtNoticeMin:fino99BuyoutAmountOr(x.lowDebtNoticeMin,d.lowDebtNoticeMin),
+    lowDebtNoticeMax:fino99BuyoutAmountOr(x.lowDebtNoticeMax,d.lowDebtNoticeMax),
+    lowDebtNoticeText:text||d.lowDebtNoticeText
+  };
+}
+function fino99BuyoutRules(){
+  try{return normalizeFINOBuyoutRules(getFINOAdminConfig()?.buyoutRules)}catch(e){return normalizeFINOBuyoutRules(null)}
+}
+function fino99BuyoutMinSettlement(){return fino99BuyoutRules().minEarlySettlement}
+function fino99BuyoutMinSettlementMessage(){
+  return 'يرجى تعديل مبلغ السداد المبكر، بحيث لا يقل عن '+Number(fino99BuyoutMinSettlement()).toLocaleString('en-US')+' ريال';
+}
+function fino99LowDebtNoticeText(amount){
+  const r=fino99BuyoutRules(),n=Number(amount);
+  if(!r.lowDebtNoticeEnabled||!Number.isFinite(n)||n<=0)return '';
+  return n>=r.lowDebtNoticeMin&&n<=r.lowDebtNoticeMax?r.lowDebtNoticeText:'';
+}
+function fino99BankMinSettlement(id){
+  try{return fino99BuyoutAmountOr(getFINOAdminConfig()?.banks?.[id]?.minEarlySettlement,fino99DefaultBankMinSettlement(id))}
+  catch(e){return fino99DefaultBankMinSettlement(id)}
+}
 function buildFINOAdminDefaults(){
   const banks={};
   BANKS.filter(b=>b.id!=='OTHER').forEach(b=>{
@@ -6528,6 +6569,7 @@ function buildFINOAdminDefaults(){
       entityType:'bank',
       buyoutEnabled:tables.general.length>0||tables.military.length>0,
       minSalary:defaultMinSalaryForBank(b.id),
+      minEarlySettlement:fino99DefaultBankMinSettlement(b.id),
       eligibleTypes:defaultEligibilityForBank(b.id),
       tables:{...tables,private:[],retired:[],semiGovernment:[]},
       workEntityNames:[],
@@ -6537,6 +6579,7 @@ function buildFINOAdminDefaults(){
       offerExpiry:term.offerExpiry||'',
       featureEnabled:!!(term.featureTitle||term.featureCopy),
       adminNote:'',
+      adminNoteEnabled:false,
       waiverMonths:Number(term.waiverMonths||0),
       deferMonths:Number(term.deferMonths||0),
       featureTitle:term.featureTitle||'',
@@ -6548,7 +6591,8 @@ function buildFINOAdminDefaults(){
     version:1,
     updatedAt:new Date().toISOString(),
     banks,
-    workEntities:[]
+    workEntities:[],
+    buyoutRules:fino99BuyoutRulesDefaults()
   };
 }
 const FINO99_PREVIOUS_DEFAULTS={"SAB": {"general": [{"min": 10000, "max": 14999, "rate": 2.69}, {"min": 15000, "max": 29999, "rate": 2.59}, {"min": 30000, "max": 49999, "rate": 1.99}, {"min": 50000, "max": null, "rate": 1.79}]}, "RAJHI": {"general": [{"min": 4000, "max": 9999, "rate": 3.69}, {"min": 10000, "max": 14999, "rate": 2.49}, {"min": 15000, "max": 24999, "rate": 1.95}, {"min": 25000, "max": 39999, "rate": 1.59}, {"min": 40000, "max": null, "rate": 1.49}]}, "SNB": {"general": [{"min": 4000, "max": 7000, "rate": 3.75}, {"min": 7001, "max": 10000, "rate": 3.25}, {"min": 10001, "max": 15000, "rate": 2.75}, {"min": 15001, "max": 24999, "rate": 1.99}, {"min": 25000, "max": 45000, "rate": 1.59}, {"min": 45001, "max": 75000, "rate": 1.49}, {"min": 75001, "max": null, "rate": 0.99}], "military": [{"min": 4000, "max": 7000, "rate": 3.99}, {"min": 7001, "max": 9999, "rate": 3.75}, {"min": 10000, "max": 15000, "rate": 2.99}, {"min": 15001, "max": 24999, "rate": 2.49}, {"min": 25000, "max": 45000, "rate": 1.75}, {"min": 45001, "max": 75000, "rate": 1.75}, {"min": 75001, "max": null, "rate": 1.75}]}};
@@ -6559,7 +6603,8 @@ function normalizeFINOAdminConfig(raw){
     version:1,
     updatedAt:raw.updatedAt||new Date().toISOString(),
     banks:{},
-    workEntities:Array.isArray(raw.workEntities)?raw.workEntities:defaults.workEntities
+    workEntities:Array.isArray(raw.workEntities)?raw.workEntities:defaults.workEntities,
+    buyoutRules:normalizeFINOBuyoutRules(raw.buyoutRules)
   };
 
   Object.keys(defaults.banks).forEach(id=>{
@@ -6587,6 +6632,8 @@ function normalizeFINOAdminConfig(raw){
     cfg.banks[id].serviceFeeEnabled=cfg.banks[id].serviceFeeEnabled===true;
     cfg.banks[id].serviceFeeAmount=Math.max(0,Number(cfg.banks[id].serviceFeeAmount)||0);
     cfg.banks[id].adminNote=String(cfg.banks[id].adminNote||'');
+    cfg.banks[id].adminNoteEnabled=cfg.banks[id].adminNoteEnabled===true;
+    cfg.banks[id].minEarlySettlement=fino99BuyoutAmountOr(cfg.banks[id].minEarlySettlement,fino99DefaultBankMinSettlement(id));
     cfg.banks[id].workEntityNames=Array.isArray(cfg.banks[id].workEntityNames)?cfg.banks[id].workEntityNames:[];
     cfg.banks[id].requireWorkEntity=!!cfg.banks[id].requireWorkEntity;
   });
@@ -6618,6 +6665,8 @@ function normalizeFINOAdminConfig(raw){
           offerExpiry:x.offerExpiry||'',
           featureEnabled:typeof x.featureEnabled==='boolean'?x.featureEnabled:!!(x.featureTitle||x.featureCopy),
           adminNote:String(x.adminNote||''),
+          adminNoteEnabled:x.adminNoteEnabled===true,
+          minEarlySettlement:fino99BuyoutAmountOr(x.minEarlySettlement,fino99DefaultBankMinSettlement(id)),
           waiverMonths:Number(x.waiverMonths||0),
           deferMonths:Number(x.deferMonths||0),
           featureTitle:x.featureTitle||'',
@@ -6786,7 +6835,7 @@ function applyFINOAdminConfig(){
       commodityFee:0,
       offerExpiry:entry.offerLimited?(entry.offerExpiry||''):'',
       featureEnabled:!!entry.featureEnabled,
-      adminNote:String(entry.adminNote||''),
+      adminNote:entry.adminNoteEnabled===true?String(entry.adminNote||''):'',
       featureTitle:entry.featureEnabled?(entry.featureTitle||''):'',
       featureCopy:entry.featureEnabled?(entry.featureCopy||''):''
     };
@@ -7040,7 +7089,7 @@ function renderFINOAdmin(){
   if(!main)return;
   if(finoAdminTab==='entities')main.innerHTML=renderFINOAdminEntitiesHtml(cfg);
   else if(finoAdminTab==='backup')main.innerHTML=renderFINOAdminBackupHtml(cfg);
-  else main.innerHTML=renderFINOAdminBankEditorHtml(cfg);
+  else main.innerHTML=renderFINOAdminBankEditorHtml(cfg)+renderFINOAdminBuyoutRulesHtml(cfg);
   window.F99B17Integration?.mountPersonalOwner(main,finoAdminTab==='banks'?finoAdminEditingBankId:null);
 }
 function renderFINOAdminBankList(){
@@ -7117,6 +7166,7 @@ function renderFINOAdminBankEditorHtml(cfg){
           </select>
         </div>
         <div class="admin-field"><label>أقل راتب مؤهل</label><input id="adminBankMinSalary" type="number" min="0" value="${Number(b.minSalary||0)}"></div>
+        <div class="admin-field"><label>أقل مبلغ سداد مبكر لهذا البنك (ريال)</label><input id="adminBankMinEarlySettlement" type="number" min="0" value="${Number(fino99BuyoutAmountOr(b.minEarlySettlement,fino99DefaultBankMinSettlement(b.id)))}"></div>
         <div class="admin-field"><label>تفعيل شراء المديونية</label>
           <select id="adminBankBuyoutEnabled"><option value="1" ${b.buyoutEnabled?'selected':''}>مفعّل</option><option value="0" ${!b.buyoutEnabled?'selected':''}>موقوف</option></select>
         </div>
@@ -7196,6 +7246,9 @@ function renderFINOAdminBankEditorHtml(cfg){
       <div class="admin-field" style="margin-top:8px"><label>وصف الميزة</label><textarea id="adminFeatureCopy" ${b.featureEnabled?'':'disabled'}>${escapeFINOAdminHtml(b.featureCopy||'')}</textarea></div>
       <div class="${b.featureEnabled?'':'admin-feature-off'}" id="adminFeatureOffNote">${b.featureEnabled?'':'الميزة مطفأة حاليًا ولن تظهر للعميل في الترشيح أو الرسائل.'}</div>
 
+      <div class="admin-field" style="margin-top:10px"><label>تنويه هذا البنك</label>
+        <select id="adminBankNoteEnabled"><option value="0" ${b.adminNoteEnabled!==true?'selected':''}>مطفأ — لا يظهر للعميل</option><option value="1" ${b.adminNoteEnabled===true?'selected':''}>مفعّل</option></select>
+      </div>
       <div class="admin-field" style="margin-top:10px">
         <label>ملاحظة خاصة بهذا البنك (اختياري)</label>
         <textarea id="adminBankNote" placeholder="مثال: لابد من تثبيت الراتب ونزول الراتب">${escapeFINOAdminHtml(b.adminNote||'')}</textarea>
@@ -7232,6 +7285,49 @@ function renderFINOAdminBankEditorHtml(cfg){
     </div>
   `;
 }
+function renderFINOAdminBuyoutRulesHtml(cfg){
+  const r=normalizeFINOBuyoutRules(cfg?.buyoutRules);
+  return `
+    <div class="admin-card" id="adminBuyoutRulesCard">
+      <div class="admin-card-title"><b>ضوابط السداد المبكر — شراء مديونية التمويل الشخصي</b><small>عامة لجميع البنوك، وتُحفظ في المركزية.</small></div>
+      <div class="admin-grid">
+        <div class="admin-field"><label>الحد الأدنى العام لمبلغ السداد المبكر (ريال)</label><input id="adminBuyoutMinSettlement" type="number" min="0" value="${Number(r.minEarlySettlement)}"></div>
+        <div class="admin-field"><label>تنويه المديونيات المنخفضة</label>
+          <select id="adminLowDebtNoticeEnabled"><option value="1" ${r.lowDebtNoticeEnabled?'selected':''}>مفعّل</option><option value="0" ${!r.lowDebtNoticeEnabled?'selected':''}>مطفأ</option></select>
+        </div>
+        <div class="admin-field"><label>يظهر التنويه من مبلغ (ريال)</label><input id="adminLowDebtNoticeMin" type="number" min="0" value="${Number(r.lowDebtNoticeMin)}"></div>
+        <div class="admin-field"><label>إلى مبلغ (ريال) شاملًا</label><input id="adminLowDebtNoticeMax" type="number" min="0" value="${Number(r.lowDebtNoticeMax)}"></div>
+      </div>
+      <div class="admin-field" style="margin-top:8px"><label>نص التنويه</label><textarea id="adminLowDebtNoticeText">${escapeFINOAdminHtml(r.lowDebtNoticeText)}</textarea></div>
+      <div class="admin-inline-actions">
+        <button type="button" class="admin-primary" onclick="saveFINOAdminBuyoutRules()">حفظ الضوابط العامة</button>
+      </div>
+    </div>
+  `;
+}
+function syncFINOAdminBuyoutRulesIntoMemory(){
+  const cfg=getFINOAdminConfig();
+  const minEl=document.getElementById('adminBuyoutMinSettlement');
+  if(!cfg||!minEl)return null;
+  const current=normalizeFINOBuyoutRules(cfg.buyoutRules);
+  cfg.buyoutRules=normalizeFINOBuyoutRules({
+    minEarlySettlement:fino99BuyoutAmountOr(minEl.value,current.minEarlySettlement),
+    lowDebtNoticeEnabled:(document.getElementById('adminLowDebtNoticeEnabled')?.value??(current.lowDebtNoticeEnabled?'1':'0'))==='1',
+    lowDebtNoticeMin:fino99BuyoutAmountOr(document.getElementById('adminLowDebtNoticeMin')?.value,current.lowDebtNoticeMin),
+    lowDebtNoticeMax:fino99BuyoutAmountOr(document.getElementById('adminLowDebtNoticeMax')?.value,current.lowDebtNoticeMax),
+    lowDebtNoticeText:document.getElementById('adminLowDebtNoticeText')?.value??current.lowDebtNoticeText
+  });
+  return cfg.buyoutRules;
+}
+async function saveFINOAdminBuyoutRules(){
+  const r=syncFINOAdminBuyoutRulesIntoMemory();
+  if(!r)return;
+  if(r.lowDebtNoticeMin>r.lowDebtNoticeMax){alert('بداية نطاق التنويه يجب ألا تتجاوز نهايته.');return;}
+  if(await saveFINOAdminConfig(getFINOAdminConfig())){
+    const card=document.getElementById('adminBuyoutRulesCard');
+    if(card)card.outerHTML=renderFINOAdminBuyoutRulesHtml(getFINOAdminConfig());
+  }
+}
 function adminDateToInput(v){
   const s=String(v||'').trim();
   const m=s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
@@ -7259,6 +7355,7 @@ function collectFINOAdminRates(tableName){
 }
 function syncFINOAdminEditorIntoMemory(){
   const cfg=getFINOAdminConfig();
+  syncFINOAdminBuyoutRulesIntoMemory();
   const b=cfg.banks?.[finoAdminEditingBankId];
   if(!b)return null;
 
@@ -7266,6 +7363,8 @@ function syncFINOAdminEditorIntoMemory(){
   b.short=document.getElementById('adminBankShort')?.value.trim()||'';
   b.entityType=document.getElementById('adminBankEntityType')?.value||'bank';
   b.minSalary=Math.max(0,Number(document.getElementById('adminBankMinSalary')?.value||0));
+  const minSettlementEl=document.getElementById('adminBankMinEarlySettlement');
+  if(minSettlementEl)b.minEarlySettlement=fino99BuyoutAmountOr(minSettlementEl.value,fino99BuyoutAmountOr(b.minEarlySettlement,fino99DefaultBankMinSettlement(b.id)));
   b.buyoutEnabled=document.getElementById('adminBankBuyoutEnabled')?.value==='1';
   b.eligibleTypes=Array.from(document.querySelectorAll('[data-admin-eligible]:checked')).map(x=>x.dataset.adminEligible);
   b.useMilitaryTable=!!document.getElementById('adminUseMilitaryTable')?.checked;
@@ -7286,6 +7385,8 @@ function syncFINOAdminEditorIntoMemory(){
   b.featureTitle=document.getElementById('adminFeatureTitle')?.value.trim()||'';
   b.featureCopy=document.getElementById('adminFeatureCopy')?.value.trim()||'';
   b.adminNote=document.getElementById('adminBankNote')?.value.trim()||'';
+  const noteEnabledEl=document.getElementById('adminBankNoteEnabled');
+  if(noteEnabledEl)b.adminNoteEnabled=noteEnabledEl.value==='1';
   b.commodityFeeEnabled=document.getElementById('adminCommodityFeeEnabled')?.value==='1';
   b.commodityFeePercent=Math.max(0,Math.min(5,Number(document.getElementById('adminCommodityFeePercent')?.value||0)));
   b.additionalFeeEnabled=document.getElementById('adminAdditionalFeeEnabled')?.value==='1';
@@ -7335,6 +7436,7 @@ function copyFINOAdminBankSettings(){
 
   target.buyoutEnabled=source.buyoutEnabled;
   target.minSalary=source.minSalary;
+  target.minEarlySettlement=fino99BuyoutAmountOr(source.minEarlySettlement,fino99DefaultBankMinSettlement(source.id));
   target.eligibleTypes=cloneAdminValue(source.eligibleTypes||[]);
   target.tables=cloneAdminValue(source.tables||{general:[],military:[]});
   target.useMilitaryTable=!!source.useMilitaryTable;
@@ -7346,6 +7448,7 @@ function copyFINOAdminBankSettings(){
   target.featureTitle=source.featureTitle||'';
   target.featureCopy=source.featureCopy||'';
   target.adminNote=source.adminNote||'';
+  target.adminNoteEnabled=source.adminNoteEnabled===true;
   target.waiverMonths=Number(source.waiverMonths||0);
   target.deferMonths=Number(source.deferMonths||0);
 
@@ -7411,7 +7514,7 @@ function startAddFINOAdminBank(){
     buyoutEnabled:false,minSalary:0,
     eligibleTypes:['government','semiGovernment','military','private','retired'],
     tables:{general:[],military:[]},useMilitaryTable:false,
-    offerLimited:false,offerExpiry:'',featureEnabled:false,adminNote:'',waiverMonths:0,deferMonths:0,
+    offerLimited:false,offerExpiry:'',featureEnabled:false,adminNote:'',adminNoteEnabled:false,minEarlySettlement:0,waiverMonths:0,deferMonths:0,
     featureTitle:'',featureCopy:''
   };
   finoAdminEditingBankId=id;
@@ -9873,7 +9976,10 @@ function submitFINOPortalInput(){
   }
   if(step==='buyout_settlement'){
     const n=portalParseNumber(raw);if(!(n>0)){portalAssistant('اكتب مبلغ السداد المبكر رقم فقط.');return}
+    if(n<fino99BuyoutMinSettlement()){portalAdd('assistant',portalEsc(fino99BuyoutMinSettlementMessage()));return}
     finoPortal.data.settlement=n;finoPortal.step='buyout_external';
+    const lowDebtNotice=fino99LowDebtNoticeText(n);
+    if(lowDebtNotice)portalAdd('assistant','<div class="portal-note">'+portalEsc(lowDebtNotice)+'</div>');
     portalAssistant('كم الالتزامات الشهرية الأخرى غير التمويل الشخصي؟ إذا ما فيه اكتب 0.');
     setPortalInput(true,'اكتب 0 إذا ما فيه','number');return;
   }
@@ -10282,12 +10388,14 @@ async function createFINOPortalCompactPngBlob(){
   const early=Number(finoPortal.data.settlement||0);
   const note=getClientCustomNote();
   const feesOn=includeServiceFees();
+  const lowDebtNotice=fino99LowDebtNoticeText(early);
+  const lowDebtExtra=lowDebtNotice?78:0;
 
   // 1080x1200: mobile-friendly, sharp, no later enlargement.
   const canvas=document.createElement('canvas');
-  canvas.width=1080;canvas.height=1200;
+  canvas.width=1080;canvas.height=1200+lowDebtExtra;
   const ctx=canvas.getContext('2d',{alpha:false});
-  ctx.fillStyle='#ffffff';ctx.fillRect(0,0,1080,1200);
+  ctx.fillStyle='#ffffff';ctx.fillRect(0,0,1080,1200+lowDebtExtra);
   ctx.direction='rtl';ctx.textAlign='right';ctx.textBaseline='alphabetic';
 
   // Header
@@ -10337,6 +10445,11 @@ async function createFINOPortalCompactPngBlob(){
     ctx.fillStyle='#8a5b00';ctx.font='900 14px Cairo,Arial,sans-serif';
     drawWrappedArabic(ctx,`ملاحظة: ${note}`,990,y+27,870,22,2);y+=78;
   }
+  if(lowDebtNotice){
+    canvasRoundRect(ctx,60,y,960,68,12,'#fff8f3','#ecd7b7');
+    ctx.fillStyle='#8a5b00';ctx.font='900 14px Cairo,Arial,sans-serif';
+    drawWrappedArabic(ctx,lowDebtNotice,990,y+27,870,22,2);y+=78;
+  }
   if(feesOn){
     canvasRoundRect(ctx,60,y,960,70,12,'#f7fbfe','#d7e7f1');
     ctx.fillStyle='#073b67';ctx.font='900 14px Cairo,Arial,sans-serif';
@@ -10362,7 +10475,7 @@ async function createFINOPortalCompactPngBlob(){
     ctx.textAlign='right';
   }catch(e){}
 
-  const usedBottom=Math.min(1200,Math.max(980,y+180));
+  const usedBottom=Math.min(1200+lowDebtExtra,Math.max(980,y+180));
   const outputWidth=900;
   const outputHeight=Math.round(usedBottom*(outputWidth/1080));
   const out=document.createElement('canvas');
@@ -10388,12 +10501,14 @@ async function createFINOPortalDetailedPngBlob(){
   const external=Number(finoPortal.data.external||document.getElementById('externalObligations')?.value||0);
   const note=getClientCustomNote();
   const feesOn=includeServiceFees();
+  const lowDebtNotice=fino99LowDebtNoticeText(early);
+  const lowDebtExtra=lowDebtNotice?82:0;
 
   // Dense mobile card: 1080 logical pixels, direct PNG, no blur-producing resize.
   const canvas=document.createElement('canvas');
-  canvas.width=1080;canvas.height=1800;
+  canvas.width=1080;canvas.height=1800+lowDebtExtra;
   const ctx=canvas.getContext('2d',{alpha:false});
-  ctx.fillStyle='#fff';ctx.fillRect(0,0,1080,1800);
+  ctx.fillStyle='#fff';ctx.fillRect(0,0,1080,1800+lowDebtExtra);
   ctx.direction='rtl';ctx.textAlign='right';ctx.textBaseline='alphabetic';
 
   ctx.fillStyle='#073b67';ctx.font='900 42px Cairo,Arial,sans-serif';ctx.fillText('FINO99',1010,60);
@@ -10460,6 +10575,11 @@ canvasRoundRect(ctx,60,420,960,144,20,'#eef8fd','#b9dce9');
     ctx.fillStyle='#8a5b00';ctx.font='900 14px Cairo,Arial,sans-serif';
     drawWrappedArabic(ctx,`ملاحظة: ${note}`,990,y+28,870,22,2);y+=82;
   }
+  if(lowDebtNotice){
+    canvasRoundRect(ctx,60,y,960,72,12,'#fff8f3','#ead6a5');
+    ctx.fillStyle='#8a5b00';ctx.font='900 14px Cairo,Arial,sans-serif';
+    drawWrappedArabic(ctx,lowDebtNotice,990,y+28,870,22,2);y+=82;
+  }
   if(best.commodityEnabled){
     canvasRoundRect(ctx,60,y,960,72,12,'#fff7f7','#efcaca');
     ctx.fillStyle='#a12626';ctx.font='900 13px Cairo,Arial,sans-serif';
@@ -10488,7 +10608,7 @@ canvasRoundRect(ctx,60,420,960,144,20,'#eef8fd','#b9dce9');
   }catch(e){}
   y+=170;
 
-  const h=Math.min(1680,Math.max(1220,y));
+  const h=Math.min(1680+lowDebtExtra,Math.max(1220,y));
   const outputWidth=900;
   const outputHeight=Math.round(h*(outputWidth/1080));
   const out=document.createElement('canvas');out.width=outputWidth;out.height=outputHeight;
@@ -10889,7 +11009,7 @@ async function createFINOPortalNewBank(){
     buyoutEnabled:false,minSalary:0,
     eligibleTypes:['government','semiGovernment','military','private','retired'],
     tables:{general:[],military:[]},useMilitaryTable:false,
-    offerLimited:false,offerExpiry:'',featureEnabled:false,adminNote:'',
+    offerLimited:false,offerExpiry:'',featureEnabled:false,adminNote:'',adminNoteEnabled:false,minEarlySettlement:0,
     waiverMonths:0,deferMonths:0,featureTitle:'',featureCopy:''
   };
   if(!await saveFINOAdminConfig(cfg))return;
@@ -11292,7 +11412,7 @@ async function confirmFINOAIUpdate(){
   if(typeof u.feature_enabled==='boolean')entry.featureEnabled=u.feature_enabled;
   if(u.feature_title!==undefined)entry.featureTitle=u.feature_title||'';
   if(u.feature_copy!==undefined)entry.featureCopy=u.feature_copy||'';
-  if(u.admin_note!==undefined)entry.adminNote=u.admin_note||'';
+  if(u.admin_note!==undefined){entry.adminNote=u.admin_note||'';entry.adminNoteEnabled=!!entry.adminNote;}
   entry.buyoutEnabled=true;
   if(await saveFINOAdminConfig(cfg)){
     finoAIState.pendingUpdate=null;
@@ -14137,6 +14257,12 @@ function assessBankEligibility(finance,earlySettlement){
   const cash=Number(finance.cashAfterDebt||0);
   const debt=Number(earlySettlement||0);
 
+  // R102: الحد الأدنى لمبلغ السداد المبكر الخاص بكل بنك (من المركزية).
+  const bankMinSettlement=fino99BankMinSettlement(finance.key);
+  if(bankMinSettlement>0&&debt<bankMinSettlement){
+    return {eligible:false,warning:'',reason:'مبلغ السداد المبكر أقل من الحد الأدنى المعتمد لهذه الجهة ('+bankMinSettlement.toLocaleString('en-US')+' ريال).'};
+  }
+
   // إذا لم يتبق أي فائض بعد جميع الرسوم والضريبة ورسوم فرق السلعة والسداد.
   if(cash<=0){
     return {
@@ -14183,16 +14309,17 @@ function assessBankEligibility(finance,earlySettlement){
   }
 
   // بقية البنوك:
-  // أقل من 6,000 ريال = رفض.
-  if(cash<6000){
+  // أقل من 6,000 ريال = رفض (بنك الرياض: أقل من 5,000 ريال).
+  const fixedMinCash=finance.key==='RIYAD'?5000:6000;
+  if(cash<fixedMinCash){
     return {
       eligible:false,
       warning:'',
-      reason:'صافي الكاش بعد خصم الرسوم والضريبة ورسوم فرق السلعة والسداد المبكر أقل من 6,000 ريال، ولذلك لا يحقق الحد المطلوب.'
+      reason:'صافي الكاش بعد خصم الرسوم والضريبة ورسوم فرق السلعة والسداد المبكر أقل من '+fixedMinCash.toLocaleString('en-US')+' ريال، ولذلك لا يحقق الحد المطلوب.'
     };
   }
 
-  // من 6,000 وأقل من 10,000 ريال:
+  // من الحد الأدنى وأقل من 10,000 ريال:
   // لا نستبعد البنك، لكن نظهر تنبيه احتمال الرفض.
   let warning='';
   if(cash<10000){
@@ -14262,6 +14389,10 @@ async function calculate(v32Options={}){
   }
   if(!earlySettlement||earlySettlement<=0){
     alert('أدخل مبلغ السداد المبكر للمديونية الحالية');
+    return false;
+  }
+  if(earlySettlement<fino99BuyoutMinSettlement()){
+    alert(fino99BuyoutMinSettlementMessage());
     return false;
   }
 
@@ -14702,6 +14833,8 @@ function renderResults(salary,earlySettlement,externalObligations,out){
   const c=document.getElementById('results');
   const resultName=cleanClientName(clientName);
   const resultGreeting=resultName?`<div class="personal-greeting">${personalizedGreeting().replace(/[☀️🌤️🌙✨]/g,'').trim()} • هذه نتيجة ترشيحك الآن</div>`:'';
+  const lowDebtNotice=fino99LowDebtNoticeText(earlySettlement);
+  const lowDebtNoticeHtml=lowDebtNotice?`<div class="bank-policy-warning">${escapeFINOAdminHtml(lowDebtNotice)}</div>`:'';
 
   if(!out.length){
     c.innerHTML=`
@@ -14712,6 +14845,7 @@ function renderResults(salary,earlySettlement,externalObligations,out){
         <p>حسب البيانات المدخلة، إما أن الالتزامات الحالية لا تسمح بتمويل مناسب، أو أن مبلغ المديونية أعلى من التمويل المتاح، أو أن الفائض بعد السداد لا يحقق الحد المطلوب لبعض جهات التمويل. انتظر وجرّب معنا من فترة لفترة؛ لعل يظهر لك عرض أفضل.</p>
         <strong>0506214458</strong>
       </div>
+      ${lowDebtNoticeHtml}
       ${expiredOfferSummaryHtml(out)}`;
     return;
   }
@@ -14777,6 +14911,7 @@ function renderResults(salary,earlySettlement,externalObligations,out){
     ${best.offerExpiry?`<div class="offer-expiry-notice">⏳ هذا العرض محدد حتى تاريخ <b>${best.offerExpiry}</b> • تطبق الشروط والأحكام.</div>`:''}
 
     ${best.policyWarning?`<div class="bank-policy-warning">${best.policyWarning}</div>`:''}
+    ${lowDebtNoticeHtml}
 
     <div class="finance-details">
       <div class="finance-detail key"><small>القسط الشهري المحتسب</small><b>${money(best.installment)}</b></div>
@@ -14993,6 +15128,7 @@ function openSubscriberInquiry(){
   const earlySettlement=Number(document.getElementById('earlySettlement')?.value||0);
   const externalObligations=Number(document.getElementById('externalObligations')?.value||0);
   const selectedRank=(Number(selectedResultIndex)||0)+1;
+  const lowDebtNotice=fino99LowDebtNoticeText(earlySettlement);
 
   let msg='السلام عليكم، لدي استفسار';
 
@@ -15026,7 +15162,7 @@ ${best.offerExpiry?`⏳ العرض محدد حتى تاريخ: ${best.offerExpir
 🧾 ضريبة الرسوم الإدارية: ${englishMoneyExact(best.adminVat)}
 ${best.commodityEnabled?`🧾 رسوم فرق السلعة: ${englishMoneyExact(best.commodityFee)}`:'🧾 رسوم فرق السلعة: غير محتسبة في هذه الحسبة'}
 
-${best.featureEnabled&&best.featureTitle?`⭐ ميزة البنك: ${best.featureTitle}\n`:''}${best.adminNote?`📌 ملاحظة البنك: ${best.adminNote}\n`:''}${customerType==='military'?`🔴 تنويه للعسكري: ${clientMilitaryNotice()}\n`:''}${customerType==='private'?`🔴 تنويه القطاع الخاص: ${clientPrivateNotice()}\n`:''}
+${best.featureEnabled&&best.featureTitle?`⭐ ميزة البنك: ${best.featureTitle}\n`:''}${best.adminNote?`📌 ملاحظة البنك: ${best.adminNote}\n`:''}${lowDebtNotice?`⚠️ ${lowDebtNotice}\n`:''}${customerType==='military'?`🔴 تنويه للعسكري: ${clientMilitaryNotice()}\n`:''}${customerType==='private'?`🔴 تنويه القطاع الخاص: ${clientPrivateNotice()}\n`:''}
 أرغب في التأكد من الحسبة ومعرفة التفاصيل.`;
   }
 
@@ -15475,6 +15611,7 @@ function sendWhatsToClient(){
   const externalObligations=Number(document.getElementById('externalObligations').value||0);
   const advice=cashAdvice(best,earlySettlement).replace(/^النصيحة:\s*/,'');
   const lowSurplus=best.cashAfterDebt<10000 && best.key!=='RAJHI' && best.key!=='SNB';
+  const lowDebtNotice=fino99LowDebtNoticeText(earlySettlement);
 
   const msg=`${greetingSaudi()}
 
@@ -15497,7 +15634,7 @@ ${best.offerExpiry?`⏳ العرض محدد حتى تاريخ: ${best.offerExpir
 
 💵 *صافي الكاش المتوقع بعد سداد المديونية*
 *${englishMoney(best.cashAfterDebt)}*
-${lowSurplus?'⚠️ معليش تنبيه: الصافي منخفض وقد يتم رفض الطلب بسبب انخفاضه حسب سياسة البنك.\n':''}💡 إرشاد: ${advice}
+${lowSurplus?'⚠️ معليش تنبيه: الصافي منخفض وقد يتم رفض الطلب بسبب انخفاضه حسب سياسة البنك.\n':''}${lowDebtNotice?`⚠️ ${lowDebtNotice}\n`:''}💡 إرشاد: ${advice}
 
 📌 تفاصيل العرض
 • إجمالي التمويل مع الأرباح: ${englishMoney(best.grossWithProfit)}
@@ -15553,6 +15690,8 @@ async function createDetailedResultPngBlob(){
   const customNote=getClientCustomNote();
   const advice=cashAdvice(best,earlySettlement).replace(/^النصيحة:\s*/,'');
   const durationText=`${best.actualPayments} شهر${best.waiverMonths>0?` فعليًا من مدة ${best.baseTermMonths} شهر`:''}`;
+  const lowDebtNotice=fino99LowDebtNoticeText(earlySettlement);
+  const lowDebtExtra=lowDebtNotice?98:0;
 
   /*
     نرسم البطاقة أولاً على مقاس منطقي كامل حتى لا ينقص أي جزء من الأسفل،
@@ -15560,11 +15699,11 @@ async function createDetailedResultPngBlob(){
   */
   const canvas=document.createElement('canvas');
   canvas.width=1080;
-  canvas.height=2070;
+  canvas.height=2070+lowDebtExtra;
 
   const ctx=canvas.getContext('2d');
   ctx.fillStyle='#ffffff';
-  ctx.fillRect(0,0,1080,2070);
+  ctx.fillRect(0,0,1080,2070+lowDebtExtra);
   ctx.direction='rtl';
   ctx.textAlign='right';
   ctx.textBaseline='alphabetic';
@@ -15735,6 +15874,14 @@ canvasRoundRect(ctx,70,470,940,105,16,'#fffafa','#efcaca');
     y+=98;
   }
 
+  if(lowDebtNotice){
+    canvasRoundRect(ctx,70,y,940,82,15,'#fffaf0','#ead6a5');
+    ctx.fillStyle='#805b12';
+    ctx.font='900 16px Cairo, Arial, sans-serif';
+    drawWrappedArabic(ctx,lowDebtNotice,980,y+30,850,26,2);
+    y+=98;
+  }
+
   if(customNote){
     canvasRoundRect(ctx,70,y,940,82,15,'#fffafa','#efcaca');
     ctx.fillStyle='#a12626';
@@ -15849,7 +15996,7 @@ canvasRoundRect(ctx,70,470,940,105,16,'#fffafa','#efcaca');
     no extra white area at the bottom, while preserving the exact
     content, colors, typography, and proportions.
   */
-  const contentBottom=Math.min(2040,Math.max(1180,y+205));
+  const contentBottom=Math.min(2040+lowDebtExtra,Math.max(1180,y+205));
   const outputWidth=720;
   const scale=outputWidth/1080;
   const outputHeight=Math.ceil(contentBottom*scale);
@@ -16502,10 +16649,11 @@ async function createResultPngBlob(){
   const earlySettlement=Number(document.getElementById('earlySettlement').value);
   const externalObligations=Number(document.getElementById('externalObligations').value||0);
   const advice=cashAdvice(best,earlySettlement);
+  const lowDebtNotice=fino99LowDebtNoticeText(earlySettlement);
 
   const canvas=document.createElement('canvas');
   canvas.width=1080;
-  canvas.height=1620;
+  canvas.height=1620+(lowDebtNotice?88:0);
   const ctx=canvas.getContext('2d');
 
   ctx.fillStyle='#ffffff';
@@ -16591,7 +16739,13 @@ const showImpact=includeObligationImpactForClient()&&best.obligationImpact&&best
     980,adviceY+90,850,38,3);
 
   // Permanent legal notice
-  const footerShift=showImpact?110:0;
+  const impactShift=showImpact?110:0;
+  if(lowDebtNotice){
+    canvasRoundRect(ctx,70,1040+impactShift,940,70,18,'#fffaf0','#ecd7b7');
+    ctx.fillStyle='#8a5b00';ctx.font='900 17px Cairo,Arial,sans-serif';
+    drawWrappedArabic(ctx,lowDebtNotice,980,1040+impactShift+30,850,26,2);
+  }
+  const footerShift=impactShift+(lowDebtNotice?88:0);
   const legalY=1040+footerShift;
   canvasRoundRect(ctx,70,legalY,940,145,18,'#fffafa','#efd1d1');
   ctx.fillStyle='#8f2929';ctx.font='900 15px Cairo,Arial,sans-serif';
@@ -21318,18 +21472,20 @@ function drawEditor(target){if(!target)return;target.replaceChildren();const p=s
  redrawFields();updatePreview();
  const tools=el('div','f24-actions');tools.append(button('حفظ القالب لجميع الأجهزة',async()=>{try{const next={version:studio.version,default:{...studio.default},packages:{...studio.packages}};if(selectedPackage==='default')next.default=current();else next.packages[selectedPackage]=current();toast('جاري حفظ القالب في المركزية...');const x=await admin('f99v24_admin_save_studio',{p_value:next,p_expected_version:studio.version});const check=await refreshStudio();if(check.version!==x.version)throw Error('تعذر التحقق من الإصدار الجديد');toast('تم الحفظ في المركزية — الإصدار '+check.version);drawEditor(target)}catch(e){toast('لم يكتمل الحفظ: '+e.message,true)}}));
  tools.append(button('تنزيل صورة مثال',async()=>{try{const b=await makePNG(current(),example());download(b,'FINO99-STUDIO-PREVIEW.png')}catch(e){toast(e.message,true)}},'f24-muted'));
- tools.append(button('تنزيل آخر نتيجة حقيقية',async()=>{try{const b=await makePNG(current(),drawingData(current(),false));download(b,'FINO99-RESULT.png')}catch(e){toast(e.message,true)}},'f24-muted'));
+ tools.append(button('تنزيل آخر نتيجة حقيقية',async()=>{try{const b=await makePNG(current(),drawingData(current(),false),lowDebtNoticeNow());download(b,'FINO99-RESULT.png')}catch(e){toast(e.message,true)}},'f24-muted'));
  form.append(tools)
 }
 function download(blob,name){const a=document.createElement('a');const url=URL.createObjectURL(blob);a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)}
+function lowDebtNoticeNow(){try{return typeof fino99LowDebtNoticeText==='function'?fino99LowDebtNoticeText(Number(document.getElementById('earlySettlement')?.value||0)):''}catch(e){return ''}}
 function rounded(ctx,x,y,w,h,r,fill,stroke){ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.stroke()}}
 function fitText(ctx,value,x,y,maxWidth,font){ctx.font=font;let str=String(value??'');while(str.length>3&&ctx.measureText(str).width>maxWidth)str=str.slice(0,-2)+'…';ctx.fillText(str,x,y)}
 function drawCell(ctx,x,y,w,h,label,value,accent){rounded(ctx,x,y,w,h,13,'#fff','#d9e4ed');ctx.fillStyle='#627b8a';ctx.textAlign='right';fitText(ctx,label,x+w-17,y+25,w-34,'700 18px Cairo,Arial');ctx.fillStyle=accent;fitText(ctx,value,x+w-17,y+66,w-34,'900 27px Cairo,Arial')}
-async function makePNG(raw,data){const cfg=normalize(raw),items=(data||[]).slice(0,cfg.offers);if(!items.length)throw Error('لا توجد ترشيحات متاحة.');const visible=cfg.fields.filter(k=>k!==cfg.hero);const cols=2;const tileRows=Math.ceil(visible.length/cols);const cardH=204+tileRows*101+20;const h=180+items.length*(cardH+20)+126;
+async function makePNG(raw,data,notice){const cfg=normalize(raw),items=(data||[]).slice(0,cfg.offers);if(!items.length)throw Error('لا توجد ترشيحات متاحة.');const visible=cfg.fields.filter(k=>k!==cfg.hero);const cols=2;const tileRows=Math.ceil(visible.length/cols);const cardH=204+tileRows*101+20;const noticeH=notice?90:0;const h=180+items.length*(cardH+20)+126+noticeH;
  const canvas=document.createElement('canvas');canvas.width=1080;canvas.height=h;const ctx=canvas.getContext('2d',{alpha:false});ctx.direction='rtl';ctx.textAlign='right';ctx.fillStyle=cfg.background;ctx.fillRect(0,0,1080,h);
  rounded(ctx,0,0,1080,13,0,cfg.accent);ctx.fillStyle=cfg.accent;fitText(ctx,'FINO99',1018,73,920,'900 53px Cairo,Arial');fitText(ctx,cfg.title,1018,121,920,'900 31px Cairo,Arial');ctx.fillStyle='#668095';fitText(ctx,new Date().toLocaleDateString('ar-SA',{timeZone:'Asia/Riyadh'}),1018,158,840,'600 18px Cairo,Arial');
  let y=190;items.forEach((o,i)=>{rounded(ctx,45,y,990,cardH,22,'#f7fafd','#d7e6ed');ctx.fillStyle=cfg.accent;fitText(ctx,'الترشيح '+(i+1)+' • '+(o.name||'البنك'),1004,y+41,915,'900 30px Cairo,Arial');ctx.fillStyle='#638091';fitText(ctx,LABELS[cfg.hero],992,y+91,890,'800 22px Cairo,Arial');ctx.fillStyle=cfg.accent;fitText(ctx,valueText(o,cfg.hero),992,y+160,880,`900 ${cfg.hero_font+8}px Cairo,Arial`);
  let iy=y+190;visible.forEach((k,j)=>{const col=j%2,row=Math.floor(j/2);const x=col===0?552:76;drawCell(ctx,x,iy+row*101,450,91,LABELS[k],valueText(o,k),cfg.accent)});y+=cardH+20});
+ if(notice){rounded(ctx,45,y,990,72,16,'#fffaf0','#ead6a5');ctx.fillStyle='#805b12';ctx.font='800 18px Cairo,Arial';drawWrappedArabic(ctx,notice,1004,y+30,930,26,2)}
  ctx.fillStyle='#536c7a';ctx.font='600 20px Cairo,Arial';const txt=cfg.note||DEFAULT.note;const words=txt.split(/\s+/);let line='',ly=h-100;for(const word of words){if(ctx.measureText(line+' '+word).width>960){ctx.fillText(line,1016,ly);ly+=28;line=word}else line+=(line?' ':'')+word}if(line)ctx.fillText(line,1016,ly);ctx.fillStyle=cfg.accent;ctx.font='800 17px Cairo,Arial';ctx.fillText('FINO99 • عرض إرشادي',1016,h-27);
  return await new Promise((resolve,reject)=>canvas.toBlob(x=>x?resolve(x):reject(Error('تعذر إنشاء الصورة')),'image/png'))
 }
@@ -21337,9 +21493,9 @@ window.F99V24GetExportFor=async(kind)=>{
   await refreshStudio();const cfg=config();
   if(kind==='compact'&&cfg.apply_compact!==true)return null;
   if(kind==='detailed'&&cfg.apply_detailed!==true)return null;
-  return await makePNG(cfg,drawingData(cfg,false));
+  return await makePNG(cfg,drawingData(cfg,false),lowDebtNoticeNow());
 };
-window.F99V24DownloadResults=async()=>{try{await refreshStudio();const cfg=config();const b=await makePNG(cfg,drawingData(cfg,false));download(b,'FINO99-'+Date.now()+'-offers.png')}catch(e){alert(e.message)}};
+window.F99V24DownloadResults=async()=>{try{await refreshStudio();const cfg=config();const b=await makePNG(cfg,drawingData(cfg,false),lowDebtNoticeNow());download(b,'FINO99-'+Date.now()+'-offers.png')}catch(e){alert(e.message)}};
 function installResultButton(){const c=$('results');if(!c)return;let b=$('f24-export-real');if(!b){b=button('تنزيل صورة الترشيحات بتصميم الباقة',()=>window.F99V24DownloadResults());b.id='f24-export-real';b.classList.add('f24-export');c.parentElement?.append(b)}b.hidden=!getClientPayload().length}
 function launchCardTools(){if(typeof renderResults==='function'){
  const was=renderResults;renderResults=function(...args){const v=was.apply(this,args);installResultButton();return v}}
@@ -22635,8 +22791,11 @@ document.addEventListener('click',e=>{if(e.target.closest('#f31-desk .f31-nav'))
    const fixedFees=additionalFee+serviceFee;
    const result=window.F99V32Math?.reduceFinance({maxMonthly:monthlyCap,months,annualFlatRate:sc.rate,settlement,adminRate:0.005,vatRate:0.15,commodityRate,fixedFees});
    if(!result||!Number.isFinite(result.principal))throw Error('تعذر إعادة احتساب التمويل بالمدخلات الحالية.');
-   const supported=result.cashAfterDebt>=6000; // original buyout eligibility minimum; NOT equivalent to bank approval.
-   return {...result,eligible:result.eligible&&supported,principal:result.principal,monthlyCap,months,rate:sc.rate,bank:sc.bank,settlement,external,commodityEnabled,serviceFee,fixedFees,customerProvided:true,reason:!supported?(result.cashAfterDebt<0?'لا تغطي الحسبة سداد المديونية بعد الرسوم.':'صافي الكاش أقل من 6,000 ريال، فلا يحقق شرط الترشيح الأساسي بالمنصة.'):'',minimumCheck:'النتيجة مبنية على هامش ربح سنوي تقديري محسوب على أصل التمويل أدخله العميل. لم يتم التحقق من توفر هذا العرض أو أهليتك لدى البنك.'};
+   const minCash=official?.id==='RIYAD'?5000:6000; // R102: RIYAD net-cash minimum 5,000; others unchanged.
+   const bankMinSettlement=official&&typeof fino99BankMinSettlement==='function'?fino99BankMinSettlement(official.id):0; // R102: per-bank minimum early settlement.
+   const settlementOk=!(bankMinSettlement>0&&settlement<bankMinSettlement);
+   const supported=settlementOk&&result.cashAfterDebt>=minCash; // original buyout eligibility minimum; NOT equivalent to bank approval.
+   return {...result,eligible:result.eligible&&supported,principal:result.principal,monthlyCap,months,rate:sc.rate,bank:sc.bank,settlement,external,commodityEnabled,serviceFee,fixedFees,customerProvided:true,reason:!supported?(!settlementOk?'مبلغ السداد المبكر أقل من الحد الأدنى المعتمد لهذه الجهة ('+bankMinSettlement.toLocaleString('en-US')+' ريال).':result.cashAfterDebt<0?'لا تغطي الحسبة سداد المديونية بعد الرسوم.':'صافي الكاش أقل من '+minCash.toLocaleString('en-US')+' ريال، فلا يحقق شرط الترشيح الأساسي بالمنصة.'):'',minimumCheck:'النتيجة مبنية على هامش ربح سنوي تقديري محسوب على أصل التمويل أدخله العميل. لم يتم التحقق من توفر هذا العرض أو أهليتك لدى البنك.'};
  }
  function composeText(r){
   const name=cleanClientName(clientName)||'غير مذكور';
@@ -24500,7 +24659,9 @@ async function buildCard(raw,opts={}){
  lineValue('ضريبة الرسوم الإدارية',fmt(r.adminVat)+' ريال'),
  lineValue('رسوم السلعة',fmt(r.commodityFee)+' ريال')];
  const rowsCount=Math.ceil(rows.length/2),top=(custom||requestedScenario?830:790),step=126,detailsEnd=top+rowsCount*step;
- const legalY=detailsEnd+40;
+ const lowDebtNotice=typeof fino99LowDebtNoticeText==='function'?fino99LowDebtNoticeText(Number(d.settlement||0)):''; // R102
+ const lowDebtH=lowDebtNotice?100:0;
+ const legalY=detailsEnd+40+lowDebtH;
  const legalText=cardText('legal','هذه الحسبة تقديرية والاعتماد النهائي حسب سياسة الجهة الممولة ووقت التقديم والتنفيذ، نحن لسنا جهة تمويلية. النتائج للمقارنة والإرشاد، ويمكن متابعة الطلب وفق الخدمة المتاحة وشروط الجهة المختصة.');
  const noticeFontSize=cp('legal',1368,legalY+35,20,'#9a3640').size;
  const noticeLineHeight=Math.max(32,Math.ceil(noticeFontSize*1.45));
@@ -24539,6 +24700,7 @@ async function buildCard(raw,opts={}){
  textRTL(c,v,1360,805,1280,21,800,'#37637a')}
  for(let i=0;i<rows.length;i++){const [label,value]=rows[i],col=i%2,rr=Math.floor(i/2),x=col?760:70,y=top+rr*step;
  rectangle(c,x,y,650,103,'#fff','#dee9ef',15);textRTL(c,label,x+615,y+38,595,20,700,'#657f90');textRTL(c,value,x+615,y+78,595,28,900,'#183f58')}
+ if(lowDebtNotice){rectangle(c,70,detailsEnd+40,1340,80,'#fffaf0','#ead6a5',15);c.font='850 21px Cairo,Tahoma,Arial,sans-serif';const twoLines=c.measureText(lowDebtNotice).width>1250;wrappedRTL(c,lowDebtNotice,1368,detailsEnd+40+(twoLines?33:49),1250,21,850,'#805b12',30)}
  if(resultOpts.result_show_legal!==false)rectangle(c,70,legalY,1340,legalNoticeH,'#fff6f6','#e9d2d2',15);
  // Restore the precise V49 legal text in RED, without abbreviating any clause.
  const legalSpot=cp('legal',1368,legalY+35,20,'#9a3640');
