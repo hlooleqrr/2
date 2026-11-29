@@ -6376,6 +6376,15 @@ const f99SessionStorage=Object.freeze({
   removeItem(k){return window.sessionStorage.removeItem(FINO99_NEW_STORAGE_NAMESPACE+String(k))}
 });
 const PHONE='0506214458', SERVICE_URL=(location.origin+location.pathname), INF=Infinity;
+const FINO99_RESULT_CONTACT_TEXT='في حال رغبتك في متابعة إجراءات هذا التمويل عن طريقنا، أرسل لنا هذه الحسبة على الواتساب وتواصل معنا:'; // R103: عبارة التواصل أسفل صور نتائج شراء المديونية
+function fino99ContactWrapWidth(ctx,text,maxWidth){ // R103: توزيع العبارة على سطرين متقاربين دون تغيير النص
+  const total=ctx.measureText(text).width;
+  if(total<=maxWidth)return maxWidth;
+  const lines=Math.ceil(total/maxWidth);
+  const count=w=>{let n=1,line='';for(const word of String(text).split(' ')){const t=line?line+' '+word:word;if(line&&ctx.measureText(t).width>w){n++;line=word}else line=t}return n};
+  for(let w=Math.ceil(total/lines);w<maxWidth;w+=4){if(count(w)<=lines)return w}
+  return maxWidth;
+}
 const ACCESS_CODES=[]; // New project: every access code must exist in the new Supabase database.
 const ACCESS_STORAGE_PREFIX='fino_access_v1_';
 let activeAccess=null;
@@ -10463,8 +10472,8 @@ async function createFINOPortalCompactPngBlob(){
   drawWrappedArabic(ctx,smartLegalNoticeText(),990,y+25,870,20,4);y+=115;
 
   // Contact + QR
-  ctx.fillStyle='#073b67';ctx.font='900 16px Cairo,Arial,sans-serif';ctx.fillText('للتأكيد والاستفسار وبدء الإجراءات',990,y+25);
-  ctx.fillStyle='#111';ctx.font='900 29px Arial,sans-serif';ctx.fillText('0506214458',990,y+62);
+  ctx.fillStyle='#073b67';ctx.font='900 16px Cairo,Arial,sans-serif';const contactEnd=drawWrappedArabic(ctx,FINO99_RESULT_CONTACT_TEXT,990,y+25,fino99ContactWrapWidth(ctx,FINO99_RESULT_CONTACT_TEXT,770),24,8);const contactExtra=Math.max(0,contactEnd-(y+25)-24);
+  ctx.fillStyle='#111';ctx.font='900 29px Arial,sans-serif';ctx.fillText('0506214458',990,y+62+contactExtra);
   try{
     const qr=await loadImageForCanvas(SERVICES_QR_DATA);
     const q=126,qx=60,qy=y-4;
@@ -10596,8 +10605,8 @@ canvasRoundRect(ctx,60,420,960,144,20,'#eef8fd','#b9dce9');
   ctx.fillStyle='#8f2929';ctx.font='900 12.5px Cairo,Arial,sans-serif';
   drawWrappedArabic(ctx,smartLegalNoticeText(),990,y+27,870,20,4);y+=100;
 
-  ctx.fillStyle='#073b67';ctx.font='900 15px Cairo,Arial,sans-serif';ctx.fillText('للتأكيد والاستفسار وبدء الإجراءات',990,y+24);
-  ctx.fillStyle='#111';ctx.font='900 28px Arial,sans-serif';ctx.fillText('0506214458',990,y+59);
+  ctx.fillStyle='#073b67';ctx.font='900 15px Cairo,Arial,sans-serif';const contactEnd=drawWrappedArabic(ctx,FINO99_RESULT_CONTACT_TEXT,990,y+24,fino99ContactWrapWidth(ctx,FINO99_RESULT_CONTACT_TEXT,770),23,8);const contactExtra=Math.max(0,contactEnd-(y+24)-23);
+  ctx.fillStyle='#111';ctx.font='900 28px Arial,sans-serif';ctx.fillText('0506214458',990,y+59+contactExtra);
   try{
     const qr=await loadImageForCanvas(SERVICES_QR_DATA);
     const q=128,qx=60,qy=y-7;
@@ -15609,21 +15618,26 @@ function sendWhatsToClient(){
   const best=getSelectedResult();
   const earlySettlement=Number(document.getElementById('earlySettlement').value);
   const externalObligations=Number(document.getElementById('externalObligations').value||0);
-  const advice=cashAdvice(best,earlySettlement).replace(/^النصيحة:\s*/,'');
+  // R103: الإرشاد كما هو، مع حذف عبارة التواصل ورقم الجوال منه فقط داخل رسالة المشاركة.
+  const advice=cashAdvice(best,earlySettlement).replace(/^النصيحة:\s*/,'').split(' للتأكيد على الحسبة والإجراءات والاستفسارات، تواصل معنا اتصال 📱 '+PHONE+'.').join('').trim();
+  const waHour=Number(saudiDateParts().hour);
+  const waName=currentClientName();
+  const waGreeting=(waHour>=5&&waHour<12?'☀️ صباح الخير':waHour>=12&&waHour<18?'🌤️ مساء الخير':'🌙 مساء الخير')+(waName?' يا '+waName:'');
+  const waTime=saudiTimeEnglish().replace(/\s*AM$/i,' صباحًا').replace(/\s*PM$/i,' مساءً');
+  const waHijri=saudiHijriDate().replace(/\s*AH$/i,' هـ');
   const lowSurplus=best.cashAfterDebt<10000 && best.key!=='RAJHI' && best.key!=='SNB';
   const lowDebtNotice=fino99LowDebtNoticeText(earlySettlement);
 
-  const msg=`${greetingSaudi()}
+  const msg=`${waGreeting}
 
-🎉 تمت حسبة شراء مديونية التمويل الشخصي${currentClientName()?` لـ ${currentClientName()}`:''}
+🎉 تمت حسبة شراء مديونية التمويل الشخصي
 
 📅 التاريخ الميلادي: ${saudiGregorianDate()}
-🕌 التاريخ الهجري: ${saudiHijriDate()}
-🕒 الوقت: ${saudiTimeEnglish()}
+🕌 التاريخ الهجري: ${waHijri}
+🕒 الوقت: ${waTime}
 
 👤 جهة العمل: ${typeName()}
-${customerType==='military'?`🔴 تنويه${currentClientName()?` يا ${currentClientName()}`:''}: قد لا تُحتسب بعض البدلات ضمن الراتب لدى بعض جهات التمويل؛ للتأكد من الحسبة تواصل معنا.
-`:''}${customerType==='military'?`🔴 تنويه للعسكري: ${clientMilitaryNotice()}
+${customerType==='military'?`🔴 تنويه: دامك${waName?` يا ${waName}`:''} عسكري، قد لا تُحتسب بعض البدلات ضمن الراتب المعتمد لدى بعض جهات التمويل، مما قد يؤثر على نتيجة الحسبة.
 `:''}${customerType==='private'?`🔴 تنويه القطاع الخاص: ${clientPrivateNotice()}
 `:''}🏦 البنك المرشح: ${best.name}
 📈 هامش الربح: ${englishNumber(best.rate,2)}%
@@ -15643,7 +15657,7 @@ ${lowSurplus?'⚠️ معليش تنبيه: الصافي منخفض وقد يت�
 • مبلغ السداد المبكر: ${englishMoney(earlySettlement)}
 • القسط الشهري: ${englishMoney(best.installment)}
 • مدة التمويل المحددة: ${best.baseTermMonths} شهر
-• عدد الأقساط الفعلية: ${best.actualPayments} شهر${best.waiverMonths>0?` (بعد إعفاء ${best.waiverMonths} شهر)`:''}
+• عدد الأقساط الفعلية: ${best.actualPayments} قسطًا${best.waiverMonths>0?` (بعد إعفاء ${best.waiverMonths} شهر)`:''}
 • إجمالي الأرباح: ${englishMoney(best.totalProfit)}
 • الرسوم الإدارية: ${englishMoneyExact(best.adminFee)}
 • ضريبة الرسوم الإدارية: ${englishMoneyExact(best.adminVat)}
@@ -15652,16 +15666,15 @@ ${best.commodityEnabled?`• رسوم فرق السلعة: ${englishMoneyExact(b
 ${externalObligations>0?`• الالتزامات الشهرية الأخرى: ${englishMoney(externalObligations)}\n`:''}${includeObligationImpactForClient()&&best.obligationImpact?.affected?`🔴 أثر الالتزامات: ${obligationImpactText(best.obligationImpact,currentClientName())}\n`:''}${getClientCustomNote()?`🔴 ملاحظة: ${getClientCustomNote()}\n`:''}
 ⚠️ هذه الحسبة تقديرية والاعتماد النهائي حسب سياسة الجهة الممولة ووقت التقديم والتنفيذ، نحن لسنا جهة تمويلية. النتائج للمقارنة والإرشاد، ويمكن متابعة الطلب وفق الخدمة المتاحة وشروط الجهة المختصة.
 
-${serviceFeesWhatsappBlock()}
+📞 في حال رغبتك في متابعة إجراءات هذا التمويل عن طريقنا، أرسل لنا هذه الحسبة على الواتساب وتواصل معنا:
 
-📞 للاستفسار وبدء الإجراءات:
-*${PHONE}*
+0506214458
 
-📲 المنصة الذكية للحلول التمويلية:
+📲 الحاسبة التمويلية الذكية – FINO99
 www.fino99.com
 
-🔗 باقي خدماتنا:
-${SERVICE_URL}`;
+🔗 للاطلاع على باقي خدماتنا:
+https://hlooleqrr.github.io/mwaqe3/`;
 
   closePhoneModal();
   openWhatsappToClient(phone,msg);
@@ -15962,15 +15975,16 @@ canvasRoundRect(ctx,70,470,940,105,16,'#fffafa','#efcaca');
   // Contact
   ctx.fillStyle='#073b67';
   ctx.font='900 19px Cairo, Arial, sans-serif';
-  ctx.fillText('للتأكيد على الحسبة والإجراءات والاستفسارات:',980,y+27);
+  const contactEnd=drawWrappedArabic(ctx,FINO99_RESULT_CONTACT_TEXT,980,y+27,fino99ContactWrapWidth(ctx,FINO99_RESULT_CONTACT_TEXT,730),28,8);
+  const contactExtra=Math.max(0,contactEnd-(y+27)-28);
 
   ctx.fillStyle='#111111';
   ctx.font='900 34px Arial, sans-serif';
-  ctx.fillText('0506214458',980,y+69);
+  ctx.fillText('0506214458',980,y+69+contactExtra);
 
   ctx.fillStyle='#5f7888';
   ctx.font='800 16px Cairo, Arial, sans-serif';
-  ctx.fillText('اتصال أو واتساب',980,y+98);
+  ctx.fillText('اتصال أو واتساب',980,y+98+contactExtra);
 
   // QR and its caption fully inside the image
   try{
@@ -15996,7 +16010,7 @@ canvasRoundRect(ctx,70,470,940,105,16,'#fffafa','#efcaca');
     no extra white area at the bottom, while preserving the exact
     content, colors, typography, and proportions.
   */
-  const contentBottom=Math.min(2040+lowDebtExtra,Math.max(1180,y+205));
+  const contentBottom=Math.min(2040+lowDebtExtra+contactExtra,Math.max(1180,y+205));
   const outputWidth=720;
   const scale=outputWidth/1080;
   const outputHeight=Math.ceil(contentBottom*scale);
@@ -16759,15 +16773,16 @@ const showImpact=includeObligationImpactForClient()&&best.obligationImpact&&best
   ctx.fillText(best.commodityEnabled?'احتساب دقيق • رسوم فرق السلعة محتسبة 1% • ترشيح البنك الأنسب':'احتساب دقيق • بدون رسوم فرق السلعة • ترشيح البنك الأنسب',1010,1255+footerShift);
 
   ctx.fillStyle='#5f7888'; ctx.font='700 21px Cairo, Arial, sans-serif';
-  ctx.fillText('للتواصل وبدء الإجراءات:',1010,1305+footerShift);
+  const contactEnd=drawWrappedArabic(ctx,FINO99_RESULT_CONTACT_TEXT,1010,1305+footerShift,fino99ContactWrapWidth(ctx,FINO99_RESULT_CONTACT_TEXT,940),31,8);
+  const contactExtra=Math.max(0,contactEnd-(1305+footerShift)-31);
 
   ctx.fillStyle='#111111'; ctx.font='900 40px Arial, sans-serif';
   ctx.textAlign='left';
-  ctx.fillText('0506214458',70,1365+footerShift);
+  ctx.fillText('0506214458',70,1365+footerShift+contactExtra);
 
   ctx.textAlign='right';
   ctx.fillStyle='#5f7888'; ctx.font='700 19px Arial, sans-serif';
-  ctx.fillText(location.host+location.pathname,1010,1415+footerShift);
+  ctx.fillText(location.host+location.pathname,1010,1415+footerShift+contactExtra);
 
   return await new Promise((resolve,reject)=>{
     canvas.toBlob(blob=>{
@@ -24709,7 +24724,7 @@ async function buildCard(raw,opts={}){
  
  c.fillStyle='#fff';c.fillRect(0,footerY,W,H-footerY);c.strokeStyle='#dce7ed';c.beginPath();c.moveTo(70,footerY);c.lineTo(1410,footerY);c.stroke();
  const contactSpot=cp('contact',1360,footerY+50,22,'#2c607d');
- const contactText=cardText('contact','للاستفسار عن الحسبة ومتابعتها وإنجازها، تواصلوا معنا').trim();
+ const contactText=cardText('contact',FINO99_RESULT_CONTACT_TEXT).trim();
  if(resultOpts.result_show_contact!==false&&contactText)wrappedRTL(c,contactText,contactSpot.x,contactSpot.y,800,contactSpot.size,800,contactSpot.color,31);
  const phoneSpot=cp('phone',1360,footerY+139,32,'#102e40');
  if(resultOpts.result_show_phone!==false)textRTL(c,experience?.display_phone||'0506214458',phoneSpot.x,phoneSpot.y-(contactText?0:40),650,phoneSpot.size,900,phoneSpot.color);
@@ -24988,7 +25003,7 @@ if(typeof priorOwner==='function')window.F99V49OwnerPanel=function(...a){const r
 </style>
 <script id="f99v54-patch" type="text/javascript">
 (()=>{'use strict';
-const D={title:'بطاقة حسبة مبدئية وفق النسبة المعلنة من الجهة المختارة',custom_title:'بطاقة حسبة مبدئية بناءً على النسبة التي أدخلها العميل',contact:'للاستفسار عن الحسبة ومتابعتها وإنجازها، تواصلوا معنا',legal:'هذه الحسبة تقديرية والاعتماد النهائي حسب سياسة الجهة الممولة ووقت التقديم والتنفيذ، نحن لسنا جهة تمويلية. النتائج للمقارنة والإرشاد، ويمكن متابعة الطلب وفق الخدمة المتاحة وشروط الجهة المختصة.',positions:{title:{x:1390,y:191,size:30,color:'#173e57'},contact:{x:1360,y:1665,size:22,color:'#2c607d'},phone:{x:1360,y:1736,size:32,color:'#102e40'},legal:{x:1368,y:1495,size:20,color:'#9a3640'}},extra:[]};
+const D={title:'بطاقة حسبة مبدئية وفق النسبة المعلنة من الجهة المختارة',custom_title:'بطاقة حسبة مبدئية بناءً على النسبة التي أدخلها العميل',contact:FINO99_RESULT_CONTACT_TEXT,legal:'هذه الحسبة تقديرية والاعتماد النهائي حسب سياسة الجهة الممولة ووقت التقديم والتنفيذ، نحن لسنا جهة تمويلية. النتائج للمقارنة والإرشاد، ويمكن متابعة الطلب وفق الخدمة المتاحة وشروط الجهة المختصة.',positions:{title:{x:1390,y:191,size:30,color:'#173e57'},contact:{x:1360,y:1665,size:22,color:'#2c607d'},phone:{x:1360,y:1736,size:32,color:'#102e40'},legal:{x:1368,y:1495,size:20,color:'#9a3640'}},extra:[]};
 D.contact_override=D.contact; D.legal_override=D.legal; // Compatible with central V54: legacy text remains valid, these are optional overrides.
 const clone=x=>JSON.parse(JSON.stringify(x));
 const $=id=>document.getElementById(id), E=(t,s)=>{const e=document.createElement(t);if(s!==undefined)e.textContent=String(s);return e};
