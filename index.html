@@ -10165,7 +10165,7 @@ function showFINOPortalRank(index){
 
     ${r.featureEnabled&&r.featureTitle?`<div class="portal-note">⭐ ${portalEsc(r.featureTitle)}${r.featureCopy?` — ${portalEsc(r.featureCopy)}`:''}</div>`:''}
     ${r.adminNote?`<div class="portal-note">📌 ${portalEsc(r.adminNote)}</div>`:''}
-    ${window.F99R104?window.F99R104.noticesHtml():''}
+    ${window.F99R104?(window.F99R104.resultHtml?window.F99R104.resultHtml():window.F99R104.noticesHtml()):''}
     ${renderFINOPortalExpertShareControls()}
 
     <div class="portal-actions-label">اختر ما تحتاجه:</div>
@@ -10403,7 +10403,7 @@ async function createFINOPortalCompactPngBlob(){
   const lowDebtNotice=fino99LowDebtNoticeText(early);
   const lowDebtExtra=lowDebtNotice?78:0;
 
-  const r104Block=window.F99R104?window.F99R104.canvasBlock('900 14px Cairo,Arial,sans-serif',870,22,8,27,19):null; // R104
+  const r104Block=window.F99R104?window.F99R104.imagePlan('compact'):null; // R104/R105
   const r104Extra=r104Block?r104Block.height+10:0;
   // 1080x1200: mobile-friendly, sharp, no later enlargement.
   const canvas=document.createElement('canvas');
@@ -10465,8 +10465,7 @@ async function createFINOPortalCompactPngBlob(){
     drawWrappedArabic(ctx,lowDebtNotice,990,y+27,870,22,2);y+=78;
   }
   if(r104Block){
-    canvasRoundRect(ctx,60,y,960,r104Block.height,12,'#fff8f3','#ecd7b7');
-    window.F99R104.drawBlock(ctx,r104Block,990,y,'#8a5b00','#6d5a33');y+=r104Block.height+10;
+    y=window.F99R104.drawPlan(ctx,r104Block,y,(bx,by,bw,bh,f,s)=>canvasRoundRect(ctx,bx,by,bw,bh,12,f,s))+10;
   }
   if(feesOn){
     canvasRoundRect(ctx,60,y,960,70,12,'#f7fbfe','#d7e7f1');
@@ -10522,7 +10521,7 @@ async function createFINOPortalDetailedPngBlob(){
   const lowDebtNotice=fino99LowDebtNoticeText(early);
   const lowDebtExtra=lowDebtNotice?82:0;
 
-  const r104Block=window.F99R104?window.F99R104.canvasBlock('900 14px Cairo,Arial,sans-serif',870,22,8,28,20):null; // R104
+  const r104Block=window.F99R104?window.F99R104.imagePlan('detailed'):null; // R104/R105
   const r104Extra=r104Block?r104Block.height+10:0;
   // Dense mobile card: 1080 logical pixels, direct PNG, no blur-producing resize.
   const canvas=document.createElement('canvas');
@@ -10552,7 +10551,7 @@ const bank=BANKS.find(x=>x.id===best.key);
   // summary strip
   canvasRoundRect(ctx,60,318,960,80,14,'#f8fbfd','#dce8ef');
   ctx.fillStyle='#173e56';ctx.font='900 17px Cairo,Arial,sans-serif';
-  ctx.fillText(`${typeName()} • الراتب ${englishMoney(salary)} • الالتزامات الأخرى ${external>0?englishMoney(external):'لا يوجد'}`,990,368);
+  ctx.fillText(`${typeName()} • الراتب ${englishMoney(salary)} • ${window.F99R104?.obligationsLabel?.()||'الالتزامات الأخرى'} ${external>0?englishMoney(external):'لا يوجد'}`,990,368);
 
   // cash hero
 canvasRoundRect(ctx,60,420,960,144,20,'#eef8fd','#b9dce9');
@@ -10601,8 +10600,7 @@ canvasRoundRect(ctx,60,420,960,144,20,'#eef8fd','#b9dce9');
     drawWrappedArabic(ctx,lowDebtNotice,990,y+28,870,22,2);y+=82;
   }
   if(r104Block){
-    canvasRoundRect(ctx,60,y,960,r104Block.height,12,'#fff8f3','#ead6a5');
-    window.F99R104.drawBlock(ctx,r104Block,990,y,'#8a5b00','#6d5a33');y+=r104Block.height+10;
+    y=window.F99R104.drawPlan(ctx,r104Block,y,(bx,by,bw,bh,f,s)=>canvasRoundRect(ctx,bx,by,bw,bh,12,f,s))+10;
   }
   if(best.commodityEnabled){
     canvasRoundRect(ctx,60,y,960,72,12,'#fff7f7','#efcaca');
@@ -15678,7 +15676,7 @@ ${lowSurplus?'⚠️ معليش تنبيه: الصافي منخفض وقد يت�
 • ضريبة الرسوم الإدارية: ${englishMoneyExact(best.adminVat)}
 ${best.commodityEnabled?`• رسوم فرق السلعة: ${englishMoneyExact(best.commodityFee)} (قد لا توجد في بعض جهات التمويل أو بعض السلع)
 `:''}
-${externalObligations>0?`• الالتزامات الشهرية الأخرى: ${englishMoney(externalObligations)}\n`:''}${includeObligationImpactForClient()&&best.obligationImpact?.affected?`🔴 أثر الالتزامات: ${obligationImpactText(best.obligationImpact,currentClientName())}\n`:''}${getClientCustomNote()?`🔴 ملاحظة: ${getClientCustomNote()}\n`:''}${window.F99R104?window.F99R104.noticesText():''}
+${(window.F99R104?.breakdownText?.())||(externalObligations>0?`• الالتزامات الشهرية الأخرى: ${englishMoney(externalObligations)}\n`:'')}${includeObligationImpactForClient()&&best.obligationImpact?.affected?`🔴 أثر الالتزامات: ${obligationImpactText(best.obligationImpact,currentClientName())}\n`:''}${getClientCustomNote()?`🔴 ملاحظة: ${getClientCustomNote()}\n`:''}${window.F99R104?window.F99R104.noticesText():''}
 ⚠️ هذه الحسبة تقديرية والاعتماد النهائي حسب سياسة الجهة الممولة ووقت التقديم والتنفيذ، نحن لسنا جهة تمويلية. النتائج للمقارنة والإرشاد، ويمكن متابعة الطلب وفق الخدمة المتاحة وشروط الجهة المختصة.
 
 📞 في حال رغبتك في متابعة إجراءات هذا التمويل عن طريقنا، أرسل لنا هذه الحسبة على الواتساب وتواصل معنا:
@@ -24691,7 +24689,7 @@ async function buildCard(raw,opts={}){
  const rowsCount=Math.ceil(rows.length/2),top=(custom||requestedScenario?830:790),step=126,detailsEnd=top+rowsCount*step;
  const lowDebtNotice=typeof fino99LowDebtNoticeText==='function'?fino99LowDebtNoticeText(Number(d.settlement||0)):''; // R102
  const lowDebtH=lowDebtNotice?100:0;
- const r104Block=!opts.demoData&&window.F99R104?window.F99R104.canvasBlock('850 21px Cairo,Tahoma,Arial,sans-serif',1250,30,10,36,22):null; // R104
+ const r104Block=!opts.demoData&&window.F99R104?window.F99R104.imagePlan('v50'):null; // R104/R105
  const r104H=r104Block?r104Block.height+20:0;
  const legalY=detailsEnd+40+lowDebtH+r104H;
  const legalText=cardText('legal','هذه الحسبة تقديرية والاعتماد النهائي حسب سياسة الجهة الممولة ووقت التقديم والتنفيذ، نحن لسنا جهة تمويلية. النتائج للمقارنة والإرشاد، ويمكن متابعة الطلب وفق الخدمة المتاحة وشروط الجهة المختصة.');
@@ -24724,7 +24722,7 @@ async function buildCard(raw,opts={}){
  textRTL(c,`هامش الربح السنوي ${pct(r.rate)}%${custom?' — من إدخال العميل':''}`,1370,391,1020,23,750,'#567486');
  if(!custom){try{const logo=bankLogo(r);if(logo){const im=await imageOf(logo);const w=Math.min(235,im.naturalWidth),h=Math.min(90,im.naturalHeight);c.drawImage(im,110,297,w,h)}}catch{}}
  rectangle(c,70,448,1340,95,'#f0f7fb','#d8e7ee',18);
- const sector=({government:'حكومي',military:'عسكري',private:'قطاع خاص',semiGovernment:'شبه حكومي',retired:'متقاعد'}[String(d.customerType)]||String(d.customerType||'غير محدد'));textRTL(c,`صاحب الحسبة: ${person}  •  القطاع: ${sector}  •  صافي الراتب: ${fmt(d.salary)} ريال  •  الالتزامات الأخرى: ${fmt(d.external)} ريال`,1367,507,1240,24,850,'#234e66');
+ const sector=({government:'حكومي',military:'عسكري',private:'قطاع خاص',semiGovernment:'شبه حكومي',retired:'متقاعد'}[String(d.customerType)]||String(d.customerType||'غير محدد'));textRTL(c,`صاحب الحسبة: ${person}  •  القطاع: ${sector}  •  صافي الراتب: ${fmt(d.salary)} ريال  •  ${(!opts.demoData&&window.F99R104?.obligationsLabel?.())||'الالتزامات الأخرى'}: ${fmt(d.external)} ريال`,1367,507,1240,24,850,'#234e66');
  rectangle(c,70,562,1340,190,'#eaf6fb','#b8dbe9',22);
  textRTL(c,'صافي الكاش المتوقع بعد سداد المديونية',1370,629,1250,30,850,'#587384');
  textRTL(c,fmt(r.cashAfterDebt)+' ريال',1370,708,1260,66,900,'#0476ab');
@@ -24733,7 +24731,7 @@ async function buildCard(raw,opts={}){
  for(let i=0;i<rows.length;i++){const [label,value]=rows[i],col=i%2,rr=Math.floor(i/2),x=col?760:70,y=top+rr*step;
  rectangle(c,x,y,650,103,'#fff','#dee9ef',15);textRTL(c,label,x+615,y+38,595,20,700,'#657f90');textRTL(c,value,x+615,y+78,595,28,900,'#183f58')}
  if(lowDebtNotice){rectangle(c,70,detailsEnd+40,1340,80,'#fffaf0','#ead6a5',15);c.font='850 21px Cairo,Tahoma,Arial,sans-serif';const twoLines=c.measureText(lowDebtNotice).width>1250;wrappedRTL(c,lowDebtNotice,1368,detailsEnd+40+(twoLines?33:49),1250,21,850,'#805b12',30)}
- if(r104Block){rectangle(c,70,detailsEnd+40+lowDebtH,1340,r104Block.height,'#fffaf0','#ead6a5',15);window.F99R104.drawBlock(c,r104Block,1368,detailsEnd+40+lowDebtH,'#805b12','#6d5a33')}
+ if(r104Block){window.F99R104.drawPlan(c,r104Block,detailsEnd+40+lowDebtH,(bx,by,bw,bh,f,s)=>rectangle(c,bx,by,bw,bh,f,s,15))}
  if(resultOpts.result_show_legal!==false)rectangle(c,70,legalY,1340,legalNoticeH,'#fff6f6','#e9d2d2',15);
  // Restore the precise V49 legal text in RED, without abbreviating any clause.
  const legalSpot=cp('legal',1368,legalY+35,20,'#9a3640');
@@ -29159,9 +29157,11 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 #f99r104-flow .f104-badge[data-state="off"]{background:#fff4e5;color:#8a5b00}#f99r104-flow .f104-badge[data-state="deleted"]{background:#fdeaea;color:#a12626}
 #f99r104-flow .f104-impacts{margin:8px 0;padding:8px 10px;border-radius:10px;background:#fffaf0;color:#805b12;font-size:13px}
 #f99r104-flow #f99r104-status[data-error="true"]{color:#a12626}
+.f105-breakdown .f105-item{margin-top:6px}.f105-breakdown .f105-item small{display:block;font-size:.9em;font-weight:700;color:#5f7888}
+.f105-breakdown .f105-total{margin-top:8px;font-weight:900}
 </style>
 <script id="f99r104-obligations">
-/* R104 — interactive monthly-obligations sequence for «اختصر مشاويرك» (personal-debt buyout bot).
+/* R104/R105 — interactive monthly-obligations sequence for «اختصر مشاويرك» (personal-debt buyout bot).
  * Additive only: the computed total is written to the EXISTING obligations value
  * (finoPortal.data.external) and the ORIGINAL runFINOPortalBuyout()/calculate() run unchanged.
  * Wording lives in F99Texts («إدارة النصوص والرسائل»); order / enable / admin-delete live in the
@@ -29188,7 +29188,7 @@ const QUESTIONS=[
  ['car_balloon_mode','سؤال طريقة سداد الدفعة الأخيرة','كيف تُسدد الدفعة الأخيرة حسب جدول السداد؟'],
  ['car_more','سؤال تمويل سيارة أخرى','هل لديك تمويل سيارة أخرى؟'],
  ['other_has','سؤال الالتزامات الأخرى','هل لديك التزامات شهرية أخرى؟'],
- ['other_amount','سؤال مبلغ الالتزامات الأخرى','اذكر إجمالي أقساط الالتزامات الشهرية التي لم يسبق تسجيلها.']
+ ['other_amount','سؤال مبلغ الالتزامات الأخرى','اذكر إجمالي التزاماتك الشهرية الأخرى غير التمويل الشخصي.']
 ];
 const QIDS=QUESTIONS.map(q=>q[0]);
 const TEXTS=[
@@ -29219,7 +29219,23 @@ const TEXTS=[
  ['type.other','اسم الالتزامات الأخرى في السؤال البديل','الالتزامات الشهرية الأخرى'],
  ['notice.cards','تنبيه البطاقات الائتمانية في النتيجة','⚠️ احتُسبت البطاقات الائتمانية مبدئيًا بنسبة 5% من حدودها الائتمانية، وقد يُشترط سداد مستحقاتها وإلغاؤها إذا كانت مرتبطة بضمان الراتب.',[],true],
  ['notice.cars','تنبيه تمويل السيارة في النتيجة','⚠️ قد يختلف احتساب التزام السيارة وفق جدول السداد والدفعة الأخيرة وفروقات التأمين، وقد يُشترط تسوية التمويل إذا كان مرتبطًا بضمان الراتب.',[],true],
- ['notice.verify','سطر التحقق أسفل التنبيهات','للتأكد من ارتباط المنتج بضمان الراتب، يمكنك الرجوع إلى العقد أو الاستفسار من جهة التمويل الحالية.',[],true]
+ ['notice.verify','سطر التحقق أسفل التنبيهات','للتأكد من ارتباط المنتج بضمان الراتب، يمكنك الرجوع إلى العقد أو الاستفسار من جهة التمويل الحالية.',[],true],
+ // R105
+ ['q.other_amount_cards','صياغة سؤال مبلغ الالتزامات الأخرى عند وجود بطاقات فقط','اذكر إجمالي التزاماتك الشهرية الأخرى غير التمويل الشخصي والبطاقات الائتمانية.'],
+ ['q.other_amount_cars','صياغة سؤال مبلغ الالتزامات الأخرى عند وجود سيارات فقط','اذكر إجمالي التزاماتك الشهرية الأخرى غير التمويل الشخصي وتمويل السيارات.'],
+ ['q.other_amount_both','صياغة سؤال مبلغ الالتزامات الأخرى عند وجود بطاقات وسيارات','اذكر إجمالي التزاماتك الشهرية الأخرى غير التمويل الشخصي والبطاقات الائتمانية وتمويل السيارات.'],
+ ['bd.title','عنوان تفصيل الالتزامات في النتيجة','الالتزامات الشهرية الأخرى',[],true],
+ ['bd.card','بند البطاقة في التفصيل','البطاقة الائتمانية {num}',['num']],
+ ['bd.card_note','توضيح بند البطاقة في التفصيل','(احتساب 5% من الحد الائتماني البالغ {limit} ريال).',['limit']],
+ ['bd.cards_sum','بند البطاقات عند إدخال مجموع الحدود','البطاقات الائتمانية'],
+ ['bd.cards_sum_note','توضيح بند مجموع حدود البطاقات','(احتساب 5% من مجموع الحدود الائتمانية البالغ {limit} ريال).',['limit']],
+ ['bd.car','بند السيارة في التفصيل','تمويل السيارة {num}',['num']],
+ ['bd.car_note','توضيح بند السيارة ذات الدفعة الأخيرة','(متوسط الأقساط شاملًا الدفعة الأخيرة).'],
+ ['bd.other','بند الالتزامات الأخرى في التفصيل','الالتزامات الأخرى'],
+ ['bd.fallback','بند المبلغ المُدخل في السؤال البديل','التزامات مُدخلة إجمالًا ({types})',['types']],
+ ['bd.total','سطر إجمالي التفصيل','إجمالي الالتزامات الشهرية الأخرى: {amount} ريال.',['amount']],
+ ['notice.military','تنويه القطاع العسكري في صور النتيجة (مع اسم العميل)','⚠️ دامك عسكري يا {name}، قد لا تُحتسب بعض البدلات ضمن الراتب المعتمد لدى بعض جهات التمويل، مما قد يؤثر على نتيجة الحسبة.',['name'],true],
+ ['notice.military_noname','تنويه القطاع العسكري في صور النتيجة (بدون اسم)','⚠️ دامك عسكري، قد لا تُحتسب بعض البدلات ضمن الراتب المعتمد لدى بعض جهات التمويل، مما قد يؤثر على نتيجة الحسبة.',[],true]
 ];
 const NOTE='ضمن تسلسل أسئلة الالتزامات في «اختصر مشاويرك». الترتيب والتفعيل والحذف الإداري من قسم «تسلسل أسئلة الالتزامات الشهرية» أعلى هذه الصفحة.';
 const defs=QUESTIONS.map(([id,label,text])=>({key:'r104.q.'+id,category:CAT,label:'تسلسل الالتزامات — '+label,text,vars:[],note:NOTE}))
@@ -29324,12 +29340,23 @@ function finishCar(){
  if(active('car_more'))return yesNo('r104_car_more','car_more');
  uncover('cars_extra');nextSection();
 }
+// R105: what the «other» amount must exclude = cards/cars already recorded, declared, left to the fallback, or still to be asked.
+function excluded(){
+ const pend=Array.isArray(plan)?plan:[];
+ return {cards:S.cards.length>0||S.declared.cards||S.uncovered.includes('cards')||pend.includes('cards'),
+  cars:S.cars.length>0||S.declared.cars||S.uncovered.includes('cars')||S.uncovered.includes('cars_extra')||pend.includes('cars')};
+}
+function otherText(){const x=excluded();return x.cards&&x.cars?T('q.other_amount_both'):x.cards?T('q.other_amount_cards'):x.cars?T('q.other_amount_cars'):Q('other_amount')}
 function sectionOther(){
- if(!active('other_amount')){if(active('other_has'))return yesNo('r104_other_has','other_has');uncover('other');return nextSection();}
+ const x=excluded();
+ // «نعم» للسؤال الرئيسي ثم «لا» للبطاقات و«لا» للسيارات: لا يُعاد سؤال وجود التزامات أخرى، ويُطلب المبلغ مباشرة.
+ const implied=S.main==='yes'&&!x.cards&&!x.cars;
+ if(!active('other_amount')){if(active('other_has')&&!implied)return yesNo('r104_other_has','other_has');uncover('other');return nextSection();}
+ if(implied)return askOther(true,false);
  if(active('other_has'))return yesNo('r104_other_has','other_has');
  askOther(true);
 }
-function askOther(isDirect){direct=!!isDirect;ask('r104_other_amount',Q('other_amount'),direct?[T('hint.zero')]:[],T('ph.amount'));}
+function askOther(isDirect,zeroHint){direct=!!isDirect;const hint=zeroHint===undefined?direct:!!zeroHint;ask('r104_other_amount',otherText(),hint?[T('hint.zero')]:[],T('ph.amount'));}
 function endFlow(){
  if(S.uncovered.length){
   const types=S.uncovered.map(x=>T('type.'+x)).filter(Boolean).join('، ');
@@ -29345,7 +29372,8 @@ async function finish(){
  const cardCount=S.cards.length||(S.declared.cards?1:0),carCount=S.cars.length||(S.declared.cars?1:0);
  lastCalc={cards:S.cards.slice(),cars:S.cars.slice(),other:r2(S.other),fallback:r2(S.fallback),uncovered:S.uncovered.slice(),main:S.main,totals:{cards,cars},total};
  // Compact marker only (kept small because finoPortal.data may be stored as the client's self data).
- p.data.f104={v:1,c:cardCount,k:carCount,t:total,y:Number(p.data.salary),s:Number(p.data.settlement)};
+ p.data.f104={v:1,c:cardCount,k:carCount,t:total,y:Number(p.data.salary),s:Number(p.data.settlement),
+  d:{c:lastCalc.cards.map(x=>[r2(x.limit),r2(x.monthly)]),cs:lastCalc.cards.some(x=>x.sum)?1:0,k:lastCalc.cars.map(x=>[r2(x.monthly),x.balloon>0?1:0]),o:lastCalc.other,f:lastCalc.fallback,u:lastCalc.uncovered.slice()}}; // R105 breakdown
  p.data.external=total;
  S=null;pending=null;
  return run();
@@ -29391,7 +29419,7 @@ function submit(raw){
   case 'r104_card_limit':
    if(direct&&n===0)return nextSection();
    if(!(n>0))return err(direct?'err.amount_zero':'err.amount');
-   S.cards.push({limit:n,monthly:r2(n*0.05)});S.declared.cards=true;
+   S.cards.push({limit:n,monthly:r2(n*0.05),sum:!active('card_more')});S.declared.cards=true;
    if(active('card_more'))return yesNo('r104_card_more','card_more');
    return nextSection();
   case 'r104_car_installment':
@@ -29452,6 +29480,77 @@ function drawBlock(ctx,b,x,y,color,verifyColor){
  for(const r of b.rows){ctx.fillStyle=r.kind==='verify'&&verifyColor?verifyColor:color;for(const ln of r.lines){ctx.fillText(ln,x,yy);yy+=b.lineHeight}yy+=b.gap}
  ctx.restore();return y+b.height;
 }
+// ---------- R105: itemised obligations, military notice for images, combined image plan ----------
+const ORD=['الأولى','الثانية','الثالثة','الرابعة','الخامسة','السادسة','السابعة','الثامنة','التاسعة','العاشرة'];
+const ord=i=>ORD[i]||('رقم '+(i+1));
+const num=x=>r2(x).toLocaleString('en-US',{minimumFractionDigits:0,maximumFractionDigits:2});
+function breakdown(){
+ const f=current();if(!f||!f.d)return null;
+ const title=String(T('bd.title')||'').trim();if(!title)return null;
+ const d=f.d,items=[],cards=Array.isArray(d.c)?d.c:[],cars=Array.isArray(d.k)?d.k:[];
+ cards.forEach((c,i)=>{const sum=d.cs===1&&cards.length===1;items.push({label:sum?T('bd.cards_sum'):T('bd.card',{num:ord(i)}),amount:Number(c[1])||0,note:T(sum?'bd.cards_sum_note':'bd.card_note',{limit:num(c[0])})})});
+ cars.forEach((k,i)=>items.push({label:T('bd.car',{num:ord(i)}),amount:Number(k[0])||0,note:k[1]?T('bd.car_note'):''}));
+ if(Number(d.o)>0)items.push({label:T('bd.other'),amount:Number(d.o),note:''});
+ if(Number(d.f)>0){const types=(Array.isArray(d.u)?d.u:[]).map(x=>T('type.'+x)).filter(Boolean).join('، ');items.push({label:types?T('bd.fallback',{types}):T('bd.other'),amount:Number(d.f),note:''})}
+ if(!items.length)return null;
+ items.forEach(it=>{it.note=String(it.note||'').trim();it.line=`${it.label}: ${num(it.amount)} ريال${it.note?'':'.'}`});
+ return {title,items,total:Number(f.t),totalLine:String(T('bd.total',{amount:num(f.t)})||'').trim()};
+}
+function obligationsLabel(){return current()?String(T('bd.title')||'').trim():''}
+function breakdownHtml(){const b=breakdown();if(!b)return '';
+ return `<div class="portal-note f105-breakdown"><b>📌 ${esc(b.title)}:</b>${b.items.map(it=>`<div class="f105-item">• ${esc(it.line)}${it.note?`<small>${esc(it.note)}</small>`:''}</div>`).join('')}${b.totalLine?`<div class="f105-total">${esc(b.totalLine)}</div>`:''}</div>`}
+function breakdownText(){const b=breakdown();if(!b)return '';
+ return `📌 ${b.title}:\n\n`+b.items.map(it=>`• ${it.line}\n${it.note?it.note+'\n':''}`).join('\n')+(b.totalLine?`\n${b.totalLine}\n`:'');}
+function resultHtml(){return breakdownHtml()+noticesHtml()}
+function militaryText(){
+ try{
+  const page=document.getElementById('specialistBotPage');if(page&&!page.classList.contains('active'))return '';
+  let type='';try{type=typeof customerType!=='undefined'?customerType:''}catch(_){}
+  if(!type)type=P()?.data?.customerType||'';
+  if(String(type)!=='military')return '';
+  let n='';try{n=typeof currentClientName==='function'?String(currentClientName()||'').trim():''}catch(_){}
+  return String((n?T('notice.military',{name:n}):T('notice.military_noname'))||'').trim();
+ }catch(_){return ''}
+}
+const PRESETS={
+ compact:{font:'900 14px Cairo,Arial,sans-serif',maxWidth:870,lineHeight:22,gap:8,padTop:27,padBottom:19,boxGap:10,right:990,x:60,w:960,military:true,
+  styles:{military:{fill:'#fff7f7',stroke:'#efcaca',color:'#a12626'},breakdown:{fill:'#f7fbfe',stroke:'#d7e7f1',title:'#073b67',color:'#173e56',note:'#5f7888'},notices:{fill:'#fff8f3',stroke:'#ecd7b7',color:'#8a5b00',verify:'#6d5a33'}}},
+ detailed:{font:'900 14px Cairo,Arial,sans-serif',maxWidth:870,lineHeight:22,gap:8,padTop:28,padBottom:20,boxGap:10,right:990,x:60,w:960,military:false, // this renderer already prints its own military notice
+  styles:{breakdown:{fill:'#f7fbfe',stroke:'#d7e7f1',title:'#073b67',color:'#173e56',note:'#5f7888'},notices:{fill:'#fff8f3',stroke:'#ead6a5',color:'#8a5b00',verify:'#6d5a33'}}},
+ v50:{font:'850 21px Cairo,Tahoma,Arial,sans-serif',maxWidth:1250,lineHeight:30,gap:10,padTop:36,padBottom:22,boxGap:16,right:1368,x:70,w:1340,military:true,
+  styles:{military:{fill:'#fff7f7',stroke:'#efcaca',color:'#a12626'},breakdown:{fill:'#f0f7fb',stroke:'#d8e7ee',title:'#133d59',color:'#234e66',note:'#657f90'},notices:{fill:'#fffaf0',stroke:'#ead6a5',color:'#805b12',verify:'#6d5a33'}}}
+};
+function imagePlan(name){
+ try{
+  const o=PRESETS[name];if(!o)return null;
+  const m=document.createElement('canvas').getContext('2d');if(!m)return null;m.font=o.font;m.direction='rtl';
+  const groups=[];
+  const mk=(kind,style,rows)=>{rows=rows.map(r=>({...r,lines:wrap(m,r.text,o.maxWidth).slice(0,12)})).filter(r=>r.lines.length);if(!rows.length)return;
+   const count=rows.reduce((a,r)=>a+r.lines.length,0),gaps=rows.reduce((a,r,i)=>a+(i?r.gap:0),0);
+   groups.push({kind,style,rows,height:Math.ceil(o.padTop+(count-1)*o.lineHeight+gaps+o.padBottom)})};
+  if(o.military){const t=militaryText();if(t)mk('military',o.styles.military,[{text:t,color:o.styles.military.color,gap:0}])}
+  const b=breakdown();
+  if(b){const st=o.styles.breakdown,rows=[{text:'📌 '+b.title+':',color:st.title,gap:0}],g=Math.round(o.gap*0.75);
+   b.items.forEach(it=>{rows.push({text:'• '+it.line,color:st.color,gap:g});if(it.note)rows.push({text:it.note,color:st.note,gap:0})});
+   if(b.totalLine)rows.push({text:b.totalLine,color:st.title,gap:o.gap});mk('breakdown',st,rows)}
+  const n=notices();
+  if(n.length){const st=o.styles.notices;mk('notices',st,n.map(x=>({text:x.text,color:x.kind==='verify'&&st.verify?st.verify:st.color,gap:o.gap})))}
+  if(!groups.length)return null;
+  return {preset:name,groups,font:o.font,lineHeight:o.lineHeight,padTop:o.padTop,boxGap:o.boxGap,x:o.x,w:o.w,right:o.right,
+   height:groups.reduce((a,g)=>a+g.height,0)+o.boxGap*(groups.length-1)};
+ }catch(e){console.warn('FINO99 R105 imagePlan',e);return null}
+}
+function drawPlan(ctx,p,y,box){
+ if(!p)return y;let top=y;
+ for(const g of p.groups){
+  try{box(p.x,top,p.w,g.height,g.style.fill,g.style.stroke)}catch(_){}
+  ctx.save();ctx.direction='rtl';ctx.textAlign='right';ctx.textBaseline='alphabetic';ctx.font=p.font;
+  let yy=top+p.padTop;
+  g.rows.forEach((r,i)=>{if(i)yy+=p.lineHeight+r.gap;ctx.fillStyle=r.color;r.lines.forEach((ln,j)=>{if(j)yy+=p.lineHeight;ctx.fillText(ln,p.right,yy)})});
+  ctx.restore();top+=g.height+p.boxGap;
+ }
+ return y+p.height;
+}
 // ---------- owner control inside «إدارة النصوص والرسائل» (same central record) ----------
 const ownerOk=()=>w.F99OwnerDesktop?.isOwner?.()===true&&w.F99OwnerDesktop.mounted===true;
 let draft=null,base='',ownerBusy=false,section=null;
@@ -29502,18 +29601,28 @@ function render(){
   row.append(el('b',label),el('span',Q(id)));const badge=el('em',on?'مفعّل':'موقوف','f104-badge');badge.dataset.state=on?'on':'off';row.append(badge);
   obtn(row,on?'إيقاف':'تفعيل',()=>{on?draft.disabled.add(id):draft.disabled.delete(id);render()},'r104-toggle');
   obtn(row,'حذف إداري',()=>{draft.deleted.add(id);draft.disabled.delete(id);render()},'r104-delete');
-  obtn(row,'تعديل الصياغة',()=>openText('r104.q.'+id),'r104-edit');section.append(row)}
+  obtn(row,'تعديل الصياغة',()=>openText('r104.q.'+id),'r104-edit');section.append(row)
+  if(id==='other_amount'){ // R105: dynamic wording variants of the same question
+   for(const [k,lab] of [['q.other_amount_cards','الصياغة عند وجود بطاقات فقط'],['q.other_amount_cars','الصياغة عند وجود سيارات فقط'],['q.other_amount_both','الصياغة عند وجود بطاقات وسيارات']]){
+    const v=el('div',null,'f104-row');v.dataset.variant=k;v.append(el('b','↳ '+lab),el('span',T(k)));obtn(v,'تعديل الصياغة',()=>openText('r104.'+k),'r104-edit');section.append(v)}}}
  const del=QUESTIONS.filter(([id])=>draft.deleted.has(id));
  section.append(el('h4','الأسئلة المحذوفة إداريًا ('+del.length+')'));
  if(!del.length)section.append(el('p','لا توجد أسئلة محذوفة.'));
  for(const [id,label] of del){const row=el('div',null,'f104-row');row.dataset.deleted=id;row.append(el('b',label),el('span',Q(id)));const badge=el('em','محذوف','f104-badge');badge.dataset.state='deleted';row.append(badge);
   obtn(row,'استعادة',()=>{draft.deleted.delete(id);render()},'r104-restore');section.append(row)}
  section.append(el('h4','التنبيهات النهائية (النتيجة والبطاقة ورسالة واتساب)'));
- for(const [k,label] of [['notice.cards','تنبيه البطاقات الائتمانية'],['notice.cars','تنبيه تمويل السيارة'],['notice.verify','سطر التحقق أسفل التنبيهات']]){
+ for(const [k,label] of [['notice.cards','تنبيه البطاقات الائتمانية'],['notice.cars','تنبيه تمويل السيارة'],['notice.verify','سطر التحقق أسفل التنبيهات'],['notice.military','تنويه العسكريين في صور النتيجة (مع الاسم)'],['notice.military_noname','تنويه العسكريين في صور النتيجة (بدون اسم)']]){
   const key='r104.'+k,row=el('div',null,'f104-row');row.dataset.notice=k;const s=overrideState(key);
   let text='';try{text=w.F99Texts?.overrides?.()[key]?.text||DEFAULT_TEXT[key]}catch(_){text=DEFAULT_TEXT[key]}
   row.append(el('b',label),el('span',text));const badge=el('em',s==='on'?'ظاهر':'مخفي','f104-badge');badge.dataset.state=s;row.append(badge);
   obtn(row,'تعديل أو إخفاء',()=>openText(key),'r104-edit-notice');section.append(row)}
+ section.append(el('h4','تفصيل الالتزامات الشهرية الأخرى في النتيجة (النص والصور ورسالة واتساب)'));
+ for(const [k,label] of [['bd.title','العنوان (إخفاؤه يخفي التفصيل)'],['bd.card','بند البطاقة'],['bd.card_note','توضيح بند البطاقة'],['bd.cards_sum','بند مجموع البطاقات'],['bd.cards_sum_note','توضيح مجموع البطاقات'],['bd.car','بند السيارة'],['bd.car_note','توضيح السيارة ذات الدفعة الأخيرة'],['bd.other','بند الالتزامات الأخرى'],['bd.fallback','بند المبلغ المُدخل في السؤال البديل'],['bd.total','سطر الإجمالي']]){
+  const key='r104.'+k,row=el('div',null,'f104-row');row.dataset.breakdown=k;
+  let text='';try{text=w.F99Texts?.overrides?.()[key]?.text||DEFAULT_TEXT[key]}catch(_){text=DEFAULT_TEXT[key]}
+  row.append(el('b',label),el('span',text));
+  if(k==='bd.title'){const s=overrideState(key);const badge=el('em',s==='on'?'ظاهر':'مخفي','f104-badge');badge.dataset.state=s;row.append(badge);}
+  obtn(row,k==='bd.title'?'تعديل أو إخفاء':'تعديل الصياغة',()=>openText(key),'r105-edit-breakdown');section.append(row)}
  const imp=impacts(draft);
  if(imp.length){const box=el('div',null,'f104-impacts');box.append(el('b','أثر الإيقاف أو الحذف على مسار العميل (بديل يحفظ صحة الحسبة):'));const ul=el('ul');imp.forEach(t=>ul.append(el('li',t)));box.append(ul);section.append(box)}
  const actions=el('div',null,'f99od13-actions');section.append(actions);
@@ -29560,7 +29669,8 @@ w.addEventListener('f99owner:destroyed',()=>{watcher?.disconnect();watcher=null;
 w.addEventListener('f99settings:changed',()=>{if(section&&section.isConnected&&draft&&!dirty()&&!ownerBusy){draft=readCfg(centralFlow());base=JSON.stringify(serialize(draft));render()}});
 w.addEventListener('f99t:changed',()=>{if(section&&section.isConnected&&draft&&!ownerBusy){const keep=dirty();render();if(keep)ostatus('يوجد تعديل غير محفوظ.')}});
 try{if(w.F99OwnerDesktop?.mounted)watch()}catch(_){}
-w.F99R104={version:'R104',start,submit,answer,notices,noticesHtml,noticesText,canvasBlock,drawBlock,carMonthly,readCfg,
+w.F99R104={version:'R105',start,submit,answer,notices,noticesHtml,noticesText,canvasBlock,drawBlock,carMonthly,readCfg,
+ breakdown,breakdownHtml,breakdownText,resultHtml,obligationsLabel,militaryText,imagePlan,drawPlan,
  diag:()=>({step:P()?.step||null,state:S?JSON.parse(JSON.stringify(S)):null,car:car?JSON.parse(JSON.stringify(car)):null,last:lastCalc?JSON.parse(JSON.stringify(lastCalc)):null,marker:P()?.data?.f104||null,cfg:serialize(C)})};
 })(window);
 </script>
