@@ -17,15 +17,28 @@
     'transfer-report': 'R106:re42.drawResult'
   });
   const fail = code => { throw new Error('F99PRINT_' + code); };
-  const utf8 = text => new TextEncoder().encode(text);
+  // Exact TextEncoder byte count, including lone-surrogate replacement, without a wire-sized allocation.
+  function utf8Size(text) {
+    let size = 0;
+    for (let i = 0; i < text.length; i++) {
+      const c = text.charCodeAt(i);
+      if (c < 128) size++;
+      else if (c < 2048) size += 2;
+      else if (c >= 0xd800 && c <= 0xdbff && text.charCodeAt(i + 1) >= 0xdc00 && text.charCodeAt(i + 1) <= 0xdfff) { size += 4; i++; }
+      else size += 3;
+    }
+    return size;
+  }
   const sha = async bytes => Array.from(new Uint8Array(await w.crypto.subtle.digest('SHA-256', bytes)), b => b.toString(16).padStart(2, '0')).join('');
   function exactKeys(value, keys) {
     if (!value || typeof value !== 'object' || Array.isArray(value) ||
         Object.keys(value).sort().join('|') !== keys.slice().sort().join('|')) fail('SHAPE');
   }
   const verifiedBundles = new WeakSet(); // Only fully checked, deeply frozen artifacts created here.
-  function freeze(bundle) {
+  const verifiedSizes = new WeakMap(); // Lifetime follows the verified immutable bundle.
+  function freeze(bundle, size) {
     verifiedBundles.add(bundle);
+    verifiedSizes.set(bundle, size);
     bundle.artifacts.forEach(Object.freeze); Object.freeze(bundle.artifacts); return Object.freeze(bundle);
   }
   function base64(bytes) {
@@ -38,7 +51,11 @@
     let s; try { s = w.atob(text); } catch (_) { fail('BASE64'); }
     const bytes = new Uint8Array(s.length);
     for (let i = 0; i < s.length; i++) bytes[i] = s.charCodeAt(i);
-    if (base64(bytes) !== text) fail('BASE64');
+    // Grammar fixes every decoded sextet except unused padding bits. Reject those
+    // exactly as a canonical re-encode does, without allocating its large strings.
+    const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+    if (text.endsWith('==') ? (alphabet.indexOf(text[text.length - 3]) & 15) !== 0 :
+        text.endsWith('=') && (alphabet.indexOf(text[text.length - 2]) & 3) !== 0) fail('BASE64');
     return bytes;
   }
   const CRC = Uint32Array.from({length: 256}, (_, n) => {
@@ -98,23 +115,25 @@
       if (im.naturalWidth !== info.width || im.naturalHeight !== info.height) fail('PNG_DECODE');
     } catch (_) { fail('PNG_DECODE'); } finally { w.URL.revokeObjectURL(url); }
   }
-  async function artifact(kind, bytes) {
+  async function artifact(kind, bytes, checkedInfo = null) {
     if (!SOURCES[kind]) fail('KIND');
-    const info = pngInfo(bytes); await decode(bytes, info);
+    const info = checkedInfo || pngInfo(bytes);
+    // Independently read local bytes; original renderers are NOT parallelized.
+    const [digest] = await Promise.all([sha(bytes), decode(bytes, info)]);
     return {kind, mime: 'image/png', source: SOURCES[kind], ...info,
-      byteLength: bytes.length, sha256: await sha(bytes), base64: base64(bytes)};
+      byteLength: bytes.length, sha256: digest, base64: base64(bytes)};
   }
   function bundle(artifacts) {
-    const b = {format: FORMAT, artifacts}; assertTransportBound(b); return freeze(b);
+    const b = {format: FORMAT, artifacts}; return freeze(b, assertTransportBound(b));
   }
   function checkedTransport(payload) {
     let text; try { text = JSON.stringify(payload); } catch (_) { fail('TRANSPORT'); }
-    if (!text) fail('TRANSPORT_SIZE');
-    const size = utf8(text).length;
+    if (!text || text.length > MAX_TRANSPORT) fail('TRANSPORT_SIZE');
+    const size = utf8Size(text);
     if (size > MAX_TRANSPORT) fail('TRANSPORT_SIZE');
     return {text, size};
   }
-  function assertTransportBound(payload) { return checkedTransport(payload).size; }
+  function assertTransportBound(payload) { return verifiedBundles.has(payload) ? verifiedSizes.get(payload) : checkedTransport(payload).size; }
   async function validate(input, original = null) {
     if (verifiedBundles.has(input)) return input;
     // Equal SHA alone is not sufficient. Compare the complete, bounded JSON snapshot,
@@ -137,7 +156,7 @@
       if (a.byteLength !== bytes.length || a.width !== info.width || a.height !== info.height || await sha(bytes) !== a.sha256) fail('INTEGRITY');
       await decode(bytes, info);
     }
-    return freeze(b);
+    return freeze(b, wire.size);
   }
   function personalState(expectedResult) {
     let p; try { p = typeof finoPortal !== 'undefined' ? finoPortal : null; } catch (_) {}
@@ -195,7 +214,7 @@
     const bytes = unbase64(rendered.url.slice('data:image/png;base64,'.length));
     const info = pngInfo(bytes);
     if (!rendered.cv || rendered.cv.width !== info.width || rendered.cv.height !== info.height || rendered.H !== info.height) fail('MORTGAGE_DIMENSIONS');
-    return bundle([await artifact(X.product === 'transfer' ? 'transfer-report' : 'mortgage-report', bytes)]);
+    return bundle([await artifact(X.product === 'transfer' ? 'transfer-report' : 'mortgage-report', bytes, info)]);
   }
   async function prepareReplay(input, kind) {
     const b = await validate(input), a = b.artifacts.find(x => x.kind === kind);
@@ -225,6 +244,7 @@
   async function reopen(input, kind) { const replay = await prepareReplay(input, kind); replay.open(); return replay; }
   w.F99MaintenancePrint = Object.freeze({
     format: FORMAT, limits: Object.freeze({maxPngBytes: MAX_PNG, maxTransportBytes: MAX_TRANSPORT, maxPixels: MAX_PIXELS, maxSide: MAX_SIDE}),
-    capturePersonal, captureMortgage, validate, assertTransportBound, prepareReplay, reopen, mortgagePrivacy
+    capturePersonal, captureMortgage, validate, assertTransportBound, prepareReplay, reopen, mortgagePrivacy,
+    isVerifiedBundle: input => verifiedBundles.has(input) // Computational proof only; never session/receipt authority.
   });
 })(window);

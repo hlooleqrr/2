@@ -7,6 +7,7 @@
  const presentedRows=new WeakMap();
  const immutableBlobs=new WeakSet();const specialAccepted=new Map(); // At most smart + client-rate, memory only.
  const immutableChoices=new WeakMap();
+ const artifactBlobs=new WeakMap(); // One immutable binary view per live frozen artifact; never authority.
  const bundleChoices=new WeakMap(); // Existing mortgage callers omit the explicit blob binding.
  const canonical=x=>JSON.stringify((function ordered(v){return Array.isArray(v)?v.map(ordered):v&&typeof v==='object'?Object.fromEntries(Object.keys(v).sort().map(k=>[k,ordered(v[k])])):v})(x));
  const copy=x=>JSON.parse(JSON.stringify(x));
@@ -73,7 +74,10 @@
    if(!w.F99MaintenancePrint||!payload.print.artifact)throw Error('F99CALC_APPROVED_ARTIFACT_REQUIRED');
    payload.print.artifact=await w.F99MaintenancePrint.validate(payload.print.artifact);
    w.F99MaintenancePrint.assertTransportBound(payload);
-   j.artifact=payload.print.artifact;j.payload=copy(payload);persist();
+   // Snapshot every mutable financial/native field exactly as before. The helper's
+   // fully validated frozen artifact can be shared, avoiding a second PNG JSON copy.
+   j.artifact=payload.print.artifact;j.payload=copy({...payload,print:{...payload.print,artifact:null}});
+   j.payload.print.artifact=j.artifact;persist();
   }
   if(!jobLive(j))return unidentified();
   const args={p_entry_token:j.token,p_device_id:j.device,p_receipt:j.receipt,p_request_id:j.requestId};
@@ -110,10 +114,21 @@
  function persistChoices(){try{const text=JSON.stringify({anchors:[...anchors.values()],choices:choiceRows.map(x=>({sessionHash:x.sessionHash,receipt:x.receipt,requestId:x.requestId,choiceId:x.choiceId,scopeHash:x.scopeHash,contextHash:x.contextHash,displayHash:x.displayHash}))});w.sessionStorage.setItem(CHOICE_KEY,text);return w.sessionStorage.getItem(CHOICE_KEY)===text}catch(_){return false}}
  const choiceFail=code=>{throw Error('F99CALC_CHOICE_'+code)};
  const scopeIdentity=s=>JSON.stringify({bank_key:s.bank_key,rank:s.rank,scenario:s.scenario});
- const bundleIdentity=b=>JSON.stringify([b.format,b.artifacts.map(a=>[a.kind,a.mime,a.source,a.width,a.height,a.byteLength,a.sha256,a.base64])]);
+ const sameBundle=(a,b)=>a===b||(a.format===b.format&&a.artifacts.length===b.artifacts.length&&a.artifacts.every((x,i)=>{
+  const y=b.artifacts[i];return ['kind','mime','source','width','height','byteLength','sha256','base64'].every(k=>x[k]===y[k]);}));
+ const choiceCacheKey=m=>JSON.stringify([m.sessionHash,m.receipt,m.requestId,m.scopeHash,m.contextHash]);
+ function cachedChoice(m){const c=choices.get(choiceCacheKey(m));return c?.choiceId===m.choiceId?c:null;}
  function selectionBlob(bundle,kind,binding=null){const a=bundle.artifacts.find(x=>x.kind===kind);if(!a)choiceFail('KIND_NOT_SAVED');
   binding=binding||bundleChoices.get(bundle);
-  const bytes=Uint8Array.from(w.atob(a.base64),c=>c.charCodeAt(0)),blob=new Blob([bytes],{type:'image/png'});immutableBlobs.add(blob);
+  const cacheable=w.F99MaintenancePrint?.isVerifiedBundle?.(bundle)===true;
+  const choiceId=binding?.choiceId||null,cache=cacheable?artifactBlobs.get(a):null;let blob;
+  if(cache&&cache.choiceId===choiceId)blob=cache.blob;
+  else{
+   if(cache)blob=new Blob([cache.blob],{type:'image/png'}); // Do not rebind an already exported object to a different choice.
+   else{const text=w.atob(a.base64),bytes=new Uint8Array(text.length);for(let i=0;i<text.length;i++)bytes[i]=text.charCodeAt(i);blob=new Blob([bytes],{type:'image/png'});}
+   if(cacheable)artifactBlobs.set(a,{blob,choiceId});
+  }
+  immutableBlobs.add(blob);
   if(binding?.choiceId)immutableChoices.set(blob,{choiceId:binding.choiceId,kind,sha256:a.sha256});return blob;
  }
  async function choiceAck(r,meta,scope=null,original=null){
@@ -123,7 +138,7 @@
   if(await hash(scopeIdentity(s))!==meta.scopeHash||(scope&&scopeIdentity(s)!==scopeIdentity(scope)))choiceFail('SCOPE_MISMATCH');
   if(!w.F99MaintenancePrint)choiceFail('HELPER_REQUIRED');
   const bundle=await w.F99MaintenancePrint.validate(r.data.artifact,original);
-  if(original&&bundleIdentity(bundle)!==bundleIdentity(original))choiceFail('BYTES_MISMATCH');
+  if(original&&!sameBundle(bundle,original))choiceFail('BYTES_MISMATCH');
   if(meta.displayHash&&(!r.data.display||r.data.display.context_sha256!==meta.contextHash||await hash(canonical(r.data.display))!==meta.displayHash))choiceFail('DISPLAY_MISMATCH');
   bundleChoices.set(bundle,{choiceId:meta.choiceId});
   return {scope:copy(s),artifact:bundle,choiceId:meta.choiceId,...(r.data.display?{display:copy(r.data.display)}:{})};
@@ -138,7 +153,9 @@
   const before=identity(e),r=await raw.call(w,'f99calc_choice',{p_entry_token:e.entryToken,p_device_id:e.deviceId||finoCentralDeviceId(),p_receipt:meta.receipt,p_request_id:meta.requestId,p_choice_id:meta.choiceId,p_choice:null},20000);
   if(before!==identity(current()))choiceFail('SESSION_CHANGED');
   if(onConfirmedAbsent&&r?.ok===false&&!r.network&&r.httpStatus===400&&r.error?.code==='P0001'&&r.error.message==='F99CHOICE_NOT_SAVED')return onConfirmedAbsent();
-  return choiceAck(r,meta);
+  // This is only a validation hint AFTER the required server/session-guarded read.
+  // Helper compares every field and original byte; IDs/digests alone never suffice.
+  return choiceAck(r,meta,null,cachedChoice(meta)?.artifact||null);
  }
  const mortgageBasisKeys=['sector','rank','pilot','birth','appoint','excl_months','basic','grade','net','supported','supportType','property','mil_entity','employer','salary_bank','etizaz','tr_bank','tr_payoff','tr_inst','tr_left','obligations'];
  function basisFor(product,input,bankKey=null){
@@ -188,14 +205,14 @@
     const r=await raw.call(w,'f99calc_choice',{p_entry_token:e.entryToken,p_device_id:e.deviceId||finoCentralDeviceId(),p_receipt:anchor.receipt,p_request_id:anchor.requestId,p_choice_id:meta.choiceId,p_choice:JSON.parse(wire)},20000);
     checkLive();const cache=choices.get(key);
     if(cache&&(pgCancel(r)||(r?.ok===false&&r.network===true&&r.httpStatus==null)||w.F99SessionSecurity?.isLocalPreSendRefusal?.(r)===true))cache.pendingWire={choiceId:meta.choiceId,wire};return r;};
-   if(meta){const cache=choices.get(key),original=cache?.artifact,failed=cache?.pendingWire;
+   if(meta){const cache=cachedChoice(meta),original=cache?.artifact,failed=cache?.pendingWire;
     const retry=stillSelected&&original&&failed?.choiceId===meta.choiceId?async()=>{
      checkLive();if(cache!==choices.get(key)||cache.pendingWire!==failed||!choiceRows.includes(meta))choiceFail('STALE_RETRY');
      delete cache.pendingWire; // One manual write per authoritative absence, no timers or blind retries.
      return choiceAck(await put(failed.wire),meta,scope,original);
     }:null;
     const value=await replayChoice(meta,retry);
-    if(original&&bundleIdentity(value.artifact)!==bundleIdentity(original))choiceFail('BYTES_MISMATCH');
+    if(original&&!sameBundle(value.artifact,original))choiceFail('BYTES_MISMATCH');
     if(cache)delete cache.pendingWire;
     choiceRows=choiceRows.filter(x=>x!==meta);choiceRows.push(meta);persistChoices();return value;
    }
@@ -209,7 +226,7 @@
    const checked=await w.F99MaintenancePrint.validate(artifact);
    meta={sessionHash,receipt:anchor.receipt,requestId:anchor.requestId,choiceId:f99v7CreateRequestId(),scopeHash,contextHash,displayHash};
    choiceRows.push(meta);if(!persistChoices()){choiceRows.pop();choiceFail('OPAQUE_RETRY_STORAGE_REQUIRED');}
-   choices.set(key,{artifact:checked});
+   choices.set(key,{choiceId:meta.choiceId,artifact:checked});
    const r=await put(JSON.stringify({scope,artifact:checked,display}));
    if(id!==identity(current()))choiceFail('SESSION_CHANGED');return await choiceAck(r,meta,scope,checked);
   }finally{choiceLock=null}

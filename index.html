@@ -19,6 +19,10 @@
 <meta content="image-rates-audit-2026-11-03" name="fino99-release"/>
 <!-- R106 maintenance-only: fail closed before the first normal-UI paint. -->
 <style id="f99maint-critical">html[data-f99maint="checking"] body>:not(#f99maint-boot):not(#f99maint-owner-login),html[data-f99maint="maintenance"] body>:not(#f99maint-surface):not(#f99maint-owner-login),html[data-f99maint="draining"] body>:not(#f99maint-surface):not(#f99maint-owner-login){display:none!important;visibility:hidden!important;pointer-events:none!important}#f99maint-surface{position:fixed;inset:0;background:#f8fbfd;z-index:2147483000;display:grid;place-items:center;text-align:center;direction:rtl;padding:24px}#f99maint-surface[hidden]{display:none!important}
+html[data-f99s12-pending] :is(.re42-ov.re42-bot,.r67-ov.r67-cl,.re42-ov.re42-pick,.re42-ov.re42-img,#phoneModal){visibility:hidden!important;pointer-events:none!important}
+/* Pre-boot OFF exposes the approved public entry only, never a saved session or a working start control. */
+html[data-f99maint="public-shell"] body>:not(.app),html[data-f99maint="public-shell"] body>.app>:not(#page1),html[data-f99maint="public-shell"] #page1>.viewport>:not(#f99l-root){display:none!important;visibility:hidden!important;pointer-events:none!important}
+html[data-f99maint="public-shell"] #page1,html[data-f99maint="public-shell"] #f99l-root{pointer-events:none!important}
 #f99maint-boot{display:none}html[data-f99maint="checking"] #f99maint-boot{position:fixed;inset:0;z-index:2147483000;display:grid;place-content:center;justify-items:center;gap:14px;background:#fff;color:#52606d;text-align:center;direction:rtl;font:15px/1.7 system-ui,sans-serif}
 #f99maint-boot-error[hidden]{display:none!important}#f99maint-boot-error p{margin:0 0 8px}#f99maint-boot-retry{font:inherit;color:inherit;background:#fff;border:1px solid #b7bec5;border-radius:8px;padding:6px 16px;cursor:pointer}
 #f99maint-boot-ring{width:24px;height:24px;box-sizing:border-box;border:2px solid #e1e4e7;border-top-color:#63717b;border-radius:50%;opacity:0;animation:f99boot-show .1s .32s forwards,f99boot-spin .8s linear infinite}#f99maint-boot:has(#f99maint-boot-error:not([hidden])) #f99maint-boot-ring{display:none}
@@ -37,7 +41,7 @@ function fino99NewCentralConfigured(){
           || FINO_SUPABASE_PUBLISHABLE_KEY.startsWith('eyJ'));
 }
 </script>
-<script src="./extensions/fino99_maintenance.js?v=r106c-a1e2eec9ad2cd57f"></script>
+<script src="./extensions/fino99_maintenance.js?v=p1900-ef4fa256a7ef3e3b"></script>
 <link href="https://fonts.googleapis.com" rel="preconnect"/>
 <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&amp;display=swap" rel="stylesheet"/>
@@ -5840,6 +5844,7 @@ body:has(#page1.active)>.app>.ambient { display:none !important; }
     <div data-maint-actions></div>
   </section>
 </main>
+<script>window.F99Maintenance?.publicSurfaceReady();</script>
 <div class="app">
 <div class="ambient"><div class="glow a"></div><div class="glow b"></div><div class="fin f1">1.49%</div><div class="fin money f2">250,000 ريال</div><div class="fin f3">0.99%</div><div class="fin money f4">185,000 ريال</div><div class="fin f5">🧮 احتساب فوري</div><div class="fin f6">2.39%</div></div>
 <div class="ticker"><div class="ticker-track">
@@ -6397,7 +6402,7 @@ body:has(#page1.active)>.app>.ambient { display:none !important; }
 <script src="./extensions/bank_followup17.js?v=20261117r24"></script>
 <script src="./extensions/bank_followup17_bootstrap.js?v=20261117r34a"></script>
 <script src="./extensions/fino99_session_security.js?v=i1830-2ca068ea4f167636"></script>
-<script src="./extensions/fino99_performance.js?v=20261123r93"></script>
+<script src="./extensions/fino99_performance.js?v=p1900-0a533101b5457d57"></script>
 <script src="./extensions/fino99_source_gate107.js?v=r107-b627f2244a6a74d2"></script>
 <script src="./extensions/fino99_review107_calendar.js?v=r107-a334dc17f0492fe6"></script>
 <script src="./extensions/fino99_review107.js?v=r107-5e59e88e50748127"></script>
@@ -8771,6 +8776,8 @@ window.F99S12Runtime=Object.freeze({
     activeAccess=null;pendingAccessAfterLogin=null;clientName='';f99LastAttemptedCode='';
     finoCentralAdminToken=null;finoSafeSessionRemove(FINO_CENTRAL_ADMIN_TOKEN_KEY);
     window.F99ReviewNative107?.sessionChanged();
+    // These customer-only overlays are outside .page; never carry them into another entry.
+    document.querySelectorAll('.re42-ov.re42-bot,.r67-ov.r67-cl,.re42-ov.re42-pick,.re42-ov.re42-img').forEach(n=>n.remove());
     finoCentralDashboardCache=null;finoAdminUnlocked=false;
     f99QuotaUnresolved.clear();f99QuotaSessionEpoch++;f85PaidBasis=null;
     latestResults=[];selectedResultIndex=0;smartLastResult=null;smartRequestedAmount=0;
@@ -18920,9 +18927,11 @@ body:has(#page1.active) #subscriptionBadge{display:none!important}
 const DEFAULT={landing_title:'FINO99',landing_start_enabled:true,landing_start_label:'التسوق في الباقات',landing_code_enabled:true,landing_code_label:'أدخل الكود',landing_footer_enabled:true,landing_motion:true,landing_weather_enabled:true,weather_city:'الرياض',weather_lat:24.7136,weather_lon:46.6753,landing_tiles:[],accent:'#AE744A',logo_url:'',background_url:''};
 const state={...DEFAULT};const $=id=>document.getElementById(id);let lastWeatherKey='',lastWeatherAt=0,weatherPending=false;
 function elem(tag,cls,id,text){let x=document.createElement(tag);if(cls)x.className=cls;if(id)x.id=id;if(text!==undefined)x.textContent=text;return x}
-function init(){const page=$('page1');if(!page||$('f99l-root'))return;
- const root=elem('div','','f99l-root');root.setAttribute('aria-label','صفحة FINO99 الرئيسية');root.innerHTML=`<div class="f99l-waves" aria-hidden="true"></div><div class="f99l-top"><img class="f99l-logo" id="f99l-logo" alt="شعار FINO99"><div class="f99l-brand" id="f99l-title">FINO99</div></div><main class="f99l-main"><button type="button" class="f99l-start" id="f99l-start">التسوق</button><button type="button" class="f99l-code-link" id="f99l-code-link">أدخل الكود</button><div class="f99l-codes" id="f99l-codes"><input id="f99l-code" autocapitalize="characters" autocorrect="off" autocomplete="off" spellcheck="false" placeholder="أدخل الكود" aria-label="أدخل الكود"><button type="button" class="f99l-enter" id="f99l-enter">دخول</button><p id="f99l-error" class="f99l-error" role="alert" aria-live="polite"></p></div><div id="f99l-links" class="f99l-links"></div></main><footer class="f99l-footer" id="f99l-footer"><span id="f99l-greg"></span><span id="f99l-hijri"></span><span id="f99l-clock"></span><span id="f99l-weather"></span></footer>`;
+function mountLanding(){const page=$('page1');if(!page||$('f99l-root'))return;
+ const root=elem('div','','f99l-root');if(document.readyState==='loading' && window.F99Maintenance){root.inert=true;root.dataset.f99maintShell='';}root.setAttribute('aria-label','صفحة FINO99 الرئيسية');root.innerHTML=`<div class="f99l-waves" aria-hidden="true"></div><div class="f99l-top"><img class="f99l-logo" id="f99l-logo" alt="شعار FINO99"><div class="f99l-brand" id="f99l-title">FINO99</div></div><main class="f99l-main"><button type="button" class="f99l-start" id="f99l-start">التسوق</button><button type="button" class="f99l-code-link" id="f99l-code-link">أدخل الكود</button><div class="f99l-codes" id="f99l-codes"><input id="f99l-code" autocapitalize="characters" autocorrect="off" autocomplete="off" spellcheck="false" placeholder="أدخل الكود" aria-label="أدخل الكود"><button type="button" class="f99l-enter" id="f99l-enter">دخول</button><p id="f99l-error" class="f99l-error" role="alert" aria-live="polite"></p></div><div id="f99l-links" class="f99l-links"></div></main><footer class="f99l-footer" id="f99l-footer"><span id="f99l-greg"></span><span id="f99l-hijri"></span><span id="f99l-clock"></span><span id="f99l-weather"></span></footer>`;
  page.querySelector('.viewport')?.append(root);
+}
+function init(){mountLanding();if(!$('f99l-root'))return;
  $('f99l-start').onclick=()=>{if(typeof window.FINO99OpenStorefront==='function')window.FINO99OpenStorefront();else alert('الباقات غير متاحة حالياً');};
  $('f99l-code-link').onclick=()=>showCode();$('f99l-enter').onclick=submitCode;
  $('f99l-code').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();submitCode()}});
@@ -18969,7 +18978,8 @@ async function weather(){const el=$('f99l-weather');if(!el)return;el.hidden=stat
 }
 window.addEventListener('f99l-config',e=>applyConfig(e.detail));
 window.FINO99OpenCodeEntry=showCode;
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
+// Only mount the public markup early. Keep all handlers, reads and timers on their original lifecycle.
+if(document.readyState==='loading'){mountLanding();document.addEventListener('DOMContentLoaded',init,{once:true});}else init();
 })();
 </script>
 <!-- FINO99 COMPARE additive update: no deletion of V23 calculators / original brand QR -->
@@ -29414,8 +29424,8 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 </script>
 <!-- Calculation atomic interceptor loads below the ORIGINAL identity RPC rewrite. -->
 <script id="f99calc-local-build-gate">window.F99CalcCommitBuildEnabled=true; /* LOCAL CANDIDATE ROUTING ONLY; never server authorization. */</script>
-<script src="./extensions/fino99_maintenance_print.js?v=i1830-1d4ad390c2555140"></script>
-<script src="./extensions/fino99_calc_commit.js?v=i1830-3fab1212307c2459"></script>
+<script src="./extensions/fino99_maintenance_print.js?v=p1900-39a568c563829dde"></script>
+<script src="./extensions/fino99_calc_commit.js?v=p1900-0d641c2ecd7c69d6"></script>
 <script src="./extensions/fino99_identity22.js?v=20261118r36a"></script>
 <script src="./extensions/fino99_package_options22.js?v=20261117r34a"></script>
 <!-- r38: owner desk, appointments board, contracts & payments, client contract gate (additive). -->
@@ -29991,7 +30001,7 @@ w.F99R104={version:'R106',start,submit,answer,notices,noticesHtml,noticesText,ca
 })(window);
 </script>
  <!-- R23 presentation-only enhancement: no calculator, inventory, or session modifications. -->
-<script src="extensions/fino99_review_owner107.js?v=r107-b9e6717f22ea932a"></script>
+<script src="extensions/fino99_review_owner107.js?v=p1900-80dfd853a7be1ef3"></script>
 <script src="extensions/fino99_review_push107.js?v=r107-e9f9a795ba4a3758"></script>
 <script>try{window.F99OwnerPushConnection107=window.F99OwnerPush107.install({supabaseUrl:FINO_SUPABASE_URL,publishableKey:FINO_SUPABASE_PUBLISHABLE_KEY});}catch(_){/* Periodic authenticated refresh stays active without WebSocket. */}</script>
 </body>

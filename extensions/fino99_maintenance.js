@@ -12,7 +12,7 @@
   const MODES = new Set(['off', 'draining', 'maintenance']);
   const START_RPC = new Set(['f99v23_client_open_atomic', 'f99v6_client_open_atomic', 'fino_client_open_code',
     'f99v23_client_resume_code', 'f99v3_client_resume_code', 'f99s12_receipt_login',
-    'f99v7_consume_calculation', 'f99v21_consume_calculation', 'f99r54_client_meter', 'f99r65_client_meter', 'f99calc_admit']);
+    'f99v22_client_restart', 'f99v7_consume_calculation', 'f99v21_consume_calculation', 'f99r54_client_meter', 'f99r65_client_meter', 'f99calc_admit']);
   const METERS = new Set(['f99v7_consume_calculation', 'f99v21_consume_calculation']);
   function stateOf(value) {
     let v = value;
@@ -42,7 +42,7 @@
     let lastActivity = Date.now(), verifiedToken = '', verifying = null, panel = null, panelToken = '', ownerBusy = false;
     let flight = 0, continuation = false, calcOutputVisible = false, ownerLogin = null, channel = null, started = false;
     let ownerBlockers = [];
-    let invalidateTimer = null;
+    let invalidateTimer = null, refreshFor = null;
     const operations = new Map();
     const START_NODES = '#f99l-start,#f99l-enter,#f99l-code-link,#packageRenewBtn,#f99s-modal a,#f99s-modal button,[data-f99-maint-start]';
     const OWNER_ENTRY = '.admin-secret-trigger';
@@ -55,6 +55,41 @@
     function owner() { return nativeOwner() && !!verifiedToken && verifiedToken === nativeToken(); }
     function fresh() { return !!state && Date.now() - checked < FRESH; }
     function blocked() { return !owner() && (!started || !state || state.enabled || !fresh()); }
+    // A stale public OFF affects admission, not the current S12-authorized conversation.
+    // Never derive authorization from DOM, an outstanding receipt or the cached OFF.
+    const chatPages = new Set(['specialistBotPage', 'page3', 'smartResultPage']);
+    const customerDialogs = '.re42-ov.re42-bot,.r67-ov.r67-cl', boundDialogs = new WeakMap();
+    function currentCustomer() {
+      if (html.hasAttribute('data-f99s12-pending')) return null;
+      try {
+        const rt=w.F99S12Runtime, sec=w.F99SessionSecurity, e=sec?.entryContext?.();
+        if (!e?.entryToken || !e.deviceId || rt?.owner?.() !== false || rt.entry()?.entryToken !== e.entryToken || rt.device() !== e.deviceId) return null;
+        return {e, sec};
+      } catch (_) { return null; }
+    }
+    function dialogService(node) { return node.classList.contains('r67-cl') ? 'dbr_check' : node.classList.contains('re54-tr') ? 'mortgage_buyout' : 'mortgage_quote'; }
+    function bindDialogs(records) {
+      for (const rec of records) for (const node of rec.addedNodes) {
+        if (!node.matches?.(customerDialogs) || boundDialogs.has(node)) continue;
+        const c=currentCustomer();
+        if (c && c.sec.context().state?.allowed_services?.includes(dialogService(node))) boundDialogs.set(node,c.e);
+      }
+    }
+    function retainChat() {
+      if (state?.mode !== 'off' || fresh()) return false;
+      const c=currentCustomer(); if (!c) return false;
+      const page=d.querySelector('.page.active');
+      if (page && chatPages.has(page.id) && c.sec.allowPage(page.id)===true) return true;
+      for (const node of d.querySelectorAll(customerDialogs)) {
+        const origin=boundDialogs.get(node);
+        if(origin?.entryToken===c.e.entryToken && origin.deviceId===c.e.deviceId && c.sec.context().state?.allowed_services?.includes(dialogService(node)))return true;
+      }
+      return false;
+    }
+    function recheckStaleOff() {
+      if (!started || state?.mode !== 'off' || fresh() || pending || error || circuit || d.hidden || refreshFor === checked) return;
+      refreshFor = checked; void publicStatus(false); // one flight per stale observation; no timer or failure loop
+    }
     function node(tag, text, cls) { const n = d.createElement(tag); if (text != null) n.textContent = text; if (cls) n.className = cls; return n; }
     function button(host, text, run, cls) { const b = node('button', text, cls || 'f99maint-button'); b.type = 'button'; b.addEventListener('click', () => { Promise.resolve(run()).catch(() => {}); }); host.append(b); return b; }
     function response(r) {
@@ -135,13 +170,7 @@
       return verifying;
     }
     function surface() { return d.getElementById('f99maint-surface'); }
-    function reconcile() {
-      if (!d.body || !started) return;
-      if (verifiedToken && verifiedToken !== nativeToken()) verifiedToken = '';
-      const hold = blocked() && !((continuation || flight > 0 || operations.size > 0 || calcPending()) && state?.enabled);
-      html.setAttribute('data-f99maint', hold ? (state?.enabled ? state.mode : 'checking') : 'off');
-      // Do not render or disclose any administrative panel to customers.
-      if (!owner() && panel) { panel.remove(); panel = null; panelToken = ''; }
+    function paintSurface(hold) {
       const s = surface();
       if (s) {
         s.hidden = !(hold && state?.enabled);
@@ -152,13 +181,37 @@
       }
       const bootError = d.getElementById('f99maint-boot-error');
       if (bootError) bootError.hidden = !(hold && !state?.enabled && error);
+    }
+    let retryWired = false;
+    function publicSurfaceReady() {
+      const retry = d.getElementById('f99maint-boot-retry');
+      if (retry && !retryWired) {
+        retryWired = true; retry.addEventListener('click', () => { circuit = false; void publicStatus(true); });
+      }
+      reconcile();
+    }
+    function reconcile() {
+      if (!started) {
+        // The approved public landing can paint after OFF, even if unrelated scripts
+        // delay DOMContentLoaded. Only that subtree is visible and remains inert.
+        const display = state?.enabled ? state.mode : state?.mode === 'off' && fresh() ? 'public-shell' : 'checking';
+        html.setAttribute('data-f99maint', display); paintSurface(display !== 'public-shell');
+        return;
+      }
+      if (!d.body) return;
+      if (verifiedToken && verifiedToken !== nativeToken()) verifiedToken = '';
+      const hold = blocked() && !retainChat() && !((continuation || flight > 0 || operations.size > 0 || calcPending()) && state?.enabled);
+      html.setAttribute('data-f99maint', hold ? (state?.enabled ? state.mode : 'checking') : 'off');
+      // Do not render or disclose any administrative panel to customers.
+      if (!owner() && panel) { panel.remove(); panel = null; panelToken = ''; }
+      paintSurface(hold);
       let drain = d.getElementById('f99maint-drain');
       if (!hold && state?.enabled && !owner()) {
         if (!drain) { drain = node('aside', null, 'f99maint-drain'); drain.id = 'f99maint-drain'; drain.setAttribute('role', 'status');
           drain.append(node('p', 'الصيانة مفعّلة. أكمل العملية التي بدأت فقط؛ لا يمكن بدء عملية جديدة.'));
           button(drain, 'انتهيت — عرض حالة الصيانة', () => { if (flight > 0 || w.F99CalcCommit?.hasPending?.()) return; continuation = false; calcOutputVisible = false; operations.clear(); reconcile(); }); d.body.append(drain); }
       } else drain?.remove();
-      if (owner()) mountOwner();
+      if (owner()) mountOwner(); else recheckStaleOff();
     }
     function schedule() {
       w.clearTimeout(timer); timer = null;
@@ -308,6 +361,10 @@
         return false;
       }
       if (id === 'ownerHub' || /owner|admin/i.test(id)) return false;
+      // Logout, expiry and revocation must be able to LEAVE a private page even
+      // when a stale public read is blocked. Never use this to enter another page.
+      if (id === 'page1' && started && state?.mode === 'off' && !fresh()) { reconcile(); return true; }
+      if (retainChat() && d.getElementById(id)?.classList.contains('active')) return true;
       if (!blocked()) return true;
       return !!(state?.enabled && (continuation || flight > 0 || operations.size > 0 || calcPending()) && !['page1','freeHub'].includes(id));
     }
@@ -343,8 +400,14 @@
     function capture(e) {
       if (e.isTrusted && !d.hidden) { lastActivity = Date.now(); if (!fresh() && !circuit) void publicStatus(false); schedule(); }
       const t = e.target?.closest?.('button,a,input,textarea');
+      if (!started) {
+        if (t?.id === 'f99maint-boot-retry' && t.closest('#f99maint-boot-error:not([hidden])')) return;
+        e.preventDefault(); e.stopImmediatePropagation(); return;
+      }
       if (t?.matches(OWNER_ENTRY)) { e.preventDefault(); e.stopImmediatePropagation(); openOwnerLogin(t.matches('#f99maint-surface .f99maint-secret')); return; }
       if (!blocked() || owner()) return;
+      if (retainChat() && e.target?.closest?.('.page.active,'+customerDialogs+',.re42-ov.re42-img,.re42-ov.re42-pick,#portalImageOverlay,#phoneModal') && !t?.matches(START_NODES)) return;
+      // Business admissions never inherit this presentation exception (beforeRpc + DB fence).
       // The neutral error control may only repeat the existing public status read.
       if (t?.id === 'f99maint-boot-retry' && t.closest('#f99maint-boot-error:not([hidden])')) return;
       if (t?.closest('#f99maint-owner-login,#f99maint-surface,#f99maint-drain')) return;
@@ -360,12 +423,13 @@
     }
     function boot() {
       if (started) return; started = true;
-      const retryStatus = () => { circuit = false; return publicStatus(true); };
-      d.getElementById('f99maint-boot-retry')?.addEventListener('click', retryStatus);
+      const shell = d.querySelector('#f99l-root[data-f99maint-shell]');
+      if (shell) { shell.inert = false; shell.removeAttribute('data-f99maint-shell'); }
+      publicSurfaceReady();
       // Same discrete original admin entry at first/last surfaces only; never an admin panel.
       for (const position of ['first', 'last']) { const b = button(surface(), '', () => openOwnerLogin(true), 'admin-secret-trigger f99maint-secret'); b.setAttribute('aria-label', 'دخول المالك'); b.dataset.position = position; }
       wrapStore(); reconcile(); if (!firstCheck || (state && !fresh())) void publicStatus(false); void verifyOwner();
-      const observer = new MutationObserver(() => { wrapStore(); reconcile(); });
+      const observer = new MutationObserver(records => { bindDialogs(records); wrapStore(); reconcile(); });
       // Observe structural changes only; own text updates do not recursively invalidate.
       observer.observe(d.body, {childList: true});
       const hub = d.getElementById('ownerHub'); if (hub) new MutationObserver(() => { if (nativeOwner() && !owner()) void verifyOwner(); reconcile(); }).observe(hub, {attributes: true, attributeFilter: ['class', 'hidden']});
@@ -383,7 +447,7 @@
     // Overlap the one public read with page loading; only boot may reveal the UI.
     const firstCheck = d.readyState === 'loading' && config() ? publicStatus(false) : null;
     if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', boot, {once: true}); else boot();
-    return Object.freeze({version: 'R106-maintenance-only', allowPage, beforeRpc, rpcBegin, rpcEnd,
+    return Object.freeze({version: 'R106-maintenance-only', allowPage, beforeRpc, rpcBegin, rpcEnd, publicSurfaceReady,
       ownerHeaders, openOwnerLogin, refresh: () => publicStatus(true)});
   }
   return Object.freeze({DEFAULT, stateOf, saudiToUTC, utcToSaudi, install});

@@ -210,10 +210,13 @@
     return !filters.state || ({updated:facts.updated,review:facts.review,near:facts.offerNear,offerNear:facts.offerNear,undated:facts.undated,pending:facts.review&&facts.pending,graceNear:facts.graceNear,expired:facts.expired,special:facts.special,tomorrow:facts.tomorrow})[filters.state]===true;
   }
   function rateAlerts(catalog, now) {
-    if(!Number.isFinite(now)||catalog.some(x=>!rateFacts(x,now).valid))throw Error('REVIEW_OWNER_POLICY_INVALID');
+    const facts=[];
+    if(!Number.isFinite(now)||catalog.some((x,i)=>{
+      const fact=rateFacts(x,now);facts[i]=fact;return !fact.valid;
+    }))throw Error('REVIEW_OWNER_POLICY_INVALID');
     const out=[];
     const types=[['offerNear','عروض نسب اقترب انتهاء صلاحيتها'],['review','نسب دخلت فترة المراجعة ولم تؤكد بعد'],['graceNear','نسب اقترب انتهاء فترة مراجعتها'],['expired','نسب انتهت فترة مراجعتها دون اعتماد — متوقفة للحسبات الجديدة'],['special','نسب ذات تواريخ انتهاء خاصة خلال هذا الشهر'],['tomorrow','تنبيه للمالك: نسب غير مؤكدة تنتهي فترة مراجعتها غداً (اليوم العاشر)']];
-    for(const [kind,label] of types){const rows=catalog.filter(x=>rateFacts(x,now)[kind]);if(rows.length)out.push({kind,label,keys:rows.map(x=>x.key),banks:new Set(rows.map(x=>x.bankId||x.bank)).size});}
+    for(const [kind,label] of types){const rows=catalog.filter((x,i)=>facts[i][kind]);if(rows.length)out.push({kind,label,keys:rows.map(x=>x.key),banks:new Set(rows.map(x=>x.bankId||x.bank)).size});}
     return out;
   }
 

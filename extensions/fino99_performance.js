@@ -25,6 +25,13 @@
     f99v58_public_ui: Object.freeze({ ttl: 0, args: [] }),
     f99v68_public_configs: Object.freeze({ ttl: 0, args: [] }),
     f99v70_public_presentation: Object.freeze({ ttl: 0, args: [] }),
+    // Reads2: only the four observed public coupon/discount reads. Exact args,
+    // receiver and timeout share in flight; NEVER retain a settled price/offer.
+    // Existing 32-entry bound and dispatch/completion write fences still apply.
+    f99v54_public_package_discount: Object.freeze({ ttl: 0, args: ['p_package_key'] }),
+    f99v55_coupon_availability: Object.freeze({ ttl: 0, args: ['p_package_key'] }),
+    f99v56_public_coupon_portal: Object.freeze({ ttl: 0, args: ['p_package_key'] }),
+    f99v77_public_package_discount: Object.freeze({ ttl: 0, args: ['p_package_key'] }),
     f99o3_public_catalog: Object.freeze({ ttl: 0, args: [] }),
     f99v8_public_renewal_settings: Object.freeze({ ttl: 0, args: [] }),
     f99d1_voice_public: Object.freeze({ ttl: 0, args: [] }),
@@ -441,7 +448,7 @@
   }
 
   w.F99Performance = Object.freeze({
-    version: '20261123r93', install, invalidate, freshRpc,
+    version: '20261201-reads2', install, invalidate, freshRpc,
     diagnostics: () => Object.freeze({ ...stats, generation, cacheEntries: cache.size,
       cacheBytes, inFlight: inFlight.size, installed: !!wrapped && host.finoRpc === wrapped,
       quotaFailures, quotaCooldownMs: Math.max(0, Math.round(quotaUntil - wall())), quotaProbe: !!quotaProbe }),
