@@ -5,7 +5,8 @@
   if (w.F99ReviewNative107) return;
   const d = w.document, mounts = new Set(), nativeDates = new Set(), personal = new WeakMap(), configBases = new WeakMap();
   const EVENT = 'f99r107:rates-changed';
-  let rows = [], readToken = '', generation = 0, reading = null, scheduled = false, writing = false;
+  let rows = [], readToken = '', generation = 0, reading = null, scheduled = false;
+  let opening = false;
   const error = code => Object.assign(new Error(code), {code});
   const own = (o, k) => Object.prototype.hasOwnProperty.call(o || {}, k);
   function ownerFence() {
@@ -34,11 +35,11 @@
     const valid = !!ownerFence() && readToken === ownerFence() && typeof value === 'boolean' &&
       row.source?.revision != null && typeof row.source?.hash === 'string' && !!row.source.hash;
     m.row = valid ? row : null;
-    const title = reason || m.error || (!m.binding ? 'اختر حقل شريحة النسبة الأصلية أولًا؛ لا يوجد تبديل جماعي للجهة.' : !valid ? 'السجل غير ممثل أو غير متحقق في كتالوج المالك؛ لم يتغير شيء.' :
-      (value ? 'تعطيل' : 'تفعيل') + ' فترة مراجعة النسبة — ' + (row.label || row.key) + ' — ' + row.key + '. لا يفعّل أو يعطّل النسبة التمويلية.');
-    m.button.disabled = !valid || writing;
-    m.button.setAttribute('aria-label', 'فترة مراجعة النسبة — ' + title);
-    m.button.setAttribute('aria-pressed', String(valid && value));
+    const title = reason || m.error || (!valid ? 'السجل غير ممثل أو غير متحقق في كتالوج المالك؛ لم يتغير شيء.' :
+      'فتح مهلة المراجعة — ' + (row.label || row.key) + ' — ' + row.key + ' — ' + (value ? 'مفعلة' : 'معطلة') + '. الفتح لا يحفظ أي تغيير.');
+    m.button.disabled = !valid;
+    m.button.setAttribute('aria-label', 'مهلة المراجعة — ' + title);
+    m.button.setAttribute('aria-haspopup', 'dialog');
     m.button.title = title; m.button.dataset.periodEnabled = String(valid && value);
     if (valid) m.button.dataset.rateKey = row.key; else delete m.button.dataset.rateKey;
   }
@@ -101,48 +102,62 @@
     if (scheduled) return; scheduled = true;
     Promise.resolve().then(() => { scheduled = false; if (ownerFence()) refresh().catch(() => {}); else clear(); });
   }
-  async function toggle(m) {
+  async function openReview(m) {
     const t = ownerFence(); check(t);
-    if (writing || !m.row) return;
-    const target = m.row, binding = m.binding;
-    // Exact stored key/hash/revision captured before request; one operation only.
-    m.error = ''; writing = true; paint();
-    try {
-      // Shared owner.set validates against its authenticated prepared catalog, not our icon cache.
-      if (typeof core().prepare === 'function') await core().prepare(); check(t);
-      const response = unbox(await core().owner('set', {key: target.key, op: 'period', periodEnabled: !target.periodEnabled,
-        expected_revision: target.source.revision, expected_hash: target.source.hash}));
-      check(t);
-      if (m.binding !== binding) throw error('SOURCE_SELECTION_CHANGED');
-      await refresh(true); check(t);
-      const stored = match(binding);
-      if (!stored || stored.periodEnabled !== !target.periodEnabled) throw error('PERIOD_READBACK_REQUIRED');
-      // Shared owner.set emits rates-changed after its authenticated acknowledgment.
-      // Do not emit a second event or turn a readback into another financial action.
-    } catch (e) {
-      if (ownerFence() !== t) clear();
-      else { await refresh(true).catch(() => {}); m.error = 'لم يتأكد الإجراء: ' + String(e.code || e.message) + '؛ لا تفترض نجاحًا محليًا.'; }
-    } finally { writing = false; paint(); }
+    label(m);
+    if (!m.row || readToken !== t || match(m.binding) !== m.row) return;
+    if (typeof w.F99ReviewOwner107?.open !== 'function') { label(m, 'واجهة مهلة المراجعة غير محملة؛ لم يتغير شيء.'); return; }
+    // One authoritative existing view; opening neither toggles nor writes any setting.
+    check(t); await w.F99ReviewOwner107.open('rates', {keys: [m.row.key]});
   }
   function icon(anchor, binding, options = {}) {
     if (!anchor || !ownerFence()) return null;
     const button = d.createElement('button'); button.type = 'button'; button.className = 'f99rn107-icon';
-    button.innerHTML = '<svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" focusable="false"><path d="M7 3v4M15 3v4M4 9h14M17 14a5 5 0 1 1-4 8M13 17v3h3M6 5h10a2 2 0 0 1 2 2v4M10 20H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2"/><circle class="f99rn107-dot" cx="18" cy="5" r="2"/></svg>';
+    button.innerHTML = '<svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" focusable="false"><path d="M7 3v4M15 3v4M4 9h14M17 14a5 5 0 1 1-4 8M13 17v3h3M6 5h10a2 2 0 0 1 2 2v4M10 20H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2"/><circle class="f99rn107-dot" cx="18" cy="5" r="2"/></svg><span class="f99rn107-label">مهلة المراجعة</span>';
     const m = {button, binding, ...options}; mounts.add(m);
     if (anchor.matches('input')) {
       const pair = d.createElement('span'); pair.className = 'f99rn107-pair';
       anchor.before(pair); pair.append(anchor, button); // Move the exact original field; retain handlers/value/identity.
     } else anchor.after(button); // Existing native extension tool is untouched.
-    button.addEventListener('click', ev => { ev.preventDefault(); ev.stopPropagation(); toggle(m).catch(() => clear()); });
+    button.addEventListener('click', ev => { ev.preventDefault(); ev.stopPropagation(); openReview(m).catch(e => { if (ownerFence()) label(m, String(e.code || e.message)); else clear(); }); });
     label(m); schedule(); return m;
   }
   function formState(host) {
     return canonical(Array.from(host.querySelectorAll('input,select,textarea')).map(n => [n.id, n.dataset.rateTable, n.dataset.rateIndex, n.type, n.value, n.checked]));
   }
+  async function openPersonal() {
+    // An already open original form is a draft, never silently reset/rebase it.
+    if (opening || d.getElementById('adminPanel')?.classList.contains('show')) {
+      w.showFINOAdminToast?.('المحرر مفتوح؛ احتفظ بمسودتك. أغلقه بعد حفظها قبل إعادة قراءة المصدر.'); return null;
+    }
+    opening = true;
+    const token = ownerFence();
+    try {
+      check(token);
+      const r = await w.finoCentralAdminCall('f99r107_native_personal_cas', {p_expected_config_hash: null, p_value: null});
+      check(token);
+      if (d.getElementById('adminPanel')?.classList.contains('show')) throw error('NATIVE_DRAFT_ALREADY_OPEN');
+      const config = r?.data?.config;
+      if (r?.ok !== true || r.data?.ok !== true || !/^[0-9a-f]{64}$/.test(r.data.config_hash || '') ||
+          !config || typeof config !== 'object' || !config.banks || Array.isArray(config.banks) ||
+          !Object.keys(config.banks).length || Object.entries(config.banks).some(([id,b]) => !b || b.id !== id || !b.tables || typeof b.tables !== 'object'))
+        throw error('NATIVE_CONFIG_BASELINE_REQUIRED');
+      // Render the exact original document, not normalizeFINOAdminConfig's fallback bank/rate tables.
+      const cfg = JSON.parse(JSON.stringify(config));
+      const nativeSafe = typeof w.normalizeFINOAdminConfig === 'function' && canonical(w.normalizeFINOAdminConfig(config)) === canonical(config);
+      configBases.set(cfg, {token, hash: r.data.config_hash, nativeSafe, pending: Promise.resolve()});
+      return cfg;
+    } catch (e) {
+      w.showFINOAdminToast?.('تعذر التحقق من مصدر التمويل المركزي؛ لم يُفتح محرر افتراضي ولم تُكتب بيانات.'); return null;
+    } finally { opening = false; }
+  }
   function mountPersonal(host, bankId, cfg) {
     if (!host || !ownerFence() || !cfg?.banks?.[bankId]) return;
-    const old = personal.get(host); old?.button.remove(); if (old) mounts.delete(old);
-    const anchor = host.querySelector('button[onclick="extendFINOAdminOffer()"]'); if (!anchor) return;
+    for (const old of personal.get(host) || []) {
+      const pair = old.button.parentElement;
+      old.button.remove(); mounts.delete(old);
+      if (pair?.classList.contains('f99rn107-pair')) pair.replaceWith(...pair.childNodes);
+    }
     let baseline = formState(host), original = canonical(cfg.banks[bankId]);
     const clean = () => baseline === formState(host) && original === canonical(cfg.banks[bankId]);
     const capture = () => { baseline = formState(host); original = canonical(cfg.banks[bankId]); };
@@ -151,7 +166,9 @@
       return {input, row, table, locator: row && {bank: bankId, table, min: row.min, max: row.max ?? null}};
     });
     if (!configBases.has(cfg)) bindPersonalBase(cfg);
-    const m = icon(anchor, null); if (!m) return; personal.set(host, m);
+    const icons = sources.map(s => icon(s.input, s.locator ? {setting_key: 'fino99_finance_config', locator: s.locator} : null)).filter(Boolean);
+    personal.set(host, icons);
+    const m = icons[0]; if (!m) return;
     m.sync = () => {
       // Full-document baseline comes from one authenticated native source read, never a later catalog rebase.
       if (!clean() || readToken !== ownerFence()) return;
@@ -173,15 +190,6 @@
       }
       capture();
     };
-    // No added selector: focus any existing field in the desired original salary row.
-    const focus = ev => {
-      const target = ev.target?.closest?.('[data-rate-table]'); if (!target || !host.contains(target)) return;
-      const s = sources.find(x => x.table === target.dataset.rateTable && x.input.dataset.rateIndex === target.dataset.rateIndex);
-      m.error = ''; m.binding = s?.locator ? {setting_key: 'fino99_finance_config', locator: s.locator} : null; label(m);
-    };
-    old?.unbind?.(); host.addEventListener('focusin', focus); m.unbind = () => host.removeEventListener('focusin', focus);
-    // User can focus a row by keyboard and then reach the one adjacent extension icon.
-    host.addEventListener('input', () => label(m), {once: true});
   }
   function re42Field(input, cfg, obj, key, dirty) {
     if (!input || !cfg) return;
@@ -233,6 +241,7 @@
     const base = configBases.get(cfg); if (!base) return null; // Unrelated original editors stay original.
     try {
       await base.pending; check(base.token);
+      if (base.nativeSafe === false) throw error('NATIVE_DOCUMENT_NOT_LOSSLESS');
       if (base.failure || !base.hash) throw error('NATIVE_CONFIG_BASELINE_REQUIRED');
       const r = await w.finoCentralAdminCall('f99r107_native_personal_cas', {p_expected_config_hash: base.hash, p_value: payload});
       check(base.token);
@@ -249,12 +258,13 @@
     const base = configBases.get(cfg); if (!base) return true; // Preserve unrelated existing native tools.
     try {
       await base.pending; check(base.token);
+      if (base.nativeSafe === false) throw error('NATIVE_DOCUMENT_NOT_LOSSLESS');
       if (base.failure) throw base.failure;
       await refresh(true); check(base.token);
       const hashes = new Set(rows.filter(r => r.source?.setting_key === 'fino99_finance_config').map(r => r.source.config_hash).filter(Boolean));
       if (!base.hash || hashes.size !== 1 || !hashes.has(base.hash)) throw error('NATIVE_CONFIG_CONFLICT');
       return true;
-    } catch (e) { w.showFINOAdminToast?.('تغير المصدر المالي أو تعذر التحقق؛ المسودة محفوظة على الشاشة ولم تُكتب. أعد فتح الأصل بعد حفظ مسودتك.'); return false; }
+    } catch (e) { w.showFINOAdminToast?.(e.code === 'NATIVE_DOCUMENT_NOT_LOSSLESS' ? 'الوثيقة الأصلية تحتوي حقولًا أو شرائح لا يحفظها المحرر القديم دون تغيير؛ مُنع الحفظ وبقيت مسودتك. استخدم أداة السجل المحدد أو اطلب دعم الكاتب لهذه الوثيقة.' : 'تغير المصدر المالي أو تعذر التحقق؛ المسودة محفوظة على الشاشة ولم تُكتب. أعد فتح الأصل بعد حفظ مسودتك.'); return false; }
   }
   function confirmedSave(fence, revision) {
     if (!fence || ownerFence() !== fence) return false;
@@ -264,5 +274,5 @@
   w.addEventListener('focus', schedule);
   d.addEventListener('visibilitychange', () => { if (d.visibilityState === 'visible') schedule(); });
   // Native S12 runtime.clear invokes this explicit sessionChanged hook after clearing owner.
-  w.F99ReviewNative107 = Object.freeze({version: 'R107-native-icon', mountPersonal, re42Field, mountLegacy, beforePersonalSave, personalWrite, refresh, ownerFence, confirmedSave, sessionChanged: clear});
+  w.F99ReviewNative107 = Object.freeze({version: 'R107-native-icon', openPersonal, mountPersonal, re42Field, mountLegacy, beforePersonalSave, personalWrite, refresh, ownerFence, confirmedSave, sessionChanged: clear});
 })(window);

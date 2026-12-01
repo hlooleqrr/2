@@ -198,13 +198,15 @@
     const special=valid&&Number.isFinite(expiryEnd)&&expiryEnd>now&&dayKey(expiryEnd-1).slice(0,7)===local.slice(0,7)&&new Date(expiryEnd+10800000).getUTCDate()!==1;
     return {valid,state,pending,review,expired,offerNear,graceNear,tomorrow,special,undated:expiry==null,updated:valid&&item.confirmed&&!pending,start,end,expiryEnd};
   }
+  const buyoutLabel = 'شراء مديونية التمويل الشخصي';
+  function reviewProductName(value) { return value === 'personal' || value === 'fino99-bronze-buyout-20261107' || value === 'التمويل الشخصي' ? buyoutLabel : value; }
   function rateMatches(item, facts, filters={}) {
     const q=normalize(filters.query||'');
     if(filters.keys?.length&&!filters.keys.includes(item.key))return false;
     if(filters.bank&&String(item.bank)!==filters.bank)return false;
     if(filters.pkg&&String(item.packageKey)!==filters.pkg)return false;
     if(filters.product&&item.product!==filters.product)return false;
-    if(q&&!normalize([item.key,item.label,item.bank,item.packageKey,item.segment,item.product].join(' ')).includes(q))return false;
+    if(q&&!normalize([item.key,item.label,item.bank,item.packageKey,reviewProductName(item.packageKey),item.segment,item.product].join(' ')).includes(q))return false;
     return !filters.state || ({updated:facts.updated,review:facts.review,near:facts.offerNear,offerNear:facts.offerNear,undated:facts.undated,pending:facts.review&&facts.pending,graceNear:facts.graceNear,expired:facts.expired,special:facts.special,tomorrow:facts.tomorrow})[filters.state]===true;
   }
   function rateAlerts(catalog, now) {
@@ -419,15 +421,15 @@
       const query=field(tools,'بحث في السجل / البنك / المنتج / الشريحة','search',rateFilters.query||'');
       const bank=field(tools,'البنك / جهة التمويل','select'),pkg=field(tools,'المنتج','select'),product=field(tools,'نوع التمويل','select'),state=field(tools,'حالة النسبة','select');
       options(bank,[...new Set(catalog.map(x=>String(x.bank||'')).filter(Boolean))].map(x=>[x,x]),'كل الجهات');
-      options(pkg,[...new Set(catalog.map(x=>String(x.packageKey||'')).filter(Boolean))].map(x=>[x,x]),'كل المنتجات');
-      options(product,[['personal','التمويل الشخصي'],['mortgage','التمويل العقاري']],'كل أنواع التمويل');
+      options(pkg,[...new Set(catalog.map(x=>String(x.packageKey||'')).filter(Boolean))].map(x=>[x,reviewProductName(x)]),'كل المنتجات');
+      options(product,[['personal',buyoutLabel],['mortgage','التمويل العقاري']],'كل أنواع التمويل');
       options(state,[['updated','المحدثة والمؤكدة'],['review','تحت المراجعة'],['near','اقترب انتهاء العرض'],['undated','غير مرتبطة بتاريخ انتهاء'],['pending','تحت المراجعة وغير مؤكدة'],['graceNear','اقترب انتهاء فترة المراجعة'],['expired','انتهت فترة المراجعة دون اعتماد'],['special','انتهاء خاص خلال الشهر'],['tomorrow','تنتهي فترة المراجعة غداً — اليوم العاشر']],'كل الحالات');
       bank.value=rateFilters.bank||'';pkg.value=rateFilters.pkg||'';product.value=rateFilters.product||'';state.value=rateFilters.state||'';
       button(tools,'إعادة قراءة الكتالوج',()=>buildRates(true));
       if(rateFilters.keys?.length)button(tools,'إلغاء حصر مفاتيح التنبيه',()=>{delete rateFilters.keys;state.value='';return render();});
       const count=node('p',null,'f99ro107-note'),host=node('section',null,'f99ro107-rates');panel.append(count,host);
       const render=(incoming=null)=>{
-       if(Array.isArray(incoming)){catalog=incoming;options(bank,[...new Set(catalog.map(x=>String(x.bank||'')).filter(Boolean))].map(x=>[x,x]),'كل الجهات');options(pkg,[...new Set(catalog.map(x=>String(x.packageKey||'')).filter(Boolean))].map(x=>[x,x]),'كل المنتجات');}
+       if(Array.isArray(incoming)){catalog=incoming;options(bank,[...new Set(catalog.map(x=>String(x.bank||'')).filter(Boolean))].map(x=>[x,x]),'كل الجهات');options(pkg,[...new Set(catalog.map(x=>String(x.packageKey||'')).filter(Boolean))].map(x=>[x,reviewProductName(x)]),'كل المنتجات');}
        if(!owner())return resetSession();check(t);captureDrafts();
        rateFilters={...rateFilters,query:query.value,bank:bank.value,pkg:pkg.value,product:product.value,state:state.value};
        const now=c.now(),matching=catalog.filter(x=>rateMatches(x,rateFacts(x,now),rateFilters));
@@ -456,7 +458,7 @@
       const statusLabel = {active:'نشطة وفق السياسة',review:'تحت المراجعة — نتيجة إرشادية',stopped:'متوقفة عن الاحتساب'}[rawStatus] || rawStatus;
       const card = node('article',null,'f99ro107-card'); card.dataset.rateKey = String(item.key);card.dataset.rateState=rawStatus;host.append(card);
       card.append(node('h3',item.label || item.key));
-      kv(card,[['البنك',item.bank],['المنتج / الباقة',item.packageKey],['الشريحة',item.segment],['فترة مراجعة النسبة',item.periodEnabled===true?'مفعلة':item.periodEnabled===false?'معطلة':'غير موثقة'],['مفتاح السجل',item.key],['النسبة الحالية (قراءة فقط)',item.rate == null ? null : text(item.rate) + '%'],
+      kv(card,[['البنك',item.bank],['المنتج / الباقة',reviewProductName(item.packageKey)],['الشريحة',item.segment],['فترة مراجعة النسبة',item.periodEnabled===true?'مفعلة':item.periodEnabled===false?'معطلة':'غير موثقة'],['مفتاح السجل',item.key],['النسبة الحالية (قراءة فقط)',item.rate == null ? null : text(item.rate) + '%'],
         ['انتهاء المصدر المعلن',when(item.expiry)],['الصلاحية الفعلية وفق السياسة',when(expiry)],['حالة المراجعة',statusLabel],['بداية المراجعة',state.reviewStart ?? when(state.review_start)],['نهاية المهلة — حتى نهاية اليوم',when(deadline)],
         ['عدد أيام المهلة',state.days ?? state.grace_days ?? state.policy?.days],['موقوفة',state.stopped ?? state.policy?.stopped],['النسبة مؤكدة',state.confirmed ?? state.policy?.confirmed],
         ['آخر تأكيد',when(state.confirmedAt ?? state.confirmed_at ?? state.policy?.confirmedAt)],['آخر تحديث',when(state.updatedAt ?? state.updated_at ?? state.policy?.updated_at)]]);

@@ -5822,7 +5822,7 @@ body:has(#page1.active)>.app>.ambient { display:none !important; }
 
 </style>
 <link rel="stylesheet" href="extensions/fino99_review_owner107.css?v=r107-075981eadf3ff5db">
-<link rel="stylesheet" href="extensions/fino99_review_native107.css?v=r107-f3fae4522c47b9b5">
+<link rel="stylesheet" href="extensions/fino99_review_native107.css?v=r107-193175bba09556ef">
 </head>
 <body>
 <div id="f99maint-boot">
@@ -7106,9 +7106,13 @@ async function verifyFINOAdminLogin(){
   closeFINOAdminLogin();
   openFINOAdminPanel();
 }
-function openFINOAdminPanel(){
+async function openFINOAdminPanel(){
   if((!isFreeAccess() && !(activeAccess?.record?.central&&activeAccess?.record?.owner&&finoCentralAdminToken))||!finoAdminUnlocked)return;
-  loadFINOAdminConfig();
+  if(activeAccess?.record?.central&&activeAccess?.record?.owner){
+    const source=await window.F99ReviewNative107?.openPersonal();
+    if(!source)return;
+    finoAdminConfig=source;
+  }else loadFINOAdminConfig();
   document.getElementById('adminPanel')?.classList.add('show');
   finoAdminTab='banks';
   const first=Object.keys(getFINOAdminConfig().banks||{})[0]||'';
@@ -14872,10 +14876,14 @@ function closeExpiredFINOOffer(){
     latestResults
   );
 }
-function openFINOAdminForBank(id){
+async function openFINOAdminForBank(id){
   if(!isFreeAccess())return;
   finoAdminUnlocked=true;
-  loadFINOAdminConfig();
+  if(activeAccess?.record?.central&&activeAccess?.record?.owner){
+    const source=await window.F99ReviewNative107?.openPersonal();
+    if(!source||!source.banks?.[id])return;
+    finoAdminConfig=source;
+  }else loadFINOAdminConfig();
   finoAdminEditingBankId=id;
   finoAdminTab='banks';
   document.getElementById('adminPanel')?.classList.add('show');
@@ -29374,7 +29382,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 <link rel="stylesheet" href="./extensions/fino99_re42.css?v=20261122r88">
 <script src="./extensions/fino99_review_mortgage107.js?v=r107-e67cab7b435aefc0"></script>
 <script src="./extensions/fino99_re42_engine.js?v=r107-6d67837143523763"></script>
-<script src="./extensions/fino99_review_native107.js?v=r107-80827d1b85175fba"></script>
+<script src="./extensions/fino99_review_native107.js?v=r107-993fda3303483cce"></script>
 <script src="./extensions/fino99_re42.js?v=r107-5b528b73b84bbc14"></script>
 <script src="./extensions/fino99_r65.js?v=20261121r80"></script>
 <script src="./extensions/fino99_r67.js?v=20261121r81"></script>
@@ -29936,7 +29944,7 @@ w.F99R104={version:'R106',start,submit,answer,notices,noticesHtml,noticesText,ca
 })(window);
 </script>
  <!-- R23 presentation-only enhancement: no calculator, inventory, or session modifications. -->
-<script src="extensions/fino99_review_owner107.js?v=r107-4fe2e9cfdb4e6908"></script>
+<script src="extensions/fino99_review_owner107.js?v=r107-b9e6717f22ea932a"></script>
 <script src="extensions/fino99_review_push107.js?v=r107-e9f9a795ba4a3758"></script>
 <script>try{window.F99OwnerPushConnection107=window.F99OwnerPush107.install({supabaseUrl:FINO_SUPABASE_URL,publishableKey:FINO_SUPABASE_PUBLISHABLE_KEY});}catch(_){/* Periodic authenticated refresh stays active without WebSocket. */}</script>
 </body>
