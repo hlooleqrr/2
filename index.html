@@ -25,7 +25,19 @@
 @keyframes f99boot-show{to{opacity:1}}@keyframes f99boot-spin{to{transform:rotate(1turn)}}@media(prefers-reduced-motion:reduce){#f99maint-boot-ring{animation:f99boot-show .01s .32s forwards}}
 </style>
 <link rel="stylesheet" href="./extensions/fino99_maintenance.css?v=r106c-6bdcaa780ab69499"/>
-<script src="./extensions/fino99_maintenance.js?v=r106c-cc91af07c0905588"></script>
+<script>
+// SETUP (PUBLIC values only): paste the NEW Supabase project URL below.
+// Do NOT use the old FINO project's URL. Do NOT paste service_role or admin password.
+const FINO_SUPABASE_URL='https://vtctapzbeflpxmtwbmal.supabase.co';
+// Use only the NEW project's public "sb_publishable_..." key (or legacy anon key).
+const FINO_SUPABASE_PUBLISHABLE_KEY='sb_publishable_4oUXdGgEtQHNfRVG1MC9Ng_q-tSgxqH';
+function fino99NewCentralConfigured(){
+  return /^https:\/\/[a-z0-9-]{15,40}\.supabase\.co$/.test(String(FINO_SUPABASE_URL||'').replace(/\/$/,''))
+      && (FINO_SUPABASE_PUBLISHABLE_KEY.startsWith('sb_publishable_')
+          || FINO_SUPABASE_PUBLISHABLE_KEY.startsWith('eyJ'));
+}
+</script>
+<script src="./extensions/fino99_maintenance.js?v=r106c-0484ad35afd6101d"></script>
 <link href="https://fonts.googleapis.com" rel="preconnect"/>
 <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&amp;display=swap" rel="stylesheet"/>
@@ -6382,7 +6394,7 @@ body:has(#page1.active)>.app>.ambient { display:none !important; }
 <link rel="stylesheet" href="./extensions/fino99_session_security.css?v=20261115r18">
 <script src="./extensions/bank_followup17.js?v=20261117r24"></script>
 <script src="./extensions/bank_followup17_bootstrap.js?v=20261117r34a"></script>
-<script src="./extensions/fino99_session_security.js?v=r106c-0c8ac0a5573c3ab4"></script>
+<script src="./extensions/fino99_session_security.js?v=r106c-9684d4e738951bad"></script>
 <script src="./extensions/fino99_performance.js?v=20261123r93"></script>
 <script>
 window.F99Performance && window.F99Performance.install(window);
@@ -8453,20 +8465,10 @@ function applyFINOActiveCodeSettings(){
 }
 
 
-// SETUP (PUBLIC values only): paste the NEW Supabase project URL below.
-// Do NOT use the old FINO project's URL. Do NOT paste service_role or admin password.
-const FINO_SUPABASE_URL='https://vtctapzbeflpxmtwbmal.supabase.co';
-// Use only the NEW project's public "sb_publishable_..." key (or legacy anon key).
-const FINO_SUPABASE_PUBLISHABLE_KEY='sb_publishable_4oUXdGgEtQHNfRVG1MC9Ng_q-tSgxqH';
 const FINO_CENTRAL_DEVICE_KEY='FINO_CENTRAL_DEVICE_ID_V1';
 const FINO_CENTRAL_ADMIN_TOKEN_KEY='FINO_CENTRAL_ADMIN_TOKEN_V1';
 const FINO_CENTRAL_ENTRY_KEY='FINO_CENTRAL_ENTRY_V1';
 
-function fino99NewCentralConfigured(){
-  return /^https:\/\/[a-z0-9-]{15,40}\.supabase\.co$/.test(String(FINO_SUPABASE_URL||'').replace(/\/$/,''))
-      && (FINO_SUPABASE_PUBLISHABLE_KEY.startsWith('sb_publishable_')
-          || FINO_SUPABASE_PUBLISHABLE_KEY.startsWith('eyJ'));
-}
 function finoSafeSessionGet(k){try{return f99SessionStorage.getItem(k)||''}catch(e){return ''}}
 function finoSafeSessionSet(k,v){try{f99SessionStorage.setItem(k,v)}catch(e){}}
 function finoSafeSessionRemove(k){try{f99SessionStorage.removeItem(k)}catch(e){}}
@@ -13701,11 +13703,9 @@ async function login(){
       fino99QuestionResponses.clear();fino99QuestionsAppliedMonthly=0;
       finoCentralStoreEntry(centralAttempt.data);
       const services=Array.isArray(centralAttempt.data.allowed_services)?centralAttempt.data.allowed_services:['buyout'];
-      // The Supabase fino_client_open_code() response intentionally does NOT contain
-      // an `owner` flag. Ask the central backend to elevate the verified entry.
-      // A customer entry always receives OWNER_ACCESS_DENIED; only the true owner
-      // gets an admin_token, checked again by fino_admin_dashboard().
-      const ownerSession=await finoRpc('fino_owner_admin_session',{
+      // S12 declares ordinary entries with a strict false. A negative role cannot grant anything.
+      // Unknown/legacy or owner entries still require the original server-side admin exchange.
+      const ownerSession=centralAttempt.data.owner===false ? {ok:false} : await finoRpc('fino_owner_admin_session',{
         p_entry_token:centralAttempt.data.entry_token,
         p_device_id:finoCentralDeviceId()
       });
@@ -29329,7 +29329,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 <script src="./extensions/fino99_package_options22.js?v=20261117r34a"></script>
 <!-- r38: owner desk, appointments board, contracts & payments, client contract gate (additive). -->
 <link rel="stylesheet" href="./extensions/fino99_r38.css?v=r52a">
-<script src="./extensions/fino99_r38.js?v=20261123r95"></script>
+<script src="./extensions/fino99_r38.js?v=r106c-586566a953f2b976"></script>
 <link rel="stylesheet" href="./extensions/fino99_r52k.css?v=r52a">
 <script src="./extensions/fino99_r52k.js?v=r53c" defer></script>
 <link rel="stylesheet" href="./extensions/fino99_re42.css?v=20261122r88">

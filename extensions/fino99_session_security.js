@@ -154,7 +154,7 @@
     if (w.__F99S12Installed) return false; w.__F99S12Installed = true;
     const d = w.document, gate = createLoginGate(w.crypto);
     let runtime = null, originalRpc = null, loginBusy = false, panel = null, warning = null, feeMount = null, couponMount = null, renewalCode = '', currentFlow = 0, observer = null, clearing = false, lastUserInput = -Infinity;
-    let maintenanceAdmission = null;
+    let maintenanceAdmission = null, pendingLogin = null, nativeLogin = null, capturedLoginEvent = null, reservedCall = null;
     const receipts = new Map();
     const conceal = yes => d.documentElement.toggleAttribute('data-f99s12-pending', yes);
     conceal(true);
@@ -163,6 +163,7 @@
       const dev = runtime?.device?.() || '';
       destroyFlow(); receipts.clear(); gate.clear(); renewalCode = '';
       clearStorage(w.localStorage, dev); clearStorage(w.sessionStorage, dev);
+      pendingLogin?.cancel();
       clearing = true;
       try { runtime?.clear?.(); } finally { clearing = false; }
       for (const k of ['F99V22LatestStatus','F99V75LastCode','__F99V86Usage','__F99V82LastUseConsent','__F99V85KeepConversation','__F99V43QuotaExhausted','__F99V43LastPending']) w[k] = null;
@@ -199,7 +200,11 @@
       headers.delete('X-Client-Info'); const approved = gate.header(fn, args); if (approved) headers.set('X-Client-Info', approved);
       return oldFetch.call(this, input, {...init, headers});
     };
-    function capture(ev) { if (trustedLogin(ev)) gate.capture(ev); }
+    function capture(ev) {
+      if (!trustedLogin(ev)) return;
+      gate.capture(ev); capturedLoginEvent = ev;
+      w.setTimeout(() => { if (capturedLoginEvent === ev) capturedLoginEvent = null; }, 0);
+    }
     w.addEventListener('click', capture, true); w.addEventListener('keydown', capture, true);
     for (const type of ['wheel', 'touchmove']) w.addEventListener(type, ev => { if (ev.isTrusted === true) lastUserInput = Date.now(); }, {capture: true, passive: true});
     for (const type of ['click', 'keydown', 'pointerdown', 'scroll']) w.addEventListener(type, ev => {
@@ -341,9 +346,43 @@
       return true;
     }
     function inputCode() { const raw = d.getElementById('f99l-code')?.value || d.getElementById('password')?.value || ''; return typeof w.F99V8ExtractCode === 'function' ? w.F99V8ExtractCode(raw) : codeValue(raw); }
+    // Reserve only inside the original trusted event. The existing 1500 ms
+    // ticket rule is unchanged; no synthetic replay supplies authorization.
+    function reserveLogin(ev) {
+      if (!(ev instanceof w.Event) || capturedLoginEvent !== ev || !trustedLogin(ev) ||
+          ev.eventPhase !== w.Event.CAPTURING_PHASE || ev.currentTarget !== w ||
+          loginBusy || !nativeLogin || !runtime) return null;
+      const code = inputCode(), device = String(runtime.device());
+      if (!gate.start(code, device)) return null;
+      loginBusy = true;
+      const lease = {code, device, cancel: null}; pendingLogin = lease;
+      const changed = e => { if (e.target?.matches?.('#f99l-code,#password')) cancel(); };
+      const cleanup = () => { w.clearTimeout(timer); d.removeEventListener('input', changed, true); };
+      function cancel() {
+        if (pendingLogin !== lease) return;
+        pendingLogin = null; cleanup(); loginBusy = false; gate.finish();
+      }
+      lease.cancel = cancel;
+      const timer = w.setTimeout(cancel, 9000); // R38 transport itself is bounded at 8000 ms.
+      d.addEventListener('input', changed, true);
+      return Object.freeze({cancel, async run() {
+        if (pendingLogin !== lease) return false;
+        if (inputCode() !== code || String(runtime.device()) !== device) { cancel(); return false; }
+        const go = d.getElementById('f99l-enter');
+        if (typeof go?.onclick !== 'function') { cancel(); return false; }
+        pendingLogin = null; cleanup(); reservedCall = {code, device};
+        try { await go.onclick.call(go); return true; }
+        finally { reservedCall = null; loginBusy = false; gate.finish(); }
+      }});
+    }
     function hookLogin() {
       const old = w.login; if (typeof old !== 'function' || old.__s12) return;
+      nativeLogin = () => old.call(w);
       const wrapped = async function () {
+        if (reservedCall && inputCode() === reservedCall.code && String(runtime.device()) === reservedCall.device) {
+          reservedCall = null; // Exactly one call from the original submitCode UI.
+          return await old.apply(this, arguments);
+        }
         if (loginBusy || !gate.start(inputCode(), runtime.device())) return;
         loginBusy = true;
         try { return await old.apply(this, arguments); } finally { loginBusy = false; gate.finish(); }
@@ -517,11 +556,12 @@
       w.setInterval(() => { if (ctrl.context().token && !runtime.owner()) void ctrl.verify(); }, 15000);
       w.setInterval(tick, 1000);
     }
-    w.addEventListener('pagehide', () => { conceal(true); });
+    w.addEventListener('pagehide', () => { pendingLogin?.cancel(); conceal(true); });
     w.addEventListener('pageshow', ev => { if (!ev.persisted || !runtime) return; conceal(true); if (runtime.owner()) {conceal(false); return;} ctrl.suspend(); if (ctrl.context().token) void ctrl.verify(); else clearLocal(false); });
     w.addEventListener('popstate', () => { if (!runtime?.owner?.()) {ctrl.suspend(); if (ctrl.context().token) void ctrl.verify(); else clearLocal(false);} });
     w.addEventListener('hashchange', () => { const page = d.querySelector('.page.active'); if (page && !allowPage(page.id, browserContext())) w.showPage?.('page1'); });
     w.addEventListener('f99s12:service-complete', ev => { if (ev.detail?.serviceComplete === true) complete(true); });
+    api.reserveLogin = reserveLogin;
     api.bindRuntime = bindRuntime;
     api.maintenanceOwnerLogin = maintenanceOwnerLogin;
     api.allowPage = page => allowPage(page, browserContext());

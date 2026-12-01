@@ -54,7 +54,7 @@
     function nativeOwner() { try { return activeAccess?.record?.owner === true && activeAccess.record.central === true && !!nativeToken(); } catch (_) { return false; } }
     function owner() { return nativeOwner() && !!verifiedToken && verifiedToken === nativeToken(); }
     function fresh() { return !!state && Date.now() - checked < FRESH; }
-    function blocked() { return !owner() && (!state || state.enabled || !fresh()); }
+    function blocked() { return !owner() && (!started || !state || state.enabled || !fresh()); }
     function node(tag, text, cls) { const n = d.createElement(tag); if (text != null) n.textContent = text; if (cls) n.className = cls; return n; }
     function button(host, text, run, cls) { const b = node('button', text, cls || 'f99maint-button'); b.type = 'button'; b.addEventListener('click', () => { Promise.resolve(run()).catch(() => {}); }); host.append(b); return b; }
     function response(r) {
@@ -136,7 +136,7 @@
     }
     function surface() { return d.getElementById('f99maint-surface'); }
     function reconcile() {
-      if (!d.body) return;
+      if (!d.body || !started) return;
       if (verifiedToken && verifiedToken !== nativeToken()) verifiedToken = '';
       const hold = blocked() && !((continuation || flight > 0 || operations.size > 0 || calcPending()) && state?.enabled);
       html.setAttribute('data-f99maint', hold ? (state?.enabled ? state.mode : 'checking') : 'off');
@@ -282,8 +282,23 @@
       }
       box.addEventListener('submit', e => { e.preventDefault(); void submit(); }); ownerLogin.append(box); d.body.append(ownerLogin); input.focus();
     }
+    let ownerPagePending = null;
     function allowPage(id) {
       if (owner()) return true;
+      // Resume only an explicitly requested native owner page, after the existing
+      // central maintenance-owner proof succeeds for this exact session token.
+      if (id === 'ownerHub' && nativeOwner()) {
+        const token = nativeToken();
+        if (ownerPagePending !== token) {
+          ownerPagePending = token;
+          void verifyOwner().then(ok => {
+            if (ownerPagePending !== token) return;
+            ownerPagePending = null;
+            if (ok && owner() && nativeToken() === token) w.openOwnerHub?.();
+          });
+        }
+        return false;
+      }
       if (id === 'ownerHub' || /owner|admin/i.test(id)) return false;
       if (!blocked()) return true;
       return !!(state?.enabled && (continuation || flight > 0 || operations.size > 0 || calcPending()) && !['page1','freeHub'].includes(id));
@@ -342,7 +357,7 @@
       button(surface()?.querySelector('[data-maint-actions]') || surface(), 'التحقق من الحالة', retryStatus);
       // Same discrete original admin entry at first/last surfaces only; never an admin panel.
       for (const position of ['first', 'last']) { const b = button(surface(), '', openOwnerLogin, 'admin-secret-trigger f99maint-secret'); b.setAttribute('aria-label', 'دخول المالك'); b.dataset.position = position; }
-      wrapStore(); reconcile(); void publicStatus(false); void verifyOwner();
+      wrapStore(); reconcile(); if (!firstCheck || (state && !fresh())) void publicStatus(false); void verifyOwner();
       const observer = new MutationObserver(() => { wrapStore(); reconcile(); });
       // Observe structural changes only; own text updates do not recursively invalidate.
       observer.observe(d.body, {childList: true});
@@ -358,6 +373,8 @@
       schedule();
     }
     for (const event of ['click', 'keydown', 'submit', 'touchend']) w.addEventListener(event, capture, {capture: true, passive: false});
+    // Overlap the one public read with page loading; only boot may reveal the UI.
+    const firstCheck = d.readyState === 'loading' && config() ? publicStatus(false) : null;
     if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', boot, {once: true}); else boot();
     return Object.freeze({version: 'R106-maintenance-only', allowPage, beforeRpc, rpcBegin, rpcEnd,
       ownerHeaders, openOwnerLogin, refresh: () => publicStatus(true)});

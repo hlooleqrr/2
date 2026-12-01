@@ -807,6 +807,7 @@
       if (pass) return; const input = D.getElementById('f99l-code'); if (!input) return;
       const raw = String(input.value || '').trim(); if (raw.length < 4 || raw.length > 120) return;
       ev.preventDefault(); ev.stopImmediatePropagation(); if (busy) return; busy = true;
+      const handoff = W.F99SessionSecurity?.reserveLogin?.(ev);
       const err = D.getElementById('f99l-error');
       // R95: show progress immediately on «ابدأ»; restored before handing over to the code login.
       const go = D.getElementById('f99l-enter'), label = go ? go.textContent : '';
@@ -823,8 +824,9 @@
           }
           if (!r.ok && r.msg && r.msg.t && r.reason !== 'K_CODE_INVALID' && err) { err.textContent = r.msg.t; err.style.display = 'block'; return; }
           if (FK.test(raw.replace(/\s+/g, '')) && W.F99KContracts?.partyEnter) { const ok = await W.F99KContracts.partyEnter(raw.toUpperCase().replace(/\s+/g, ''), err); if (ok && err) { err.textContent = ''; err.style.display = 'none'; } return; }
-          unbusy(); pass = true; try { D.getElementById('f99l-enter')?.click(); } finally { pass = false; }
-        } finally { busy = false; unbusy(); }
+          unbusy();
+          if ((!handoff || !await handoff.run()) && err) { err.textContent = 'اضغط دخول مرة أخرى للتحقق من الكود.'; err.style.display = 'block'; }
+        } finally { handoff?.cancel(); busy = false; unbusy(); }
       })();
     };
     W.addEventListener('click', ev => { if (ev.target?.closest?.('#f99l-enter')) handle(ev); }, true);
