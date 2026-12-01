@@ -86,6 +86,7 @@
     return {start(ready) { if (!ready || started) return false; started = true; return true; }, decline() { if (declined) return ''; declined = true; return 'أبشر'; }, reset() { started = false; declined = false; }};
   }
   function unpack(r) { return r?.ok === true && r.data && typeof r.data === 'object' ? r.data : {ok: false, state: 'invalid'}; }
+  function statementTimeout(r) { return r?.ok === false && r.httpStatus === 500 && r.error?.code === '57014' && /statement timeout/i.test(r.error.message || ''); }
   function createController(options) {
     const o = options;
     let generation = 0, selected = null, state = null, verified = false, offset = 0, busy = false, verification = null;
@@ -107,12 +108,14 @@
       if (!selected || !UUID.test(snap.token || '') || !snap.device || !same(snap)) return {ok: false, stale: true};
       const r = await o.rpc('f99s12_client_session', {p_entry_token: snap.token, p_device_id: snap.device, p_action: action, p_payload: {...payload, ...(snap.scope === 'receipt' ? {scope: 'receipt'} : {})}});
       if (!same(snap)) return {ok: false, stale: true};
+      if (action === 'state' && snap.scope === 'entry' && !snap.owner && statementTimeout(r)) return {ok:false, unknown:true, readTimeout:true};
       if (r?.ok !== true || typeof r.data?.ok !== 'boolean') return {ok: false, unknown: true};
       return same(snap) ? unpack(r) : {ok: false, stale: true};
     }
     function verificationPending() {
       return !verified && !!verification && same(verification.snap) && clock() < verification.deadline;
     }
+    function retryPending() { return verification?.retrying === true && verificationPending(); }
     function verify() {
       const snap = context();
       if (!snap.token) return Promise.resolve(false);
@@ -122,7 +125,11 @@
       verification = pending;
       pending.promise = (async () => {
         try {
-          const r = await call('state', {}, snap);
+          let r = await call('state', {}, snap);
+          if (r.readTimeout && verification === pending && same(snap) && clock() < pending.deadline && (!state || active())) {
+            pending.retrying = true; verified = false; o.conceal?.(true);
+            r = await call('state', {}, snap); // read only; keep the original deadline and generation
+          }
           if (verification !== pending || !same(snap)) return false;
           if (clock() >= pending.deadline) { verified = false; o.invalidate?.(); return false; }
           return !r.stale && accept(r, snap);
@@ -136,7 +143,7 @@
     async function touch(ev) {
       if (selected?.owner || !active() || busy || !activity.accept(ev)) return false;
       const snap = context(); busy = true;
-      try { const r = await call('touch', {}, snap); return !r.stale && accept(r, snap); } catch (_) { if (same(snap)) o.invalidate?.(); return false; }
+      try { const r = await call('touch', {}, snap); if (retryPending() && activeState(r)) return false; return !r.stale && accept(r, snap); } catch (_) { if (same(snap)) o.invalidate?.(); return false; }
       finally { if (same(snap)) busy = false; }
     }
     async function end(payload, feedback = false) {
@@ -148,7 +155,7 @@
       if (feedback && r.ok === false && !r.unknown && !r.stale) { await verify(); return r; }
       replace(null); o.ended?.(r); return r;
     }
-    return {context, replace, suspend, accept, same, active, verificationPending, verify, touch, end, call, now, flow};
+    return {context, replace, suspend, accept, same, active, verificationPending, retryPending, verify, touch, end, call, now, flow};
   }
   function install(w) {
     if (w.__F99S12Installed) return false; w.__F99S12Installed = true;
@@ -548,6 +555,7 @@
       const ready = () => {
         if (runtime.owner()) return;
         for (const node of d.querySelectorAll('#v74-client-feedback,#v74-client-renew,#f99v23-end')) if (!node.hidden) node.hidden = true;
+        if (ctrl.retryPending()) return; // existing private page remains concealed, not redirected
         const page = d.querySelector('.page.active'); if (page && !allowPage(page.id, browserContext())) w.showPage?.('page1');
       };
       observer = new w.MutationObserver(ready); observer.observe(d.body, {childList:true, subtree:true, attributes:true, attributeFilter:['class','hidden']});
@@ -566,6 +574,8 @@
     api.maintenanceOwnerLogin = maintenanceOwnerLogin;
     api.allowPage = page => allowPage(page, browserContext());
     api.guard = () => runtime?.owner?.() === true || ctrl.active() && ctrl.context().scope === 'entry';
+    api.retryPending = ctrl.retryPending;
+    api.afterRetry = fn => { const snap = ctrl.context(); if (ctrl.retryPending()) void ctrl.verify().then(ok => { if (ok && still(snap)) fn(); }); };
     api.loginInProgress = () => loginBusy === true;
     api.activateReceipt = activateReceipt; api.receiptActive = receiptActive;
     api.complete = complete; api.end = () => ctrl.end(); api.showRenewal = showRenewal;
@@ -574,6 +584,6 @@
     if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', boot, {once:true}); else boot();
     return true;
   }
-  const api = {version: VERSION, install, trustedLogin, createLoginGate, createActivityGate, clearStorage, safeHttps, validOffers, activeState, allowPagePure: allowPage, createFlow, createController, LOGIN, MARKER, RECEIPTS};
+  const api = {version: VERSION, install, statementTimeout, trustedLogin, createLoginGate, createActivityGate, clearStorage, safeHttps, validOffers, activeState, allowPagePure: allowPage, createFlow, createController, LOGIN, MARKER, RECEIPTS};
   return api;
 });

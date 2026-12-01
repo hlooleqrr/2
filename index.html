@@ -6396,7 +6396,7 @@ body:has(#page1.active)>.app>.ambient { display:none !important; }
 <link rel="stylesheet" href="./extensions/fino99_session_security.css?v=20261115r18">
 <script src="./extensions/bank_followup17.js?v=20261117r24"></script>
 <script src="./extensions/bank_followup17_bootstrap.js?v=20261117r34a"></script>
-<script src="./extensions/fino99_session_security.js?v=r106c-9684d4e738951bad"></script>
+<script src="./extensions/fino99_session_security.js?v=i1526-126979a8cecc7528"></script>
 <script src="./extensions/fino99_performance.js?v=20261123r93"></script>
 <script src="./extensions/fino99_source_gate107.js?v=r107-b627f2244a6a74d2"></script>
 <script src="./extensions/fino99_review107_calendar.js?v=r107-a334dc17f0492fe6"></script>
@@ -8970,13 +8970,18 @@ function finoCentralApplyEntrySettings(data){
   finoPortal.clientNote=data.note_enabled?String(data.note_text||''):'';
 }
 
-async function finoCentralRuntime(){
+async function finoCentralRuntime(retrySettings=false){
   const e=finoCentralRestoreEntry();
   if(!e?.entryToken)return {ok:true,local:true};
-  const r=await finoRpc('fino_client_runtime',{
-    p_entry_token:e.entryToken,
-    p_device_id:e.deviceId||finoCentralDeviceId()
-  });
+  const token=e.entryToken, device=e.deviceId||finoCentralDeviceId(), epoch=f99QuotaSessionEpoch;
+  const current=()=>{const v=finoCentralRestoreEntry();return epoch===f99QuotaSessionEpoch && v?.entryToken===token && (v.deviceId||finoCentralDeviceId())===device;};
+  const read=()=>finoRpc('fino_client_runtime',{p_entry_token:token,p_device_id:device});
+  let r=await read();
+  if(!current())return {ok:false,stale:true};
+  if(retrySettings && window.F99SessionSecurity?.statementTimeout(r)){
+    r=await read(); // never reopen the code or retry a financial operation
+    if(!current())return {ok:false,stale:true};
+  }
   if(!r.ok)return r;
   if(r.data?.ok===false)return {ok:false,data:r.data};
   // Refresh the customer-scoped package from the authenticated central session.
@@ -9007,8 +9012,10 @@ function finoCentralStartHeartbeat(){
   clearInterval(finoCentralHeartbeatTimer);
   if(!finoCentralRestoreEntry()?.entryToken)return;
   finoCentralHeartbeatTimer=setInterval(async()=>{
+    if(window.F99SessionSecurity?.retryPending?.())return;
     const r=await finoCentralRuntime();
-    if(r.ok)return;
+    if(r.ok || r.stale || window.F99SessionSecurity?.statementTimeout(r))return; // S12 still verifies admission and expiry
+    if(r.data?.reason==='S12_SESSION_NOT_VERIFIED' && window.F99SessionSecurity?.retryPending?.())return;
     clearInterval(finoCentralHeartbeatTimer);
     const reason=r.data?.reason||'';
     finoCentralClearEntry();
@@ -13203,7 +13210,14 @@ function selectType(btn){
 function showPage(id,keepCurrentBuyoutView=false){
   if(window.F99Maintenance&&!window.F99Maintenance.allowPage(id))return;
   /* S12_PAGE_GUARD: lexical state accessed through the explicit runtime adapter. */
-  if(!window.F99SessionSecurity?.allowPage(id))id='page1';
+  if(!window.F99SessionSecurity?.allowPage(id)){
+    if(window.F99SessionSecurity?.retryPending?.()){
+      const previous=document.querySelector('.page.active');
+      window.F99SessionSecurity.afterRetry(()=>{ if(document.querySelector('.page.active')===previous)showPage(id,keepCurrentBuyoutView); });
+      return;
+    }
+    id='page1';
+  }
   const target=document.getElementById(id);
   if(!target)return;
 
@@ -13801,7 +13815,8 @@ if(record.owner){
       if(record.broadcast||services.includes('broadcast')){clientName='';pendingAccessAfterLogin=null;enterFINIUMBroadcastGateway();return;}
       // Mandatory first read: per-client banking, fee, calculation, contract and
       // restriction settings must be fetched BEFORE entering any calculator.
-      const initialRuntime=await finoCentralRuntime();
+      const initialRuntime=await finoCentralRuntime(true);
+      if(initialRuntime.stale)return;
       if(!initialRuntime.ok || initialRuntime.data?.ok===false || !initialRuntime.data?.code){
         // Critical fix: The database may already have counted the first use.
         // Preserve this verified session so the same device can RESUME without a second entry.
