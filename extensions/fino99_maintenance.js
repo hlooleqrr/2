@@ -144,12 +144,14 @@
       if (!owner() && panel) { panel.remove(); panel = null; panelToken = ''; }
       const s = surface();
       if (s) {
-        s.hidden = !hold;
-        const text = s.querySelector('[data-maint-message]'); if (text) text.textContent = state?.enabled ? state.message : 'جارٍ التحقق من إتاحة المنصة…';
+        s.hidden = !(hold && state?.enabled);
+        const text = s.querySelector('[data-maint-message]'); if (text && state?.enabled) text.textContent = state.message;
         const date = s.querySelector('[data-maint-expected]');
         if (date) date.textContent = state?.expected_return ? new Intl.DateTimeFormat('ar-SA', {timeZone: 'Asia/Riyadh', dateStyle: 'medium', timeStyle: 'short', calendar: 'gregory'}).format(new Date(state.expected_return)) + ' (توقيت السعودية)' : 'يحددها المالك';
         const info = s.querySelector('[data-maint-error]'); if (info) { info.textContent = error; info.hidden = !error; }
       }
+      const bootError = d.getElementById('f99maint-boot-error');
+      if (bootError) bootError.hidden = !(hold && !state?.enabled && error);
       let drain = d.getElementById('f99maint-drain');
       if (!hold && state?.enabled && !owner()) {
         if (!drain) { drain = node('aside', null, 'f99maint-drain'); drain.id = 'f99maint-drain'; drain.setAttribute('role', 'status');
@@ -320,6 +322,8 @@
       const t = e.target?.closest?.('button,a,input,textarea');
       if (t?.matches(OWNER_ENTRY)) { e.preventDefault(); e.stopImmediatePropagation(); openOwnerLogin(); return; }
       if (!blocked() || owner()) return;
+      // The neutral error control may only repeat the existing public status read.
+      if (t?.id === 'f99maint-boot-retry' && t.closest('#f99maint-boot-error:not([hidden])')) return;
       if (t?.closest('#f99maint-owner-login,#f99maint-surface,#f99maint-drain')) return;
       const continuing = state?.enabled && (continuation || flight > 0 || operations.size > 0 || calcPending());
       if (!continuing || t?.matches(START_NODES)) { e.preventDefault(); e.stopImmediatePropagation(); reconcile(); }
@@ -333,7 +337,9 @@
     }
     function boot() {
       if (started) return; started = true;
-      button(surface()?.querySelector('[data-maint-actions]') || surface(), 'التحقق من الحالة', () => { circuit = false; return publicStatus(true); });
+      const retryStatus = () => { circuit = false; return publicStatus(true); };
+      d.getElementById('f99maint-boot-retry')?.addEventListener('click', retryStatus);
+      button(surface()?.querySelector('[data-maint-actions]') || surface(), 'التحقق من الحالة', retryStatus);
       // Same discrete original admin entry at first/last surfaces only; never an admin panel.
       for (const position of ['first', 'last']) { const b = button(surface(), '', openOwnerLogin, 'admin-secret-trigger f99maint-secret'); b.setAttribute('aria-label', 'دخول المالك'); b.dataset.position = position; }
       wrapStore(); reconcile(); void publicStatus(false); void verifyOwner();

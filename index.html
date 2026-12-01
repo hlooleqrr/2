@@ -18,9 +18,14 @@
 <meta content="2026-11-06-v3" name="fino99-code-fix-release"/><meta content="FINO99" name="description"/><meta content="website" property="og:type"/><meta content="FINO99 للحلول التمويلية الذكية" property="og:title"/><meta content="ابدأ" property="og:description"/><meta content="https://fino99.com/" property="og:url"/><meta content="https://fino99.com/assets/fino99-share-preview.jpg?v=20261125" property="og:image"/><meta content="https://fino99.com/assets/fino99-share-preview.jpg?v=20261125" property="og:image:secure_url"/><meta content="image/jpeg" property="og:image:type"/><meta content="600" property="og:image:width"/><meta content="600" property="og:image:height"/><meta content="FINO99 للحلول التمويلية الذكية" property="og:image:alt"/><meta content="summary" name="twitter:card"/><meta content="FINO99 للحلول التمويلية الذكية" name="twitter:title"/><meta content="ابدأ" name="twitter:description"/><meta content="https://fino99.com/assets/fino99-share-preview.jpg?v=20261125" name="twitter:image"/><meta content="FINO99 للحلول التمويلية الذكية" name="twitter:image:alt"/>
 <meta content="image-rates-audit-2026-11-03" name="fino99-release"/>
 <!-- R106 maintenance-only: fail closed before the first normal-UI paint. -->
-<style id="f99maint-critical">html[data-f99maint="checking"] body>:not(#f99maint-surface):not(#f99maint-owner-login),html[data-f99maint="maintenance"] body>:not(#f99maint-surface):not(#f99maint-owner-login),html[data-f99maint="draining"] body>:not(#f99maint-surface):not(#f99maint-owner-login){display:none!important;visibility:hidden!important;pointer-events:none!important}#f99maint-surface{position:fixed;inset:0;background:#f8fbfd;z-index:2147483000;display:grid;place-items:center;text-align:center;direction:rtl;padding:24px}#f99maint-surface[hidden]{display:none!important}</style>
+<style id="f99maint-critical">html[data-f99maint="checking"] body>:not(#f99maint-boot):not(#f99maint-owner-login),html[data-f99maint="maintenance"] body>:not(#f99maint-surface):not(#f99maint-owner-login),html[data-f99maint="draining"] body>:not(#f99maint-surface):not(#f99maint-owner-login){display:none!important;visibility:hidden!important;pointer-events:none!important}#f99maint-surface{position:fixed;inset:0;background:#f8fbfd;z-index:2147483000;display:grid;place-items:center;text-align:center;direction:rtl;padding:24px}#f99maint-surface[hidden]{display:none!important}
+#f99maint-boot{display:none}html[data-f99maint="checking"] #f99maint-boot{position:fixed;inset:0;z-index:2147483000;display:grid;place-content:center;justify-items:center;gap:14px;background:#fff;color:#52606d;text-align:center;direction:rtl;font:15px/1.7 system-ui,sans-serif}
+#f99maint-boot-error[hidden]{display:none!important}#f99maint-boot-error p{margin:0 0 8px}#f99maint-boot-retry{font:inherit;color:inherit;background:#fff;border:1px solid #b7bec5;border-radius:8px;padding:6px 16px;cursor:pointer}
+#f99maint-boot-ring{width:24px;height:24px;box-sizing:border-box;border:2px solid #e1e4e7;border-top-color:#63717b;border-radius:50%;opacity:0;animation:f99boot-show .1s .32s forwards,f99boot-spin .8s linear infinite}#f99maint-boot:has(#f99maint-boot-error:not([hidden])) #f99maint-boot-ring{display:none}
+@keyframes f99boot-show{to{opacity:1}}@keyframes f99boot-spin{to{transform:rotate(1turn)}}@media(prefers-reduced-motion:reduce){#f99maint-boot-ring{animation:f99boot-show .01s .32s forwards}}
+</style>
 <link rel="stylesheet" href="./extensions/fino99_maintenance.css?v=r106c-6bdcaa780ab69499"/>
-<script src="./extensions/fino99_maintenance.js?v=r106c-bb50ba78d3a84f68"></script>
+<script src="./extensions/fino99_maintenance.js?v=r106c-cc91af07c0905588"></script>
 <link href="https://fonts.googleapis.com" rel="preconnect"/>
 <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&amp;display=swap" rel="stylesheet"/>
@@ -5806,12 +5811,16 @@ body:has(#page1.active)>.app>.ambient { display:none !important; }
 </style>
 </head>
 <body>
-<main id="f99maint-surface" aria-label="حالة منصة FINO99" aria-live="polite">
+<div id="f99maint-boot">
+  <span id="f99maint-boot-ring" role="status" aria-label="تحميل"></span>
+  <div id="f99maint-boot-error" hidden><p role="status">تعذّر الاتصال. حاول مرة أخرى.</p><button type="button" id="f99maint-boot-retry">إعادة المحاولة</button></div>
+</div>
+<main id="f99maint-surface" aria-label="حالة منصة FINO99" aria-live="polite" hidden>
   <section class="f99maint-card">
     <div class="f99maint-brand"><span class="f99maint-mark" aria-hidden="true">F</span><b>FINO99</b></div>
     <div class="f99maint-alert" aria-hidden="true">!</div>
     <h1>صيانة وتطوير الأنظمة</h1>
-    <p data-maint-message>جارٍ التحقق من إتاحة المنصة…</p>
+    <p data-maint-message></p>
     <div class="f99maint-return"><span>العودة المتوقعة</span><b data-maint-expected>يحددها المالك</b></div>
     <p class="f99maint-error" data-maint-error hidden></p>
     <div data-maint-actions></div>
