@@ -6959,7 +6959,7 @@ function getExpiredAdminCandidateEntries(salary){
   return result;
 }
 function buildExpiredAdminResults(salary,earlySettlement,externalObligations){
-  if(window.F99BuyoutReview107?.scoped())return []; // Review rows are in the real ranking, not a misleading separate expired panel.
+  if(window.F99BuyoutReview107?.sourceScoped())return []; // Review rows are in the real ranking, not a misleading separate expired panel.
   const rows=getExpiredAdminCandidateEntries(salary);
   const results=rows.map(bank=>{
     const finance=buildFinance(bank,salary,earlySettlement,externalObligations);
@@ -6991,7 +6991,7 @@ function adminBankAllows(id,type){
   const entry=cfg?.banks?.[id];
   if(!entry)return true;
   if(!adminBankBaseAllows(id,type))return false;
-  if(window.F99BuyoutReview107?.scoped())return window.F99BuyoutReview107.allowBank(entry);
+  if(window.F99BuyoutReview107?.sourceScoped())return window.F99BuyoutReview107.allowBank(entry);
   return adminOfferStatus(entry).active;
 }
 function adminRateForBank(id,salary,type){
@@ -7023,7 +7023,7 @@ function fino99EmployerEligible(candidate){
   return accepted;
 }
 function fino99FilterEmployerCandidates(list){
- const restricted=activeAccess?.record?.central&&!activeAccess.record.owner?fino99ActivePackage().enabledBanks:[];
+ const restricted=activeAccess?.record?.central&&!activeAccess.record.owner?fino99ActivePackage(true).enabledBanks:[];
  return (list||[]).filter(c=>(!restricted.length||restricted.includes(c.key))&&fino99EmployerEligible(c));
 }
 
@@ -7869,7 +7869,7 @@ function fino99NormalizePackage(value){
  r.feeCatalog=Array.isArray(r.feeCatalog)?r.feeCatalog.slice(0,40).map(x=>({name:String(x.name||'').slice(0,90),fee:Math.max(0,Number(x.fee)||0)})).filter(x=>x.name):d.feeCatalog;
  return r;
 }
-function fino99PackageFromCode(c){
+function fino99PackageFromCode(c,sourcePolicy=false){
  const base=c?.packageConfig||c?.package_config||c?.config?.package_config||c?.centralData?.package_config||c?.centralData?.config?.package_config;
  // Only client codes that originate from the central inventory inherit the live bank scope.
  // Owner's standalone finance sandbox configuration is not overwritten here.
@@ -7878,14 +7878,16 @@ function fino99PackageFromCode(c){
    const key=String(x.effective_package_key||x.store_package_key||c?.store_package_key||'');
    if(key){
      const store=window.FINO99ReadStorefront?.();const product=(store?.products||[]).find(p=>p.key===key);
+     const policyIds=sourcePolicy?window.F99BuyoutReview107?.policyBankIds?.():null;
      let selected=[];
      if(product){
        // One centrally approved source controls both product preview and actual client eligibility.
-       selected=typeof window.FINO99AvailableBanks==='function'?window.FINO99AvailableBanks(product):[];
+       selected=typeof window.FINO99AvailableBanks==='function'?window.FINO99AvailableBanks(product,policyIds):[];
      }
+     const policyBanks=Array.isArray(policyIds)?(window.FINO99CentrallyRatedBanks?.(policyIds)||[]):null;
      const ids=[...new Set(selected.map(n=>{
        const clean=String(n||'').replace(/\s+/g,'');
-       const central=(window.FINO99CentrallyRatedBanks?.()||[]).find(b=>b.name===n||b.id===n);
+       const central=(policyBanks||(window.FINO99CentrallyRatedBanks?.()||[])).find(b=>b.name===n||b.id===n);
        const b=BANKS.find(b=>b.id===central?.id||b.name===n||b.id===n||b.short===n||String(b.name||'').replace(/\s+/g,'')===clean);
        return b?.id||null;
      }).filter(Boolean))];
@@ -7894,9 +7896,9 @@ function fino99PackageFromCode(c){
  }
  return fino99NormalizePackage(base);
 }
-function fino99ActivePackage(){
+function fino99ActivePackage(sourcePolicy=false){
  if(!activeAccess?.record?.central)return fino99DefaultPackage();
- if(!activeAccess.record.owner)return fino99PackageFromCode(activeAccess.record.centralData);
+ if(!activeAccess.record.owner)return fino99PackageFromCode(activeAccess.record.centralData,sourcePolicy);
  const ownerScoped=finoPortal?.activeCodeConfig;
  return fino99PackageFromCode((ownerScoped?.packageConfig||ownerScoped?.config?.package_config)?ownerScoped:activeAccess.record.centralData);
 }
@@ -9404,6 +9406,7 @@ function F99SaudiWelcomeLine(name){const n=cleanClientName(name||'');return F99S
 function portalOpenGreeting(){if(F99GreetOnce()){window.__F99WelcomeBackPending=false;return portalAssistant(F99SaudiWelcomeLine(clientName))}const back=window.__F99WelcomeBackPending;window.__F99WelcomeBackPending=false;if(back==='self'){const n=cleanClientName(clientName);portalAssistant('حياك الله من جديد'+(n?' يا '+n:'')+'.')}}
 window.F99SaudiGreetingWord=F99SaudiGreetingWord;window.F99GreetOnce=F99GreetOnce;window.F99SaudiWelcomeLine=F99SaudiWelcomeLine;
 function portalEsc(s){return escapeFINOAdminHtml(String(s??''))}
+const finoPortalPendingScroll=new WeakMap();
 function portalAdd(role,htmlContent){
   const chat=document.getElementById('finoBotChat');
   if(!chat)return;
@@ -9417,14 +9420,16 @@ function portalAdd(role,htmlContent){
   chat.appendChild(row);
   setTimeout(()=>{try{finoHideDisallowedPortalActions()}catch(e){}},0);
 
-  requestAnimationFrame(()=>{
+  if(finoPortalPendingScroll.has(chat))cancelAnimationFrame(finoPortalPendingScroll.get(chat));
+  finoPortalPendingScroll.set(chat,requestAnimationFrame(()=>{
+    finoPortalPendingScroll.delete(chat);
     if(role==='assistant'){
       const top=Math.max(0,row.offsetTop-chat.offsetTop-8);
       chat.scrollTo({top,behavior:'smooth'});
     }else{
       chat.scrollTop=chat.scrollHeight;
     }
-  });
+  }));
 }
 function portalAssistant(html){portalAdd('assistant',html)}
 function portalUser(text){portalAdd('user',text)}
@@ -10165,7 +10170,7 @@ async function runFINOPortalBuyout(){
   const accepted=await calculate({botKeep:true});
   if(accepted!==true||!f99QuotaIsCurrent(quotaContext))return false;
   const out=latestResults||[];
-  showPage('specialistBotPage');
+  showPage('specialistBotPage',true);
   finoPortal.step='buyout_result';
   setPortalInput(false);
   if(!out.length){
@@ -13195,13 +13200,16 @@ function selectType(btn){
     militaryNote.classList.toggle('show',customerType==='military');
   }
 }
-function showPage(id){
+function showPage(id,keepCurrentBuyoutView=false){
   if(window.F99Maintenance&&!window.F99Maintenance.allowPage(id))return;
   /* S12_PAGE_GUARD: lexical state accessed through the explicit runtime adapter. */
   if(!window.F99SessionSecurity?.allowPage(id))id='page1';
   const target=document.getElementById(id);
   if(!target)return;
 
+  // Reaffirming the existing bot result view is not a navigation. Preserve its scroll position.
+  const keepView=keepCurrentBuyoutView===true && id==='specialistBotPage' && target.classList.contains('active');
+  if(keepView && target.getAttribute('aria-hidden')==='false' && !document.querySelector('.page.active:not(#specialistBotPage),.page:not(#specialistBotPage):not([aria-hidden="true"])'))return;
   document.querySelectorAll('.page').forEach(p=>{
     p.classList.remove('active');
     p.setAttribute('aria-hidden','true');
@@ -13210,6 +13218,7 @@ function showPage(id){
   target.classList.add('active');
   target.setAttribute('aria-hidden','false');
 
+  if(keepView)return;
   try{target.scrollTo({top:0,left:0,behavior:'instant'});}
   catch(e){target.scrollTop=0;}
 }
@@ -14468,7 +14477,7 @@ async function fino99BronzeAcceptCalculation(intent=''){
 let f85PaidBasis=null; // Ephemeral per-page proof of an accepted original calculation; never persisted to the client.
 async function calculate(v32Options={}){
   const quotaContext=f99QuotaCapture();
-  try{const a=window.F99V32MainAccess?.();if(a?.central===true&&!a.owner&&a.packageKey==='fino99-bronze-buyout-20261107'&&!window.F99BuyoutReview107?.prepare)throw Error('REVIEW_ADAPTER_REQUIRED');await window.F99BuyoutReview107?.prepare();}catch(_){alert('تعذر قراءة سياسة مراجعة النسب من المركزية. لم تُعتمد حسبة من بيانات قديمة؛ حاول بعد عودة الاتصال.');return false;}
+  try{const a=window.F99V32MainAccess?.();if(a?.central===true&&!a.owner&&(a.packageKey==='fino99-bronze-buyout-20261107'||a.packageKey==='pkg-e5ae5ee6-47b0-4ad8-bc25-f6b51408d5e8')&&!window.F99BuyoutReview107?.prepare)throw Error('REVIEW_ADAPTER_REQUIRED');await window.F99BuyoutReview107?.prepare();}catch(_){alert('تعذر قراءة سياسة مراجعة النسب من المركزية. لم تُعتمد حسبة من بيانات قديمة؛ حاول بعد عودة الاتصال.');return false;}
   if(typeof window.F99V32BeforeFinance==='function' && !(await window.F99V32BeforeFinance('buyout',{recalculate:v32Options?.recalculate===true})))return false;
   if(!f99QuotaIsCurrent(quotaContext))return false;
   const salary=Number(document.getElementById('salary').value);
@@ -18227,24 +18236,25 @@ function launchText(p){return String(p?.launch_text||'').trim().slice(0,300)}
   return {...x,max_calculations:(x.max_calculations===null||x.max_calculations===undefined||x.max_calculations==='')?null:Number(x.max_calculations),show_duration_note:x.show_duration_note!==false,duration_note:String(x.duration_note||'').slice(0,160),duration_font_size:Math.max(10,Math.min(16,Number(x.duration_font_size)||11)),category:CATEGORIES.some(z=>z[0]===x.category)?x.category:'finance',checkout_mode:['link','widget','both','none'].includes(x.checkout_mode)?x.checkout_mode:(x.salla_product_id?(x.url?'both':'widget'):'link'),catalog_visible:x.catalog_visible===true||x.catalog_visible==null&&x.enabled===true,service_display_title:String(x.service_display_title||'').slice(0,100),key:String(x.key||uniqueId()),services,allowed_sectors:Array.isArray(x.allowed_sectors)?x.allowed_sectors:[],banks:Array.isArray(x.banks)?x.banks:[],bank_logos:x.bank_logos&&typeof x.bank_logos==='object'&&!Array.isArray(x.bank_logos)?x.bank_logos:{},bank_notes:x.bank_notes&&typeof x.bank_notes==='object'&&!Array.isArray(x.bank_notes)?x.bank_notes:{},warning_text:x.warning_configured===true?String(x.warning_text||''):String(x.warning_text||(services.includes('buyout')?'النتائج تقديرية وتعتمد على المعلومات المدخلة والعروض المتاحة. قد تقدم إحدى جهات التمويل عرضًا أفضل وفق جهة العمل أو الاستثناءات الخاصة.':'')),warning_color:x.warning_color||'#B42335',warning_size:x.warning_size||17,questions:questions.map(normalizeQuestion),rejection_text:String(x.rejection_text||DEFAULT_REJECTION),offer_title:String(x.offer_title||''),offer_end_date:String(x.offer_end_date||''),offer_enabled:x.offer_enabled!==false,coupon_enabled:x.coupon_enabled===true,coupon_code:String(x.coupon_code||''),coupon_type:x.coupon_type==='percent'?'percent':'amount',coupon_amount:Number(x.coupon_amount||0)};
  }
  function serviceNames(p){const title=String(p?.service_display_title||'').trim();return title|| (p.services||[]).filter(k=>k!=='dbr_check').map(k=>SERVICES.find(s=>s[0]===k)?.[1]||k).join(' • ')}
- function centrallyRatedBanks(){
+ function centrallyRatedBanks(policyIds=null){
   // Reads the SAME finance policy (fino99_finance_config) as the funding calculator.
   // A logo entry alone NEVER qualifies a bank for inclusion or grants a rate.
   try {
    const config=typeof getFINOAdminConfig==='function'?getFINOAdminConfig():null;
    if(!config?.banks||typeof config.banks!=='object')return [];
    const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Riyadh',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+   const policySet=Array.isArray(policyIds)?new Set(policyIds):null;
    return Object.entries(config.banks).filter(([id,b])=>{
      if(!b||b.buyoutEnabled!==true)return false;
-     if(typeof adminOfferStatus==='function'&&!adminOfferStatus(b)?.active)return false;
+     if(policySet?!policySet.has(id):(typeof adminOfferStatus==='function'&&!adminOfferStatus(b)?.active))return false;
      // A bank must have a finite approved rate in at least one configured rate band.
      const tables=b.tables||{};
      return Object.values(tables).some(rows=>Array.isArray(rows)&&rows.some(row=>Number.isFinite(Number(row?.rate))&&Number(row.rate)>=0));
    }).map(([id,b])=>({id,name:String(b.name||BANKS.find(x=>x.id===id)?.name||id).trim()}));
   }catch(e){console.warn('Central bank catalog not yet available',e);return []}
  }
- function availableBanks(p){
-   const banks=centrallyRatedBanks();
+ function availableBanks(p,policyIds=null){
+   const banks=centrallyRatedBanks(policyIds);
    // V40: legacy products without an explicit bank-choice mode inherit the live
    // centrally approved list. Explicit 'false' plus no banks still means NONE.
    if(p?.auto_include_new_banks===true ||
@@ -25650,7 +25660,7 @@ const time=s=>s?new Date(s).toISOString():null;
 const saveFile=(data,name)=>{const b=new Blob([data],{type:'text/plain;charset=utf-8'}),u=URL.createObjectURL(b),a=make('a');a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000)};
 const fmt=n=>Number(n||0).toLocaleString('en-US',{maximumFractionDigits:2});
 const lookup={available:'متاح',reserved:'محجوز',active:'مفعّل',retired:'ملغى'};
-let noteCache=null;
+let noteCache=null,pendingQuestionNotes=null;
 const defaultKeys=[['salary_general','صافي الراتب — للجميع'],['salary_military','صافي الراتب — للعسكري'],['work_type','اختيار جهة العمل'],['obligations','الالتزامات'],['cash','صافي الكاش'],['installment','القسط']];
 
 function addDiscountPortalSections(){
@@ -25811,8 +25821,14 @@ function ownerMount(){
 
 async function getNotes(refresh=false){
  if(noteCache&&!refresh)return noteCache;
- try{const r=await call('f99v57_public_question_notes',{},false);noteCache=r.notes||{};return noteCache}
- catch{return {}}
+ if(pendingQuestionNotes&&!refresh)return pendingQuestionNotes.promise;
+ const load={};pendingQuestionNotes=load;
+ load.promise=(async()=>{
+  try{const r=await call('f99v57_public_question_notes',{},false);
+   if(pendingQuestionNotes!==load)return noteCache||pendingQuestionNotes?.promise||{};
+   return noteCache=r.notes||{};
+  }catch{return {}}finally{if(pendingQuestionNotes===load)pendingQuestionNotes=null}
+ })();return load.promise;
 }
 function questionContext(bubble){
  const raw=(bubble?.textContent||'').slice(0,350),step=typeof finoPortal!=='undefined'?String(finoPortal?.step||''):'';
@@ -29244,7 +29260,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 <link rel="stylesheet" href="./extensions/fino99_exec_chat.css?v=20261115r18">
 <script src="./extensions/fino99_calc_policy.js?v=20261117r25"></script>
 <!-- R107 PERSONAL buyout review integration: scoped, source-backed, no meter changes. -->
-<script src="./extensions/fino99_review_buyout107.js?v=r107-a7ebea3c52530481"></script>
+<script src="./extensions/fino99_review_buyout107.js?v=r107-185c228f48ed3099"></script>
 <script src="./extensions/fino99_rate_manager.js?v=20261116r22J"></script>
 <script src="./extensions/fino99_lazy22.js?v=20261117r25"></script>
 

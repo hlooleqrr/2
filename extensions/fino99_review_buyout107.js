@@ -1,6 +1,7 @@
 /* FINO99 R107 — source-backed PERSONAL / buyout review integration.
  * No second calculator, meter call, network polling, or shared-image/text decoration.
- * Runtime scope is the existing «اختصر مشاويرك» client package only.
+ * Original snapshot/audit scope remains «اختصر مشاويرك» only.
+ * Current source-policy/HTML advisory additionally supports the exact immediate buyout package.
  */
 (function (root, factory) {
   'use strict';
@@ -22,6 +23,7 @@
 })(typeof window === 'undefined' ? null : window, function () {
   'use strict';
   const PACKAGE = 'fino99-bronze-buyout-20261107';
+  const SOURCE_PACKAGE = 'pkg-e5ae5ee6-47b0-4ad8-bc25-f6b51408d5e8';
   const SEGMENTS = ['general', 'military', 'private', 'retired', 'semiGovernment'];
   const own = (o, k) => !!o && Object.prototype.hasOwnProperty.call(o, k);
   const enc = x => String(x == null ? '' : x).replace(/%/g, '%25').replace(/:/g, '%3A').replace(/\|/g, '%7C');
@@ -91,6 +93,12 @@
       return a.central === true && a.owner === false && a.packageKey === PACKAGE &&
         Array.isArray(a.allowedServices) && a.allowedServices.some(s => s === 'buyout' || s === 'bot_buyout');
     }
+    // Source eligibility/display is separate from original snapshot/audit enrollment.
+    function sourceScoped() {
+      const a = io.access();
+      return scoped() || (a.central === true && a.owner === false && a.packageKey === SOURCE_PACKAGE &&
+        Array.isArray(a.allowedServices) && a.allowedServices.some(s => s === 'buyout' || s === 'bot_buyout'));
+    }
     function now() { return typeof core()?.now === 'function' ? core().now() : Date.now(); }
     function rememberSource(cfg) { if (cfg?.banks && typeof cfg.banks === 'object') authoritative = clone(cfg); }
     function catalog(cfg = io.config()) {
@@ -144,10 +152,19 @@
         rows.filter(r => key(bank.key, segment, r) === d.key).length > 1, rateMatches:Number(bank.rate) === d.rate};
     }
     function allowBank(entry) {
-      return !scoped() || (!!entry && entry.buyoutEnabled === true && authoritative?.banks?.[entry.id]?.buyoutEnabled !== false && !disabled(entry) && !disabled(authoritative?.banks?.[entry.id]) && !future(entry, now()) && !future(authoritative?.banks?.[entry.id], now()));
+      return !sourceScoped() || (!!entry && entry.buyoutEnabled === true && authoritative?.banks?.[entry.id]?.buyoutEnabled !== false && !disabled(entry) && !disabled(authoritative?.banks?.[entry.id]) && !future(entry, now()) && !future(authoritative?.banks?.[entry.id], now()));
+    }
+    // Explicit calculation-only scope. One source scan, never a public/storefront read.
+    function policyBankIds() {
+      if (!sourceScoped()) return null;
+      const a = core(); if (!a?.evaluate || !Number.isFinite(a.now?.())) return [];
+      const ids = new Set();
+      for (const d of catalog()) if (d.enabled && !d.future && !d.ambiguous &&
+        ['active', 'review'].includes(a.evaluate(d)?.state)) ids.add(d.bankId);
+      return Array.from(ids);
     }
     function candidates(list, salary, type) {
-      if (!scoped()) return list;
+      if (!sourceScoped()) return list;
       if (!core()?.evaluate) throw Error('REVIEW_POLICY_REQUIRED');
       return (list || []).flatMap(bank => {
         const d = source(bank, salary, type);
@@ -158,7 +175,7 @@
       });
     }
     async function prepare() {
-      if (!scoped()) return true;
+      if (!sourceScoped()) return true;
       if (!core()?.prepare) throw Error('REVIEW_POLICY_REQUIRED');
       await core().prepare();
       return true;
@@ -226,7 +243,7 @@
     function groupFor(results) { const row = Array.isArray(results) ? results[0] : results; return row && rowGroups.get(row); }
     function notice(r) {
       const review = r?._f99Review107?.review;
-      if (!scoped() || review?.state !== 'review' || !review.notice) return '';
+      if (!sourceScoped() || review?.state !== 'review' || !review.notice) return '';
       return '<div class="f99r107-buyout-notice" data-f99r107-review="personal" role="note" style="color:#a64b00;background:#fff3e6;border:1px solid #f4ad54;border-radius:10px;padding:9px 12px;margin:8px 0;font-weight:800;line-height:1.7">' + esc(review.notice) + '</div>';
     }
     function status(results) {
@@ -303,8 +320,8 @@
     function nextDetail(index) {
       if (intent?.next && Date.now() - intent.at <= 30000) { const event = intent.event; intent = null; armDetails(event, index); }
     }
-    return Object.freeze({version:'R107', packageKey:PACKAGE, scoped, key, iso, rememberSource, catalog, registerConfig, source,
-      allowBank, candidates, prepare, meterAccepted, stage, commitPayload, committed, capture, notice, status, retry, armDetails, nextDetail, detailShown, install});
+    return Object.freeze({version:'R107', packageKey:PACKAGE, scoped, sourceScoped, key, iso, rememberSource, catalog, registerConfig, source,
+      allowBank, policyBankIds, candidates, prepare, meterAccepted, stage, commitPayload, committed, capture, notice, status, retry, armDetails, nextDetail, detailShown, install});
   }
   return Object.freeze({PACKAGE, key, bounds, iso, disabled, future, effectiveSegment, selectedRow, descriptor, create});
 });
