@@ -17,18 +17,15 @@
 <title>FINO99 | الحلول التمويلية الذكية</title><meta name="fino99-site-version" content="V76-2026-11-13">
 <meta content="2026-11-06-v3" name="fino99-code-fix-release"/><meta content="FINO99" name="description"/><meta content="website" property="og:type"/><meta content="FINO99 للحلول التمويلية الذكية" property="og:title"/><meta content="ابدأ" property="og:description"/><meta content="https://fino99.com/" property="og:url"/><meta content="https://fino99.com/assets/fino99-share-preview.jpg?v=20261125" property="og:image"/><meta content="https://fino99.com/assets/fino99-share-preview.jpg?v=20261125" property="og:image:secure_url"/><meta content="image/jpeg" property="og:image:type"/><meta content="600" property="og:image:width"/><meta content="600" property="og:image:height"/><meta content="FINO99 للحلول التمويلية الذكية" property="og:image:alt"/><meta content="summary" name="twitter:card"/><meta content="FINO99 للحلول التمويلية الذكية" name="twitter:title"/><meta content="ابدأ" name="twitter:description"/><meta content="https://fino99.com/assets/fino99-share-preview.jpg?v=20261125" name="twitter:image"/><meta content="FINO99 للحلول التمويلية الذكية" name="twitter:image:alt"/>
 <meta content="image-rates-audit-2026-11-03" name="fino99-release"/>
-<!-- R106 maintenance-only: fail closed before the first normal-UI paint. -->
-<style id="f99maint-critical">html[data-f99maint="checking"] body>:not(#f99maint-boot):not(#f99maint-owner-login),html[data-f99maint="maintenance"] body>:not(#f99maint-surface):not(#f99maint-owner-login),html[data-f99maint="draining"] body>:not(#f99maint-surface):not(#f99maint-owner-login){display:none!important;visibility:hidden!important;pointer-events:none!important}#f99maint-surface{position:fixed;inset:0;background:#f8fbfd;z-index:2147483000;display:grid;place-items:center;text-align:center;direction:rtl;padding:24px}#f99maint-surface[hidden]{display:none!important}
+<!-- R106 maintenance presentation is limited to the unauthenticated landing. S12 owns private visibility. -->
+<style id="f99maint-critical">html[data-f99maint="checking"] #page1,html[data-f99maint="maintenance"] #page1,html[data-f99maint="draining"] #page1{visibility:hidden!important;pointer-events:none!important}#f99maint-surface{position:fixed;inset:0;background:#f8fbfd;z-index:2147483000;display:grid;place-items:center;text-align:center;direction:rtl;padding:24px}#f99maint-surface[hidden]{display:none!important}
 html[data-f99s12-pending] :is(.re42-ov.re42-bot,.r67-ov.r67-cl,.re42-ov.re42-pick,.re42-ov.re42-img,#phoneModal){visibility:hidden!important;pointer-events:none!important}
-/* Pre-boot OFF exposes the approved public entry only, never a saved session or a working start control. */
-html[data-f99maint="public-shell"] body>:not(.app),html[data-f99maint="public-shell"] body>.app>:not(#page1),html[data-f99maint="public-shell"] #page1>.viewport>:not(#f99l-root){display:none!important;visibility:hidden!important;pointer-events:none!important}
-html[data-f99maint="public-shell"] #page1,html[data-f99maint="public-shell"] #f99l-root{pointer-events:none!important}
 #f99maint-boot{display:none}html[data-f99maint="checking"] #f99maint-boot{position:fixed;inset:0;z-index:2147483000;display:grid;place-content:center;justify-items:center;gap:14px;background:#fff;color:#52606d;text-align:center;direction:rtl;font:15px/1.7 system-ui,sans-serif}
 #f99maint-boot-error[hidden]{display:none!important}#f99maint-boot-error p{margin:0 0 8px}#f99maint-boot-retry{font:inherit;color:inherit;background:#fff;border:1px solid #b7bec5;border-radius:8px;padding:6px 16px;cursor:pointer}
 #f99maint-boot-ring{width:24px;height:24px;box-sizing:border-box;border:2px solid #e1e4e7;border-top-color:#63717b;border-radius:50%;opacity:0;animation:f99boot-show .1s .32s forwards,f99boot-spin .8s linear infinite}#f99maint-boot:has(#f99maint-boot-error:not([hidden])) #f99maint-boot-ring{display:none}
 @keyframes f99boot-show{to{opacity:1}}@keyframes f99boot-spin{to{transform:rotate(1turn)}}@media(prefers-reduced-motion:reduce){#f99maint-boot-ring{animation:f99boot-show .01s .32s forwards}}
 </style>
-<link rel="stylesheet" href="./extensions/fino99_maintenance.css?v=r106c-6bdcaa780ab69499"/>
+<link rel="stylesheet" href="./extensions/fino99_maintenance.css?v=switch1945-65abfa85ca0e9a1c"/>
 <script>
 // SETUP (PUBLIC values only): paste the NEW Supabase project URL below.
 // Do NOT use the old FINO project's URL. Do NOT paste service_role or admin password.
@@ -41,7 +38,7 @@ function fino99NewCentralConfigured(){
           || FINO_SUPABASE_PUBLISHABLE_KEY.startsWith('eyJ'));
 }
 </script>
-<script src="./extensions/fino99_maintenance.js?v=p1900-ef4fa256a7ef3e3b"></script>
+<script src="./extensions/fino99_maintenance.js?v=switch1945-cac34fbad1a85611"></script>
 <link href="https://fonts.googleapis.com" rel="preconnect"/>
 <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&amp;display=swap" rel="stylesheet"/>
@@ -5841,7 +5838,7 @@ body:has(#page1.active)>.app>.ambient { display:none !important; }
     <p data-maint-message></p>
     <div class="f99maint-return"><span>العودة المتوقعة</span><b data-maint-expected>سنعود قريبًا</b></div>
     <p class="f99maint-error" data-maint-error hidden></p>
-    <div data-maint-actions></div>
+    <div data-maint-actions><button type="button" id="f99maint-status-retry" class="f99maint-button">إعادة التحقق</button></div>
   </section>
 </main>
 <script>window.F99Maintenance?.publicSurfaceReady();</script>
@@ -6401,7 +6398,7 @@ body:has(#page1.active)>.app>.ambient { display:none !important; }
 <link rel="stylesheet" href="./extensions/fino99_session_security.css?v=20261115r18">
 <script src="./extensions/bank_followup17.js?v=20261117r24"></script>
 <script src="./extensions/bank_followup17_bootstrap.js?v=20261117r34a"></script>
-<script src="./extensions/fino99_session_security.js?v=i1830-2ca068ea4f167636"></script>
+<script src="./extensions/fino99_session_security.js?v=switch1945-c7ec0aa8fe5ee8ae"></script>
 <script src="./extensions/fino99_performance.js?v=p1900-0a533101b5457d57"></script>
 <script src="./extensions/fino99_source_gate107.js?v=r107-b627f2244a6a74d2"></script>
 <script src="./extensions/fino99_review107_calendar.js?v=r107-a334dc17f0492fe6"></script>
@@ -7070,25 +7067,7 @@ function applyAdminCandidateOverrides(candidates,salary){
 
 /* ---------- Hidden login ---------- */
 function openFINOAdminLogin(){
-  if(!isFreeAccess())return;
-
-  const overlay=document.getElementById('adminLoginOverlay');
-  const input=document.getElementById('adminAccessPassword');
-  const error=document.getElementById('adminLoginError');
-
-  if(!overlay||!input){
-    console.error('FINO admin login DOM missing');
-    return;
-  }
-
-  overlay.classList.add('show');
-  if(error)error.textContent='';
-  input.value='';
-
-  setTimeout(()=>{
-    try{input.focus({preventScroll:true});}
-    catch(e){try{input.focus();}catch(_){}}
-  },80);
+  return window.F99Maintenance?.openOwnerLogin();
 }
 function closeFINOAdminLogin(){
   document.getElementById('adminLoginOverlay')?.classList.remove('show');
@@ -8602,9 +8581,7 @@ function finoCentralDeviceId(){
 }
 
 async function finoRpc(fn,args={},timeoutMs=12000){
-  const maintenanceGate=await window.F99Maintenance?.beforeRpc(fn,args);if(maintenanceGate)return maintenanceGate;
   if(!fino99NewCentralConfigured())return {ok:false,configMissing:true,error:'NEW_CENTRAL_NOT_CONFIGURED'};
-  const maintenanceTicket=window.F99Maintenance?.rpcBegin(fn,args);let maintenanceResult=null;
   const controller=new AbortController();
   const timer=setTimeout(()=>controller.abort(),timeoutMs);
   try{
@@ -8622,13 +8599,12 @@ async function finoRpc(fn,args={},timeoutMs=12000){
     const text=await r.text();
     let data=null;
     try{ data=text?JSON.parse(text):null; }catch(e){ data={raw:text}; }
-    if(!r.ok)return maintenanceResult={ok:false,httpStatus:r.status,error:data||text||'HTTP_ERROR'};
-    return maintenanceResult={ok:true,data};
+    if(!r.ok)return {ok:false,httpStatus:r.status,error:data||text||'HTTP_ERROR'};
+    return {ok:true,data};
   }catch(e){
-    return maintenanceResult={ok:false,network:true,error:String(e?.message||e)};
+    return {ok:false,network:true,error:String(e?.message||e)};
   }finally{
     clearTimeout(timer);
-    window.F99Maintenance?.rpcEnd(maintenanceTicket,maintenanceResult);
   }
 }
 
@@ -8737,6 +8713,7 @@ function finoCentralStoreEntry(data){
     deviceId:device
   };
   try{finoSafeSessionSet(FINO_CENTRAL_ENTRY_KEY,JSON.stringify(finoCentralEntry));}catch(e){}
+  window.F99Maintenance?.sessionStarted();
 }
 
 function finoCentralRestoreEntry(){
@@ -9846,10 +9823,10 @@ function applyFINOFreeConversationSettings(mode){
 function startFINOPortalBuyout(){
   if(!finoCentralGuard()||!finoScopeGuard('buyout'))return;
   if(isFreeAccess()){
-    portalOpenGreeting();portalAssistant('اذكر جهة عملك.');
+    portalOpenGreeting();window.F99PersonalOnDemand?.historyEntry();portalAssistant('اذكر جهة عملك.');
     showFINOFreeConversationSettings('buyout');
   }else{
-    portalOpenGreeting();portalAssistant('اذكر جهة عملك.');
+    portalOpenGreeting();window.F99PersonalOnDemand?.historyEntry();portalAssistant('اذكر جهة عملك.');
     showPortalWorkTypes('buyout');
   }
 }
@@ -10211,6 +10188,7 @@ function renderFINOPortalRankings(out){
   return `<div class="portal-result">${window.F99BuyoutReview107?.status(out)||''}
     <div class="portal-result-head"><b>اختر إحدى جهات التمويل المرشحة</b><span>${out.length} عروض متاحة</span></div>
     <div class="portal-rank-title">اضغط على أي بنك لفتح تفاصيل عرضه</div>
+    <button type="button" class="portal-option" onclick="F99PersonalOnDemand.openHistory()">استرداد حسبة أصلية محفوظة — دون استخدام إضافي</button>
     <div class="portal-rank-list">${out.map((r,i)=>`
       <button type="button" class="portal-rank" onclick="F99BuyoutReview107.armDetails(event,${i});showFINOPortalRank(${i})">
         <span class="num">${i+1}</span>
@@ -10486,18 +10464,20 @@ function portalShareCompactImage(i){
   openSharePhone('portal-compact');
 }
 
-async function createFINOPortalCompactPngBlob(){
-  const persisted=await window.F99CalcCommit?.artifactBlob('personal-compact');if(persisted)return persisted;
-  if(typeof window.F99V24GetExportFor==='function'){try{const v24=await window.F99V24GetExportFor('compact');if(v24)return v24;}catch(e){console.warn('FINO99: studio fallback for compact',e)}}
-  if(!latestResults.length)throw new Error('NO_RESULT');
-  const best=getSelectedResult();
-  const early=Number(finoPortal.data.settlement||0);
-  const note=getClientCustomNote();
-  const feesOn=includeServiceFees();
-  const lowDebtNotice=fino99LowDebtNoticeText(early);
+async function createFINOPortalCompactPngBlob(model=null){
+  if(model)window.F99PersonalRenderModel.assert(model);
+  const persisted=!model&&await window.F99CalcCommit?.artifactBlob('personal-compact');if(persisted)return persisted;
+  if(model?.studio)return window.F99V24RenderPersonalModel(model.studio);
+  if(!model&&typeof window.F99V24GetExportFor==='function'){try{const v24=await window.F99V24GetExportFor('compact');if(v24)return v24;}catch(e){console.warn('FINO99: studio fallback for compact',e)}}
+  if(!model&&!latestResults.length)throw new Error('NO_RESULT');
+  const best=model?model.result:getSelectedResult();
+  const early=model?model.data.settlement:Number(finoPortal.data.settlement||0);
+  const note=model?model.note:getClientCustomNote();
+  const feesOn=model?model.feesOn:includeServiceFees();
+  const lowDebtNotice=model?model.lowDebtNotice:fino99LowDebtNoticeText(early);
   const lowDebtExtra=lowDebtNotice?78:0;
 
-  const r104Block=window.F99R104?window.F99R104.imagePlan('compact',best):null; // Native notices for this used result only.
+  const r104Block=model?model.compactPlan:(window.F99R104?window.F99R104.imagePlan('compact',best):null); // Native notices for this used result only.
   const r104Extra=r104Block?r104Block.height+10:0;
   // 1080x1200: mobile-friendly, sharp, no later enlargement.
   const canvas=document.createElement('canvas');
@@ -10508,7 +10488,7 @@ async function createFINOPortalCompactPngBlob(){
 
   // Header
   ctx.fillStyle='#073b67';ctx.font='900 42px Cairo,Arial,sans-serif';ctx.fillText('FINO99',1010,62);
-  ctx.fillStyle='#6f8491';ctx.font='800 16px Arial,sans-serif';ctx.fillText(`${saudiGregorianDate()} | ${saudiHijriDate()}`,1010,94);
+  ctx.fillStyle='#6f8491';ctx.font='800 16px Arial,sans-serif';ctx.fillText(`${model?model.compactDate:saudiGregorianDate()+' | '+saudiHijriDate()}`,1010,94);
   ctx.strokeStyle='#dce8ef';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(60,118);ctx.lineTo(1020,118);ctx.stroke();
 
   ctx.fillStyle='#0b78b7';ctx.font='900 17px Cairo,Arial,sans-serif';ctx.fillText('بطاقة الحسبة المختصرة',1010,151);
@@ -10516,7 +10496,7 @@ async function createFINOPortalCompactPngBlob(){
 
   // Bank strip
   canvasRoundRect(ctx,60,214,960,106,18,'#ffffff','#dce8ef');
-  const bank=BANKS.find(x=>x.id===best.key);
+  const bank=model?{logo:model.logo}:BANKS.find(x=>x.id===best.key);
   if(bank?.logo){
     try{
       const img=await loadImageForCanvas(bank.logo);
@@ -10565,19 +10545,19 @@ async function createFINOPortalCompactPngBlob(){
     canvasRoundRect(ctx,60,y,960,70,12,'#f7fbfe','#d7e7f1');
     ctx.fillStyle='#073b67';ctx.font='900 14px Cairo,Arial,sans-serif';
     ctx.fillText('أتعاب إنجاز تحويل مديونية التمويل الشخصي',990,y+27);
-    ctx.fillStyle='#111';ctx.font='900 24px Arial,sans-serif';ctx.fillText(englishMoney(serviceFeesAmount()),990,y+58);y+=80;
+    ctx.fillStyle='#111';ctx.font='900 24px Arial,sans-serif';ctx.fillText(englishMoney(model?model.feeAmount:serviceFeesAmount()),990,y+58);y+=80;
   }
 
   // Permanent legal notice
   canvasRoundRect(ctx,60,y,960,105,12,'#fff7f7','#efd1d1');
   ctx.fillStyle='#8f2929';ctx.font='900 12px Cairo,Arial,sans-serif';
-  drawWrappedArabic(ctx,smartLegalNoticeText(),990,y+25,870,20,4);y+=115;
+  drawWrappedArabic(ctx,(model?model.legalText:smartLegalNoticeText()),990,y+25,870,20,4);y+=115;
 
   // Contact + QR
-  ctx.fillStyle='#073b67';ctx.font='900 16px Cairo,Arial,sans-serif';const contactEnd=drawWrappedArabic(ctx,FINO99_RESULT_CONTACT_TEXT,990,y+25,fino99ContactWrapWidth(ctx,FINO99_RESULT_CONTACT_TEXT,770),24,8);const contactExtra=Math.max(0,contactEnd-(y+25)-24);
+  ctx.fillStyle='#073b67';ctx.font='900 16px Cairo,Arial,sans-serif';const contactEnd=drawWrappedArabic(ctx,(model?model.contactText:FINO99_RESULT_CONTACT_TEXT),990,y+25,fino99ContactWrapWidth(ctx,(model?model.contactText:FINO99_RESULT_CONTACT_TEXT),770),24,8);const contactExtra=Math.max(0,contactEnd-(y+25)-24);
   ctx.fillStyle='#111';ctx.font='900 29px Arial,sans-serif';ctx.fillText('0506214458',990,y+62+contactExtra);
   try{
-    const qr=await loadImageForCanvas(SERVICES_QR_DATA);
+    const qr=await loadImageForCanvas(model?model.decoration.compactServicesQR:SERVICES_QR_DATA);
     const q=126,qx=60,qy=y-4;
     canvasRoundRect(ctx,qx,qy,q,q,12,'#fff','#dce8ef');
     ctx.drawImage(qr,qx+7,qy+7,q-14,q-14);
@@ -13227,7 +13207,6 @@ function selectType(btn){
   }
 }
 function showPage(id,keepCurrentBuyoutView=false){
-  if(window.F99Maintenance&&!window.F99Maintenance.allowPage(id))return;
   /* S12_PAGE_GUARD: lexical state accessed through the explicit runtime adapter. */
   if(!window.F99SessionSecurity?.allowPage(id)){
     if(window.F99SessionSecurity?.retryPending?.()){
@@ -13250,6 +13229,7 @@ function showPage(id,keepCurrentBuyoutView=false){
 
   target.classList.add('active');
   target.setAttribute('aria-hidden','false');
+  if(id==='page1')window.F99Maintenance?.landingShown();
 
   if(keepView)return;
   try{target.scrollTo({top:0,left:0,behavior:'instant'});}
@@ -13473,7 +13453,7 @@ async function refreshFINIUMWeather(){
     const lab=document.getElementById('finiumWeatherLabel');if(lab)lab.textContent='الخلفية مرتبطة بحالة الطقس الحالية في الرياض مع تحديث تلقائي، ويعمل التصميم الزمني كخيار احتياطي.';
   }catch(e){applyFINIUMWeatherScene('sunny')}
 }
-function openOwnerHub(){if(!activeAccess?.record?.central||!activeAccess?.record?.owner){showPage('page1');return;}showPage('ownerHub');loadLocalFINIUMIdentity();}
+function openOwnerHub(){if(!activeAccess?.record?.central||!activeAccess?.record?.owner){showPage('page1');return;}showPage('ownerHub');void window.F99Maintenance?.ownerAuthenticated();loadLocalFINIUMIdentity();}
 async function ownerLogout(){
   const serverToken=finoCentralAdminToken;
   activeAccess=null;clientName='';finoPortal.adminUnlocked=false;
@@ -14611,17 +14591,19 @@ async function calculate(v32Options={}){
   if(out.length && !f85Adjust && !(await fino99BronzeAcceptCalculation(quotaIntent)))return false;
   if(!f99QuotaIsCurrent(quotaContext))return false;
   if(out.length && !f85Adjust && window.F99CalcCommit?.hasPending(f85Entry)){
-    let artifact=null;const previousResults=latestResults,previousIndex=selectedResultIndex;
+    let artifact=null,renderContext=null;const onDemand=window.F99PersonalOnDemand?.mayIssue()===true;const previousResults=latestResults,previousIndex=selectedResultIndex;
     try{
       if(window.F99CalcCommit.needsArtifact()){
         latestResults=out;selectedResultIndex=0;
         if(!window.F99MaintenancePrint)throw Error('F99CALC_PRINT_HELPER_REQUIRED');
-        artifact=await window.F99CalcCommit.withOriginalRenderer(()=>window.F99MaintenancePrint.capturePersonal(out[0]));
+        if(onDemand)renderContext=await window.F99PersonalRenderModel.prepare(out,{salary,earlySettlement,externalObligations,bank:selectedBank,customerType});
+        else artifact=await window.F99CalcCommit.withOriginalRenderer(()=>window.F99MaintenancePrint.capturePersonal(out[0]));
       }
     }catch(e){f99QuotaUnknownMessage();return false;}finally{latestResults=previousResults;selectedResultIndex=previousIndex;}
     const committed=await window.F99CalcCommit.finishCase({type:'buyout-calculation',ranking_count:out.length},out[0]||null,
       {kind:'buyout',scope:'original-first-ranked-preview',input:{salary,earlySettlement,externalObligations,bank:selectedBank,customerType},results:out,
        obligations:typeof finoPortal==='undefined'?null:finoPortal.data?.f104||null,artifact,
+       ...(onDemand?{receipt_mode:'FINO99-ONDEMAND-V1',render_context:renderContext}:{}),
        choice_context:{version:'FINO99-R106-CHOICE-CONTEXT-V1',continuation:true}},
       {input:{client_name:cleanClientName(clientName)||'',customer_type:customerType||'',salary,salary_bank:selectedBankName||'',settlement:earlySettlement,external:externalObligations}},
       window.F99BuyoutReview107?.commitPayload(reviewGroup)||null,v32Options?.botKeep===true);
@@ -18928,7 +18910,7 @@ const DEFAULT={landing_title:'FINO99',landing_start_enabled:true,landing_start_l
 const state={...DEFAULT};const $=id=>document.getElementById(id);let lastWeatherKey='',lastWeatherAt=0,weatherPending=false;
 function elem(tag,cls,id,text){let x=document.createElement(tag);if(cls)x.className=cls;if(id)x.id=id;if(text!==undefined)x.textContent=text;return x}
 function mountLanding(){const page=$('page1');if(!page||$('f99l-root'))return;
- const root=elem('div','','f99l-root');if(document.readyState==='loading' && window.F99Maintenance){root.inert=true;root.dataset.f99maintShell='';}root.setAttribute('aria-label','صفحة FINO99 الرئيسية');root.innerHTML=`<div class="f99l-waves" aria-hidden="true"></div><div class="f99l-top"><img class="f99l-logo" id="f99l-logo" alt="شعار FINO99"><div class="f99l-brand" id="f99l-title">FINO99</div></div><main class="f99l-main"><button type="button" class="f99l-start" id="f99l-start">التسوق</button><button type="button" class="f99l-code-link" id="f99l-code-link">أدخل الكود</button><div class="f99l-codes" id="f99l-codes"><input id="f99l-code" autocapitalize="characters" autocorrect="off" autocomplete="off" spellcheck="false" placeholder="أدخل الكود" aria-label="أدخل الكود"><button type="button" class="f99l-enter" id="f99l-enter">دخول</button><p id="f99l-error" class="f99l-error" role="alert" aria-live="polite"></p></div><div id="f99l-links" class="f99l-links"></div></main><footer class="f99l-footer" id="f99l-footer"><span id="f99l-greg"></span><span id="f99l-hijri"></span><span id="f99l-clock"></span><span id="f99l-weather"></span></footer>`;
+ const root=elem('div','','f99l-root');root.setAttribute('aria-label','صفحة FINO99 الرئيسية');root.innerHTML=`<div class="f99l-waves" aria-hidden="true"></div><div class="f99l-top"><img class="f99l-logo" id="f99l-logo" alt="شعار FINO99"><div class="f99l-brand" id="f99l-title">FINO99</div></div><main class="f99l-main"><button type="button" class="f99l-start" id="f99l-start">التسوق</button><button type="button" class="f99l-code-link" id="f99l-code-link">أدخل الكود</button><div class="f99l-codes" id="f99l-codes"><input id="f99l-code" autocapitalize="characters" autocorrect="off" autocomplete="off" spellcheck="false" placeholder="أدخل الكود" aria-label="أدخل الكود"><button type="button" class="f99l-enter" id="f99l-enter">دخول</button><p id="f99l-error" class="f99l-error" role="alert" aria-live="polite"></p></div><div id="f99l-links" class="f99l-links"></div></main><footer class="f99l-footer" id="f99l-footer"><span id="f99l-greg"></span><span id="f99l-hijri"></span><span id="f99l-clock"></span><span id="f99l-weather"></span></footer>`;
  page.querySelector('.viewport')?.append(root);
 }
 function init(){mountLanding();if(!$('f99l-root'))return;
@@ -21670,8 +21652,8 @@ function shell(tab='card'){
 function showTab(t){const root=shell(t);if(t==='card')drawEditor(root);else if(t==='pdf')renderPDFStudio(root);else drawLanding(root)}
 window.F99V24OpenStudio=async(tab='card')=>{if(!owner()){alert('سجّل الدخول بصلاحية المالك أولًا');return}showTab(tab);try{await refreshStudio();if(tab==='card')drawEditor($('f24-content'))}catch(e){toast('تعذر تحميل إعدادات المركزية: '+e.message,true)}};
 const example=()=>[{name:'البنك الأول — مثال توضيحي',cashAfterDebt:82340,installment:3290,totalProfit:31500,rate:2.49,actualPayments:60,grossWithProfit:197400,principalBeforeFees:165900},{name:'البنك الثاني — مثال توضيحي',cashAfterDebt:78950,installment:3350,totalProfit:34100,rate:2.72,actualPayments:60,grossWithProfit:201000,principalBeforeFees:166900},{name:'البنك الثالث — مثال توضيحي',cashAfterDebt:75200,installment:3410,totalProfit:36980,rate:2.89,actualPayments:60,grossWithProfit:204600,principalBeforeFees:167620}];
-function val(o,key){switch(key){case 'cash':return Number(o.cashAfterDebt)||0;case 'installment':return Number(o.installment)||0;case 'profit':return Number(o.totalProfit)||0;case 'rate':return Number(o.rate)||0;case 'months':return Number(o.actualPayments||o.baseTermMonths)||0;case 'gross':return Number(o.grossWithProfit)||0;case 'principal':return Number(o.principalBeforeFees)||0;case 'early':try{return Number(finoPortal?.data?.settlement)||0}catch{return 0}default:return 0}}
-function valueText(o,k){const v=val(o,k);return k==='rate'?v.toFixed(2)+'%':k==='months'?Math.round(v)+' شهر':v.toLocaleString('en-US',{maximumFractionDigits:0})+' ر.س'}
+function val(o,key,model=null){switch(key){case 'cash':return Number(o.cashAfterDebt)||0;case 'installment':return Number(o.installment)||0;case 'profit':return Number(o.totalProfit)||0;case 'rate':return Number(o.rate)||0;case 'months':return Number(o.actualPayments||o.baseTermMonths)||0;case 'gross':return Number(o.grossWithProfit)||0;case 'principal':return Number(o.principalBeforeFees)||0;case 'early':if(model)return model.settlement;try{return Number(finoPortal?.data?.settlement)||0}catch{return 0}default:return 0}}
+function valueText(o,k,model=null){const v=val(o,k,model);return k==='rate'?v.toFixed(2)+'%':k==='months'?Math.round(v)+' شهر':v.toLocaleString('en-US',{maximumFractionDigits:0})+' ر.س'}
 function drawingData(cfg,preview){const current=getClientPayload();if(preview&&!current.length)return example().slice(0,cfg.offers);if(!current.length)throw Error('لا توجد حسبة مكتملة لتكوين صورة حقيقية.');return current.slice(0,cfg.offers)}
 function fieldsPreview(cfg,data){return data.map((offer,i)=>`<article class="f24-preview-offer"><div class="f24-preview-head"><span>${esc(offer.name||'بنك')}</span><strong>الترشيح ${i+1}</strong></div><div class="f24-preview-hero"><small>${esc(LABELS[cfg.hero]||LABELS.cash)}</small><b style="font-size:${Math.max(22,Math.round(cfg.hero_font*.57))}px">${esc(valueText(offer,cfg.hero))}</b></div><div class="f24-preview-tiles">${cfg.fields.filter(k=>k!==cfg.hero).map(k=>`<div><small>${esc(LABELS[k])}</small><b>${esc(valueText(offer,k))}</b></div>`).join('')}</div></article>`).join('')}
 function previewHTML(cfg){return `<div class="f24-preview-paper" style="--p24-accent:${cfg.accent};background:${cfg.background}"><header><strong>FINO99</strong><small>معاينة توضيحية — لا تمثل عرضًا بنكيًا حقيقيًا</small><h3>${esc(cfg.title)}</h3></header>${fieldsPreview(cfg,example().slice(0,cfg.offers))}<footer>${esc(cfg.note)}</footer></div>`}
@@ -21718,15 +21700,22 @@ function lowDebtNoticeNow(){try{return typeof fino99LowDebtNoticeText==='functio
 function rounded(ctx,x,y,w,h,r,fill,stroke){ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.stroke()}}
 function fitText(ctx,value,x,y,maxWidth,font){ctx.font=font;let str=String(value??'');while(str.length>3&&ctx.measureText(str).width>maxWidth)str=str.slice(0,-2)+'…';ctx.fillText(str,x,y)}
 function drawCell(ctx,x,y,w,h,label,value,accent){rounded(ctx,x,y,w,h,13,'#fff','#d9e4ed');ctx.fillStyle='#627b8a';ctx.textAlign='right';fitText(ctx,label,x+w-17,y+25,w-34,'700 18px Cairo,Arial');ctx.fillStyle=accent;fitText(ctx,value,x+w-17,y+66,w-34,'900 27px Cairo,Arial')}
-async function makePNG(raw,data,notice){const cfg=normalize(raw),items=(data||[]).slice(0,cfg.offers);if(!items.length)throw Error('لا توجد ترشيحات متاحة.');const visible=cfg.fields.filter(k=>k!==cfg.hero);const cols=2;const tileRows=Math.ceil(visible.length/cols);const cardH=204+tileRows*101+20;const noticeH=notice?90:0;const h=180+items.length*(cardH+20)+126+noticeH;
+async function makePNG(raw,data,notice,model=null){const cfg=normalize(raw),items=(data||[]).slice(0,cfg.offers);if(!items.length)throw Error('لا توجد ترشيحات متاحة.');const visible=cfg.fields.filter(k=>k!==cfg.hero);const cols=2;const tileRows=Math.ceil(visible.length/cols);const cardH=204+tileRows*101+20;const noticeH=notice?90:0;const h=180+items.length*(cardH+20)+126+noticeH;
  const canvas=document.createElement('canvas');canvas.width=1080;canvas.height=h;const ctx=canvas.getContext('2d',{alpha:false});ctx.direction='rtl';ctx.textAlign='right';ctx.fillStyle=cfg.background;ctx.fillRect(0,0,1080,h);
- rounded(ctx,0,0,1080,13,0,cfg.accent);ctx.fillStyle=cfg.accent;fitText(ctx,'FINO99',1018,73,920,'900 53px Cairo,Arial');fitText(ctx,cfg.title,1018,121,920,'900 31px Cairo,Arial');ctx.fillStyle='#668095';fitText(ctx,new Date().toLocaleDateString('ar-SA',{timeZone:'Asia/Riyadh'}),1018,158,840,'600 18px Cairo,Arial');
- let y=190;items.forEach((o,i)=>{rounded(ctx,45,y,990,cardH,22,'#f7fafd','#d7e6ed');ctx.fillStyle=cfg.accent;fitText(ctx,'الترشيح '+(i+1)+' • '+(o.name||'البنك'),1004,y+41,915,'900 30px Cairo,Arial');ctx.fillStyle='#638091';fitText(ctx,LABELS[cfg.hero],992,y+91,890,'800 22px Cairo,Arial');ctx.fillStyle=cfg.accent;fitText(ctx,valueText(o,cfg.hero),992,y+160,880,`900 ${cfg.hero_font+8}px Cairo,Arial`);
- let iy=y+190;visible.forEach((k,j)=>{const col=j%2,row=Math.floor(j/2);const x=col===0?552:76;drawCell(ctx,x,iy+row*101,450,91,LABELS[k],valueText(o,k),cfg.accent)});y+=cardH+20});
+ rounded(ctx,0,0,1080,13,0,cfg.accent);ctx.fillStyle=cfg.accent;fitText(ctx,'FINO99',1018,73,920,'900 53px Cairo,Arial');fitText(ctx,cfg.title,1018,121,920,'900 31px Cairo,Arial');ctx.fillStyle='#668095';fitText(ctx,(model?model.date:new Date().toLocaleDateString('ar-SA',{timeZone:'Asia/Riyadh'})),1018,158,840,'600 18px Cairo,Arial');
+ let y=190;items.forEach((o,i)=>{rounded(ctx,45,y,990,cardH,22,'#f7fafd','#d7e6ed');ctx.fillStyle=cfg.accent;fitText(ctx,'الترشيح '+(i+1)+' • '+(o.name||'البنك'),1004,y+41,915,'900 30px Cairo,Arial');ctx.fillStyle='#638091';fitText(ctx,LABELS[cfg.hero],992,y+91,890,'800 22px Cairo,Arial');ctx.fillStyle=cfg.accent;fitText(ctx,valueText(o,cfg.hero,model),992,y+160,880,`900 ${cfg.hero_font+8}px Cairo,Arial`);
+ let iy=y+190;visible.forEach((k,j)=>{const col=j%2,row=Math.floor(j/2);const x=col===0?552:76;drawCell(ctx,x,iy+row*101,450,91,LABELS[k],valueText(o,k,model),cfg.accent)});y+=cardH+20});
  if(notice){rounded(ctx,45,y,990,72,16,'#fffaf0','#ead6a5');ctx.fillStyle='#805b12';ctx.font='800 18px Cairo,Arial';drawWrappedArabic(ctx,notice,1004,y+30,930,26,2)}
  ctx.fillStyle='#536c7a';ctx.font='600 20px Cairo,Arial';const txt=cfg.note||DEFAULT.note;const words=txt.split(/\s+/);let line='',ly=h-100;for(const word of words){if(ctx.measureText(line+' '+word).width>960){ctx.fillText(line,1016,ly);ly+=28;line=word}else line+=(line?' ':'')+word}if(line)ctx.fillText(line,1016,ly);ctx.fillStyle=cfg.accent;ctx.font='800 17px Cairo,Arial';ctx.fillText('FINO99 • عرض إرشادي',1016,h-27);
  return await new Promise((resolve,reject)=>canvas.toBlob(x=>x?resolve(x):reject(Error('تعذر إنشاء الصورة')),'image/png'))
 }
+// Bounded input adapter only; no renderer, session or receipt authority is granted here.
+window.F99V24PersonalInputs=async(rows)=>{
+  await refreshStudio();const cfg=config();if(cfg.apply_compact!==true)return null;
+  const keys=['title','accent','background','offers','hero','hero_font','fields','note','apply_compact'];
+  return {version:studio.version,config:Object.fromEntries(keys.filter(k=>Object.hasOwn(cfg,k)).map(k=>[k,cfg[k]])),rows:rows.slice(0,cfg.offers)};
+};
+window.F99V24RenderPersonalModel=async(model)=>makePNG(model.config,model.rows,model.notice,model);
 window.F99V24GetExportFor=async(kind)=>{
   await refreshStudio();const cfg=config();
   if(kind==='compact'&&cfg.apply_compact!==true)return null;
@@ -22901,6 +22890,10 @@ function install(){if(!owner())return;addOwnerButton()}
 // Validate snapshot again before revealing an old bot result if the owner has changed a rate.
 const oldRank=window.showFINOPortalRank;
 if(typeof oldRank==='function')window.showFINOPortalRank=async function(idx,...args){
+ if(window.F99PersonalOnDemand?.hasActive()){
+  try{await window.F99PersonalOnDemand.authorizeRank(idx);return oldRank.call(this,idx,...args);}
+  catch(e){alert('تعذر تأكيد ارتباط العرض بالحسبة الأصلية المحفوظة؛ لم نعد الحساب أو نقرأ نسبًا لاحقة.');return false;}
+ }
  try{if(activeAccess?.record?.central&&!activeAccess?.record?.owner){
    const was=window.F99V33LastResultRevision;
    if(typeof window.F99V32Refresh!=='function')throw Error('لم تُثبت خدمة التحديث المباشر');
@@ -23472,24 +23465,25 @@ function details(r,type){const title=type==='installment'?'تم تخفيض ال�
 window.F99V38FullResultHtml=details;
 window.F99V38BeforeAdjustment=(kind,r)=>{adjustment={kind,before:kind==='installment'?Number(r.installment):kind==='principal'?Number(r.principalBeforeFees):Number(r.cashAfterDebt)};};
 window.F99V47ClearAdjustment=()=>{adjustment=null};
-window.F99V38AfterAdjustment=()=>{void window.F99V38ShowImage(true);queueMicrotask(()=>{void window.F99V46SyncClientActions?.(Number(selectedResultIndex)||0)})};
+window.F99V38AfterAdjustment=()=>{if(!window.F99PersonalOnDemand?.hasActive())void window.F99V38ShowImage(true);queueMicrotask(()=>{void window.F99V46SyncClientActions?.(Number(selectedResultIndex)||0)})};
 window.F99V38ShowImage=async silent=>{if(!inBot())return;try{
  const png=await f99PersonalCustomerImage('personal-detailed');const decorated=await window.F99V38DecorateBlob(png);
  const url=URL.createObjectURL(decorated);urls.push(url);if(urls.length>3)URL.revokeObjectURL(urls.shift());
  const imageId=window.F99V47RegisterImage?.(decorated)||'';
  tell(`<div class="f38-image-wrap"><p>بطاقة تفاصيل الحسبة ${adjustment?'بعد التخفيض':''} — حسبة مبدئية</p><img src="${esc(url)}" alt="بطاقة تمويل مبدئية مفصلة بعد التعديل" loading="lazy"><div class="f47-image-actions"><button type="button" onclick="F99V47SaveImage('${imageId}')">حفظ الصورة</button><button type="button" onclick="F99V47ShareImage('${imageId}')">مشاركة الصورة</button></div></div>`);
  }catch(e){if(!silent)note('تعذر إنشاء الصورة الآن؛ التفاصيل النصية محفوظة في المحادثة.')}};
-window.F99V38DecorateBlob=async blob=>{if(window.F99CalcCommit?.isImmutableArtifact(blob))return blob;if(!adjustment)return blob;
+window.F99V38PersonalAdjustment=()=>adjustment?{kind:adjustment.kind,before:adjustment.before}:null;
+window.F99V38DecorateBlob=async(blob,model=null)=>{if(window.F99CalcCommit?.isImmutableArtifact(blob))return blob;const displayAdjustment=model?model.decoration.adjustment:adjustment;if(!displayAdjustment)return blob;
  try{const bitmap=await createImageBitmap(blob),canvas=document.createElement('canvas');canvas.width=bitmap.width;canvas.height=bitmap.height+158;
  const ctx=canvas.getContext('2d');ctx.fillStyle='#ffffff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(bitmap,0,158);bitmap.close?.();
  ctx.fillStyle='#eaf5ff';ctx.fillRect(0,0,canvas.width,158);
  ctx.direction='rtl';ctx.fillStyle='#173b64';ctx.textAlign='center';ctx.font='bold 29px Arial';
  ctx.fillText('حسبة معدلة بناءً على طلب العميل — مبدئية',canvas.width/2,49);
- const newValue=adjustment.kind==='installment'?results()[rank()]?.installment:adjustment.kind==='principal'?results()[rank()]?.principalBeforeFees:results()[rank()]?.cashAfterDebt;
+ const newValue=displayAdjustment.kind==='installment'?(model?model.result:results()[rank()])?.installment:displayAdjustment.kind==='principal'?(model?model.result:results()[rank()])?.principalBeforeFees:(model?model.result:results()[rank()])?.cashAfterDebt;
  const half=canvas.width/2;const fmt2=v=>Number(v||0).toLocaleString('en-US',{minimumFractionDigits:0,maximumFractionDigits:0});
  ctx.fillStyle='#dbe9f3';ctx.fillRect(52,69,half-62,69);ctx.fillRect(half+10,69,half-62,69);
  ctx.fillStyle='#4a6577';ctx.font='19px Arial';ctx.fillText('قبل التخفيض',half/2,96);ctx.fillText('بعد التخفيض',half+half/2,96);
- ctx.fillStyle='#103e5d';ctx.font='bold 22px Arial';ctx.fillText(fmt2(adjustment.before)+' ريال',half/2,124);ctx.fillText(fmt2(newValue)+' ريال',half+half/2,124);
+ ctx.fillStyle='#103e5d';ctx.font='bold 22px Arial';ctx.fillText(fmt2(displayAdjustment.before)+' ريال',half/2,124);ctx.fillText(fmt2(newValue)+' ريال',half+half/2,124);
  return await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error('PNG_UNAVAILABLE')),'image/png'));
  }catch{return blob}
 };
@@ -24175,7 +24169,7 @@ window.F99V47ResetChosen=async kind=>{if(!inBot()||resetting)return;resetting=tr
  }catch(e){portalAssistant(`<div class="portal-alert">${String(e?.message||'تعذر إعادة الحد الأعلى').replaceAll('<','&lt;')}</div>`)}finally{resetting=false}};
 // After rendering a verified bank result, optionally replace its long text with a directly shareable picture.
 let displaySeq=0;
-window.F99V47ApplyVisualMode=async()=>{if(!inBot()||mode()!=='image')return;const bank=chosen(),name=bank?.name;if(!bank)return;
+window.F99V47ApplyVisualMode=async()=>{if(window.F99PersonalOnDemand?.hasActive())return;if(!inBot()||mode()!=='image')return;const bank=chosen(),name=bank?.name;if(!bank)return;
  const list=[...document.querySelectorAll('#finoBotChat .portal-result:not(.f38-full)')];const result=list.at(-1);if(!result||result.dataset.f47Processed)return;
  const seq=++displaySeq;result.dataset.f47Processed='1';try{
   let blob=await f99PersonalCustomerImage('personal-detailed');if(window.F99V38DecorateBlob)blob=await window.F99V38DecorateBlob(blob);
@@ -24654,13 +24648,13 @@ function mountRenewalQR(){const root=$('f29-renew-modal');if(!root||root.hidden|
 // Footer on every existing exported calculation image (both compact and detailed).
 const oldDecorator=window.F99V38DecorateBlob;
 function imageOf(src){return new Promise((ok,fail)=>{const im=element('img');im.onload=()=>ok(im);im.onerror=fail;im.src=src})}
-window.F99V38DecorateBlob=async original=>{const blob=typeof oldDecorator==='function'?await oldDecorator(original):original;
- if(!(blob instanceof Blob)||!window.F99V49PlatformQR)return blob;
+window.F99V38DecorateBlob=async(original,model=null)=>{const blob=typeof oldDecorator==='function'?await oldDecorator(original,model):original;
+ if(!(blob instanceof Blob)||!(model?model.platformQR:window.F99V49PlatformQR))return blob;
  try{const base=await createImageBitmap(blob);const width=base.width,footer=Math.round(width*.29),canvas=element('canvas');canvas.width=width;canvas.height=base.height+footer;
  const c=canvas.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,width,canvas.height);c.drawImage(base,0,0);base.close?.();
  const offset=base.height;
  c.fillStyle='#e8f3f8';c.fillRect(0,offset,width,footer);c.strokeStyle='#bbd3de';c.beginPath();c.moveTo(0,offset);c.lineTo(width,offset);c.stroke();
- const codeSize=Math.round(footer*.54);const mid=Math.round(width*.5);const [oldQR,newQR]=await Promise.all([imageOf(window.F99V45PlatformQR),imageOf(window.F99V49PlatformQR)]);
+ const codeSize=Math.round(footer*.54);const mid=Math.round(width*.5);const [oldQR,newQR]=await Promise.all([imageOf(model?model.decoration.oldQR:window.F99V45PlatformQR),imageOf(model?model.platformQR:window.F99V49PlatformQR)]);
  c.drawImage(oldQR,Math.round(width*.22-codeSize/2),offset+18,codeSize,codeSize);
  c.drawImage(newQR,Math.round(width*.78-codeSize/2),offset+18,codeSize,codeSize);
  c.fillStyle='#18445d';c.textAlign='center';c.direction='rtl';c.font=`900 ${Math.max(14,Math.round(width*.022))}px Cairo,Arial,sans-serif`;
@@ -24883,12 +24877,14 @@ function wrappedRTL(c,text,x,y,maxWidth,size=19,weight=800,color='#9a3640',lineH
 function rectangle(c,x,y,w,h,fill='#fff',stroke='#dae7ed',rad=18){c.beginPath();if(typeof c.roundRect==='function')c.roundRect(x,y,w,h,rad);else c.rect(x,y,w,h);c.fillStyle=fill;c.fill();c.strokeStyle=stroke;c.lineWidth=2;c.stroke()}
 const lineValue=(label,v)=>[label,String(v)];
 async function buildCard(raw,opts={}){
- const r=raw||{},d=opts.demoData||finoPortal?.data||{},custom=opts.custom===true,person=opts.demoPerson||who();
- const packageKey=opts.packageKey||(window.F99V32MainAccess?.()?.packageKey||window.fino99ActivePackage?.()?.key||'');
- const design=opts.design||(await window.F99V54GetCardDesign?.(packageKey))||{};
- const resultOpts=(window.F99V70PreviewOverride?.key===packageKey?window.F99V70PreviewOverride.values:window.F99V70Read?.(packageKey))||{};
+ const model=opts.personalModel||null;if(model)window.F99PersonalRenderModel.assert(model);
+ const cardScenario=model?model.scenario:cardScenario;
+ const r=model?model.result:(raw||{}),d=model?model.data:(opts.demoData||finoPortal?.data||{}),custom=opts.custom===true,person=model?model.person:(opts.demoPerson||who());
+ const packageKey=model?model.packageKey:opts.packageKey||(window.F99V32MainAccess?.()?.packageKey||window.fino99ActivePackage?.()?.key||'');
+ const design=model?model.design:opts.design||(await window.F99V54GetCardDesign?.(packageKey))||{};
+ const resultOpts=model?model.resultOpts:(window.F99V70PreviewOverride?.key===packageKey?window.F99V70PreviewOverride.values:window.F99V70Read?.(packageKey))||{};
  let legalFlowDelta=0; // Move the footer together with the legal notice when the owner writes a longer note.
- const cp=(slot,x,y,size,color)=>{const z=design.positions?.[slot]||{};return {x:Number.isFinite(Number(z.x))?Math.max(50,Math.min(1430,Number(z.x))):x,y:(Number.isFinite(Number(z.y))?Math.max(25,Math.min(3000,Number(z.y))):y)+((slot==='contact'||slot==='phone')?legalFlowDelta:0)+((custom||requestedScenario)?(slot==='legal'?40:(slot==='contact'||slot==='phone'?(custom?75:40):0)):0),size:Number.isFinite(Number(z.size))?Math.max(12,Math.min(66,Number(z.size))):size,color:/^#[0-9a-fA-F]{6}$/.test(String(z.color))?z.color:color}};
+ const cp=(slot,x,y,size,color)=>{const z=design.positions?.[slot]||{};return {x:Number.isFinite(Number(z.x))?Math.max(50,Math.min(1430,Number(z.x))):x,y:(Number.isFinite(Number(z.y))?Math.max(25,Math.min(3000,Number(z.y))):y)+((slot==='contact'||slot==='phone')?legalFlowDelta:0)+((custom||cardScenario)?(slot==='legal'?40:(slot==='contact'||slot==='phone'?(custom?75:40):0)):0),size:Number.isFinite(Number(z.size))?Math.max(12,Math.min(66,Number(z.size))):size,color:/^#[0-9a-fA-F]{6}$/.test(String(z.color))?z.color:color}};
  const cardText=(key,fallback)=>{
   const override=key==='legal'?'legal_override':key==='contact'?'contact_override':null;
   if(override&&typeof design[override]==='string')return design[override]; // Empty contact means: show just the phone.
@@ -24906,11 +24902,11 @@ async function buildCard(raw,opts={}){
  lineValue('الرسوم الإدارية',fmt(r.adminFee)+' ريال'),
  lineValue('ضريبة الرسوم الإدارية',fmt(r.adminVat)+' ريال'),
  lineValue('رسوم السلعة',fmt(r.commodityFee)+' ريال')];
- const r106Sum=!opts.demoData&&window.F99R104?.summaryPlan?window.F99R104.summaryPlan('v50'):null,r106H=r106Sum?r106Sum.height:0; // R106 concise breakdown under the summary line
-  const rowsCount=Math.ceil(rows.length/2),top=(custom||requestedScenario?830:790)+r106H,step=126,detailsEnd=top+rowsCount*step;
-  const lowDebtNotice=typeof fino99LowDebtNoticeText==='function'?fino99LowDebtNoticeText(Number(d.settlement||0)):''; // R102
+ const r106Sum=model?model.summaryPlan:(!opts.demoData&&window.F99R104?.summaryPlan?window.F99R104.summaryPlan('v50'):null),r106H=r106Sum?r106Sum.height:0; // R106 concise breakdown under the summary line
+  const rowsCount=Math.ceil(rows.length/2),top=(custom||cardScenario?830:790)+r106H,step=126,detailsEnd=top+rowsCount*step;
+  const lowDebtNotice=model?model.lowDebtNotice:(typeof fino99LowDebtNoticeText==='function'?fino99LowDebtNoticeText(Number(d.settlement||0)):''); // R102
   const lowDebtH=lowDebtNotice?100:0;
- const r104Block=!opts.demoData&&window.F99R104?window.F99R104.imagePlan('v50',custom?null:raw):null; // Never inherit review from another bank/custom rate.
+ const r104Block=model?model.fullPlan:(!opts.demoData&&window.F99R104?window.F99R104.imagePlan('v50',custom?null:raw):null); // Never inherit review from another bank/custom rate.
   const r104H=r104Block?r104Block.height+20:0;
   const legalY=detailsEnd+40+lowDebtH+r104H;
   const legalText=cardText('legal','هذه الحسبة تقديرية والاعتماد النهائي حسب سياسة الجهة الممولة ووقت التقديم والتنفيذ، نحن لسنا جهة تمويلية. النتائج للمقارنة والإرشاد، ويمكن متابعة الطلب وفق الخدمة المتاحة وشروط الجهة المختصة.');
@@ -24935,19 +24931,19 @@ async function buildCard(raw,opts={}){
  textRTL(c,'المنصة الذكية للحلول التمويلية',1390,127,1200,27,900,'#287294');}
  const titleSpot=cp('title',1390,191,30,'#173e57');
  textRTL(c,custom?cardText('custom_title','بطاقة حسبة مبدئية بناءً على النسبة التي أدخلها العميل'):cardText('title','بطاقة حسبة مبدئية وفق النسبة المعلنة من الجهة المختارة'),titleSpot.x,titleSpot.y,1310,titleSpot.size,850,titleSpot.color);
- const date=new Intl.DateTimeFormat('ar-SA',{timeZone:'Asia/Riyadh',dateStyle:'full',timeStyle:'short'}).format(new Date());
+ const date=model?model.fullDate:new Intl.DateTimeFormat('ar-SA',{timeZone:'Asia/Riyadh',dateStyle:'full',timeStyle:'short'}).format(new Date());
  textRTL(c,'تمت الحسبة: '+date+' — بتوقيت الرياض',1390,242,1310,20,700,'#647e8e');
  const summaryName=custom?String(r.bank||'جهة أدخلها العميل'):String(r.name||'جهة تمويلية');
  rectangle(c,70,270,1340,155,'#fff','#d9e7ed',22);
  textRTL(c,summaryName,1370,329,980,38,900,'#133d59');
  textRTL(c,`هامش الربح السنوي ${pct(r.rate)}%${custom?' — من إدخال العميل':''}`,1370,391,1020,23,750,'#567486');
- if(!custom){try{const logo=bankLogo(r);if(logo){const im=await imageOf(logo);const w=Math.min(235,im.naturalWidth),h=Math.min(90,im.naturalHeight);c.drawImage(im,110,297,w,h)}}catch{}}
+ if(!custom){try{const logo=model?model.logo:bankLogo(r);if(logo){const im=await imageOf(logo);const w=Math.min(235,im.naturalWidth),h=Math.min(90,im.naturalHeight);c.drawImage(im,110,297,w,h)}}catch{}}
  rectangle(c,70,448,1340,95+r106H,'#f0f7fb','#d8e7ee',18);
- const sector=({government:'حكومي',military:'عسكري',private:'قطاع خاص',semiGovernment:'شبه حكومي',retired:'متقاعد'}[String(d.customerType)]||String(d.customerType||'غير محدد'));{const r106Line=`صاحب الحسبة: ${person}  •  القطاع: ${sector}  •  صافي الراتب: ${fmt(d.salary)} ريال  •  ${(!opts.demoData&&window.F99R104?.obligationsLabel?.())||'الالتزامات الأخرى'}: ${fmt(d.external)} ريال`;let r106Size=24;if(r106Sum){while(r106Size>18){c.font=`850 ${r106Size}px Cairo,Tahoma,Arial,sans-serif`;if(c.measureText(r106Line).width<=1240)break;r106Size--}}textRTL(c,r106Line,1367,507,1240,r106Size,850,'#234e66');if(r106Sum)window.F99R104.drawSummary(c,r106Sum,1367,507);}
+ const sector=({government:'حكومي',military:'عسكري',private:'قطاع خاص',semiGovernment:'شبه حكومي',retired:'متقاعد'}[String(d.customerType)]||String(d.customerType||'غير محدد'));{const r106Line=`صاحب الحسبة: ${person}  •  القطاع: ${sector}  •  صافي الراتب: ${fmt(d.salary)} ريال  •  ${(model?model.obligationsLabel:(!opts.demoData&&window.F99R104?.obligationsLabel?.()))||'الالتزامات الأخرى'}: ${fmt(d.external)} ريال`;let r106Size=24;if(r106Sum){while(r106Size>18){c.font=`850 ${r106Size}px Cairo,Tahoma,Arial,sans-serif`;if(c.measureText(r106Line).width<=1240)break;r106Size--}}textRTL(c,r106Line,1367,507,1240,r106Size,850,'#234e66');if(r106Sum)window.F99R104.drawSummary(c,r106Sum,1367,507);}
  rectangle(c,70,562+r106H,1340,190,'#eaf6fb','#b8dbe9',22);
  textRTL(c,'صافي الكاش المتوقع بعد سداد المديونية',1370,629+r106H,1250,30,850,'#587384');
  textRTL(c,fmt(r.cashAfterDebt)+' ريال',1370,708+r106H,1260,66,900,'#0476ab');
- if(custom||requestedScenario){const v=custom?'سيناريو نسبة وجهة تمويل أدخلهما العميل — لا يمثّل عرضًا معتمدًا':requestedScenario;
+ if(custom||cardScenario){const v=custom?'سيناريو نسبة وجهة تمويل أدخلهما العميل — لا يمثّل عرضًا معتمدًا':cardScenario;
  textRTL(c,v,1360,805+r106H,1280,21,800,'#37637a')}
  for(let i=0;i<rows.length;i++){const [label,value]=rows[i],col=i%2,rr=Math.floor(i/2),x=col?760:70,y=top+rr*step;
  rectangle(c,x,y,650,103,'#fff','#dee9ef',15);textRTL(c,label,x+615,y+38,595,20,700,'#657f90');textRTL(c,value,x+615,y+78,595,28,900,'#183f58')}
@@ -24961,29 +24957,37 @@ async function buildCard(raw,opts={}){
  
  c.fillStyle='#fff';c.fillRect(0,footerY,W,H-footerY);c.strokeStyle='#dce7ed';c.beginPath();c.moveTo(70,footerY);c.lineTo(1410,footerY);c.stroke();
  const contactSpot=cp('contact',1360,footerY+50,22,'#2c607d');
- const contactText=cardText('contact',FINO99_RESULT_CONTACT_TEXT).trim();
+ const contactText=cardText('contact',model?model.contactText:FINO99_RESULT_CONTACT_TEXT).trim();
  if(resultOpts.result_show_contact!==false&&contactText)wrappedRTL(c,contactText,contactSpot.x,contactSpot.y,800,contactSpot.size,800,contactSpot.color,31);
  const phoneSpot=cp('phone',1360,footerY+139,32,'#102e40');
- if(resultOpts.result_show_phone!==false)textRTL(c,experience?.display_phone||'0506214458',phoneSpot.x,phoneSpot.y-(contactText?0:40),650,phoneSpot.size,900,phoneSpot.color);
+ if(resultOpts.result_show_phone!==false)textRTL(c,(model?model.displayPhone:experience?.display_phone)||'0506214458',phoneSpot.x,phoneSpot.y-(contactText?0:40),650,phoneSpot.size,900,phoneSpot.color);
  const qrSize=170,qrY=footerY+290;
- if(resultOpts.result_show_left_qr!==false)try{const qr=await imageOf(resultOpts.result_qr_left||F50_SERVICES_QR);c.drawImage(qr,130,qrY,qrSize,qrSize)}catch{}
- if(resultOpts.result_show_right_qr!==false)try{const qr=await imageOf(resultOpts.result_qr_right||window.F99V49PlatformQR||'');c.drawImage(qr,1150,qrY,qrSize,qrSize)}catch{}
+ if(resultOpts.result_show_left_qr!==false)try{const qr=await imageOf(resultOpts.result_qr_left||(model?model.servicesQR:F50_SERVICES_QR));c.drawImage(qr,130,qrY,qrSize,qrSize)}catch{}
+ if(resultOpts.result_show_right_qr!==false)try{const qr=await imageOf(resultOpts.result_qr_right||(model?model.platformQR:window.F99V49PlatformQR)||'');c.drawImage(qr,1150,qrY,qrSize,qrSize)}catch{}
  c.textAlign='center';c.direction='rtl';c.font='800 18px Cairo,Tahoma,Arial';c.fillStyle='#526f80';if(resultOpts.result_show_left_qr!==false)c.fillText('امسح الباركود لمعرفة بعض خدماتنا',220,qrY+205);
  c.fillStyle='#155c80';c.font='900 21px Cairo,Tahoma,Arial';if(resultOpts.result_show_brand!==false)c.fillText('المنصة الذكية للحلول التمويلية',1240,qrY+205);
- c.font='800 21px Arial';c.fillText(customerLink,1240,qrY+242);
+ c.font='800 21px Arial';c.fillText(model?model.customerLink:customerLink,1240,qrY+242);
  for(const b of (Array.isArray(design.extra)?design.extra:[]).slice(0,8)){
   if(!b||!b.text)continue;const px=Math.max(50,Math.min(1430,Number(b.x)||700)),py=Math.max(32,Math.min(H-85,Number(b.y)||footerY+70));
   textRTL(c,String(b.text).slice(0,140),px,py,Math.min(px-30,1250),Math.max(12,Math.min(48,Number(b.size)||22)),800,/^#[0-9a-fA-F]{6}$/.test(b.color)?b.color:'#28536a');
  }
- c.fillStyle='#8397a3';c.font='700 17px Cairo,Tahoma,Arial';c.fillText(experience?.rights||'جميع الحقوق محفوظة © FINO99',W/2,H-27);
+ c.fillStyle='#8397a3';c.font='700 17px Cairo,Tahoma,Arial';c.fillText((model?model.rights:experience?.rights)||'جميع الحقوق محفوظة © FINO99',W/2,H-27);
  const blob=await new Promise((ok,fail)=>canvas.toBlob(b=>b?ok(b):fail(Error('PNG_UNAVAILABLE')),'image/png'));
  generatedBlobs.add(blob);return blob;
 }
+window.F99V50PersonalServicesQR=F50_SERVICES_QR;
+window.F99V50PersonalInputs=async()=>{
+ const packageKey=window.F99V32MainAccess?.()?.packageKey||window.fino99ActivePackage?.()?.key||'';
+ const design=(await window.F99V54GetCardDesign?.(packageKey))||{};
+ const cfg=(window.F99V70PreviewOverride?.key===packageKey?window.F99V70PreviewOverride.values:window.F99V70Read?.(packageKey))||{};
+ const keys=['result_show_brand','result_show_legal','result_show_contact','result_show_phone','result_show_left_qr','result_show_right_qr','result_qr_left','result_qr_right'];
+ return {packageKey,design,resultOpts:Object.fromEntries(keys.filter(k=>Object.hasOwn(cfg,k)).map(k=>[k,cfg[k]])),displayPhone:experience?.display_phone||'0506214458',rights:experience?.rights||'جميع الحقوق محفوظة © FINO99',platformQR:window.F99V49PlatformQR||'',servicesQR:F50_SERVICES_QR};
+};
 window.F99V50BuildCard=buildCard;
 // Global page function declaration used by all detailed-image actions, replaced without rewriting financial math.
 if(typeof window.createFINOPortalDetailedPngBlob==='function')window.createFINOPortalDetailedPngBlob=async()=>{const persisted=await window.F99CalcCommit?.artifactBlob('personal-detailed');return persisted||buildCard(result());};
 const oldDecorator=window.F99V38DecorateBlob;
-if(typeof oldDecorator==='function')window.F99V38DecorateBlob=async b=>(window.F99CalcCommit?.isImmutableArtifact(b)||generatedBlobs.has(b))?b:oldDecorator(b);
+if(typeof oldDecorator==='function')window.F99V38DecorateBlob=async(b,model=null)=>(window.F99CalcCommit?.isImmutableArtifact(b)||generatedBlobs.has(b))?b:oldDecorator(b,model);
 // The user-supplied rate card gets the same header, grid and footer as the ranked-bank cards.
 const oldCustomImage=window.F99V34Image;
 if(typeof oldCustomImage==='function')window.F99V34Image=async()=>{const r=window.F99V37GetCustomQuote?.();if(!r)return oldCustomImage();try{
@@ -29424,8 +29428,8 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 </script>
 <!-- Calculation atomic interceptor loads below the ORIGINAL identity RPC rewrite. -->
 <script id="f99calc-local-build-gate">window.F99CalcCommitBuildEnabled=true; /* LOCAL CANDIDATE ROUTING ONLY; never server authorization. */</script>
-<script src="./extensions/fino99_maintenance_print.js?v=p1900-39a568c563829dde"></script>
-<script src="./extensions/fino99_calc_commit.js?v=p1900-0d641c2ecd7c69d6"></script>
+<script src="./extensions/fino99_maintenance_print.js?v=od-894a469311b5faf2"></script>
+<script src="./extensions/fino99_calc_commit.js?v=od-5c8ee97727a09d9d"></script>
 <script src="./extensions/fino99_identity22.js?v=20261118r36a"></script>
 <script src="./extensions/fino99_package_options22.js?v=20261117r34a"></script>
 <!-- r38: owner desk, appointments board, contracts & payments, client contract gate (additive). -->
@@ -29742,18 +29746,20 @@ function submit(raw){
  }
 }
 // ---------- final-result notices (text / image / WhatsApp only) ----------
-function current(){
+function current(view=null){
  try{
-  const f=P()?.data?.f104;if(!f||f.v!==1)return null;
+  const f=view?view.marker:P()?.data?.f104;if(!f||f.v!==1)return null;
+  if(view)return Number(f.y)===Number(view.data.salary)&&Number(f.s)===Number(view.data.settlement)?f:null;
   const page=document.getElementById('specialistBotPage');if(page&&!page.classList.contains('active'))return null;
   const sal=Number(document.getElementById('salary')?.value),st=Number(document.getElementById('earlySettlement')?.value);
   if(Number(f.y)!==sal||Number(f.s)!==st)return null;
   return f;
  }catch(_){return null}
 }
-function notices(){
- const f=current();if(!f)return [];
- const out=[],add=(kind,k)=>{const t=String(T(k)||'').trim();if(t)out.push({kind,text:t})};
+function notices(view=null){
+ const text=(k,v)=>view?personalText(view,k,v):T(k,v);
+ const f=current(view);if(!f)return [];
+ const out=[],add=(kind,k)=>{const t=String(text(k)||'').trim();if(t)out.push({kind,text:t})};
  if(f.c>0)add('cards','notice.cards');
  if(f.k>0)add('cars','notice.cars');
  if(f.c>0||f.k>0)add('verify','notice.verify');
@@ -29782,20 +29788,21 @@ function drawBlock(ctx,b,x,y,color,verifyColor){
 const ORD=['الأولى','الثانية','الثالثة','الرابعة','الخامسة','السادسة','السابعة','الثامنة','التاسعة','العاشرة'];
 const ord=i=>ORD[i]||('رقم '+(i+1));
 const num=x=>r2(x).toLocaleString('en-US',{minimumFractionDigits:0,maximumFractionDigits:2});
-function breakdown(){
- const f=current();if(!f||!f.d)return null;
- const title=String(T('bd.title')||'').trim();if(!title)return null;
+function breakdown(view=null){
+ const text=(k,v)=>view?personalText(view,k,v):T(k,v);
+ const f=current(view);if(!f||!f.d)return null;
+ const title=String(text('bd.title')||'').trim();if(!title)return null;
  const d=f.d,items=[],cards=Array.isArray(d.c)?d.c:[],cars=Array.isArray(d.k)?d.k:[];
  // R106: concise one-line items; the note already carries the amount, wording without any percentage.
- cards.forEach((c,i)=>{const sum=d.cs===1&&cards.length===1,amount=Number(c[1])||0;items.push({label:sum?T('bd.cards_sum'):T('bd.card',{num:ord(i)}),amount,note:Number(c[0])>0?T(sum?'bd.cards_sum_note':'bd.card_note',{limit:num(c[0]),amount:num(amount)}):''})});
+ cards.forEach((c,i)=>{const sum=d.cs===1&&cards.length===1,amount=Number(c[1])||0;items.push({label:sum?text('bd.cards_sum'):text('bd.card',{num:ord(i)}),amount,note:Number(c[0])>0?text(sum?'bd.cards_sum_note':'bd.card_note',{limit:num(c[0]),amount:num(amount)}):''})});
  cars.forEach((k,i)=>{const amount=Number(k[0])||0,inst=Number(k[2]),term=Number(k[3]),bal=Number(k[4]);let note='';
-  if(inst>0)note=k[1]&&term>0&&bal>0?T('bd.car_note_balloon',{installment:num(inst),term:String(Math.round(term)),balloon:num(bal),amount:num(amount)}):T('bd.car_note',{installment:num(inst),amount:num(amount)});
-  items.push({label:T('bd.car',{num:ord(i)}),amount,note})});
- if(Number(d.o)>0)items.push({label:T('bd.other'),amount:Number(d.o),note:''});
- if(Number(d.f)>0){const types=(Array.isArray(d.u)?d.u:[]).map(x=>T('type.'+x)).filter(Boolean).join('، ');items.push({label:types?T('bd.fallback',{types}):T('bd.other'),amount:Number(d.f),note:''})}
+  if(inst>0)note=k[1]&&term>0&&bal>0?text('bd.car_note_balloon',{installment:num(inst),term:String(Math.round(term)),balloon:num(bal),amount:num(amount)}):text('bd.car_note',{installment:num(inst),amount:num(amount)});
+  items.push({label:text('bd.car',{num:ord(i)}),amount,note})});
+ if(Number(d.o)>0)items.push({label:text('bd.other'),amount:Number(d.o),note:''});
+ if(Number(d.f)>0){const types=(Array.isArray(d.u)?d.u:[]).map(x=>text('type.'+x)).filter(Boolean).join('، ');items.push({label:types?text('bd.fallback',{types}):text('bd.other'),amount:Number(d.f),note:''})}
  if(!items.length)return null;
  items.forEach(it=>{it.note=String(it.note||'').trim();if(/\{[a-z]/.test(it.note))it.note='';it.line=it.note?`${it.label}: ${it.note}`:`${it.label}: ${num(it.amount)} ريال.`});
- return {title,items,total:Number(f.t),totalLine:String(T('bd.total',{amount:num(f.t)})||'').trim()};
+ return {title,items,total:Number(f.t),totalLine:String(text('bd.total',{amount:num(f.t)})||'').trim()};
 }
 function obligationsLabel(){return current()?String(T('bd.title')||'').trim():''}
 function breakdownHtml(){const b=breakdown();if(!b)return '';
@@ -29825,7 +29832,7 @@ const PRESETS={
   styles:{military:{fill:'#fff7f7',stroke:'#efcaca',color:'#a12626'},notices:{fill:'#fbfcfd',stroke:'#e6ecf0',color:'#5d6f7b',verify:'#7a8a95'}},
   type:{notices:{font:'700 18px Cairo,Tahoma,Arial,sans-serif',lineHeight:27,gap:5,padTop:31,padBottom:17}}}
 };
-function imagePlan(name,usedResult=null){
+function imagePlan(name,usedResult=null,view=null){
  try{
   const o=PRESETS[name];if(!o)return null;
   const m=document.createElement('canvas').getContext('2d');if(!m)return null;m.direction='rtl';
@@ -29834,15 +29841,16 @@ function imagePlan(name,usedResult=null){
    rows=rows.map(r=>{m.font=r.font||font;return {...r,lines:wrap(m,r.text,o.maxWidth).slice(0,12)}}).filter(r=>r.lines.length);if(!rows.length)return;
    const count=rows.reduce((a,r)=>a+r.lines.length,0),gaps=rows.reduce((a,r,i)=>a+(i?r.gap:0),0);
    groups.push({kind,style,rows,font,lineHeight:lh,padTop:pt,height:Math.ceil(pt+(count-1)*lh+gaps+pb)})};
-  if(o.military){const t=militaryText();if(t)mk('military',o.styles.military,[{text:t,color:o.styles.military.color,gap:0}])}
-  const b=o.breakdown?breakdown():null;
+  if(o.military&&!view){const t=militaryText();if(t)mk('military',o.styles.military,[{text:t,color:o.styles.military.color,gap:0}])}
+  const b=o.breakdown?breakdown(view):null;
   if(b){const st=o.styles.breakdown,t=(o.type&&o.type.breakdown)||{},g=t.gap!=null?t.gap:Math.round(o.gap*0.75);
    const rows=[{text:'📌 '+b.title+': '+num(b.total)+' ريال',color:st.title,gap:0,font:t.titleFont||o.font}];
    b.items.forEach(it=>rows.push({text:'• '+it.line,color:st.color,gap:g}));mk('breakdown',st,rows)}
-  const n=notices();
+  if(o.breakdown&&view?.aggregate)mk('breakdown',o.styles.breakdown,[{text:'الالتزامات الشهرية التي ستبقى: '+num(view.data.external)+' ريال.',color:o.styles.breakdown.color,gap:0}]);
+  const n=notices(view);
   if(n.length){const st=o.styles.notices,t=(o.type&&o.type.notices)||{},g=t.gap!=null?t.gap:o.gap;mk('notices',st,n.map(x=>({text:x.text,color:x.kind==='verify'&&st.verify?st.verify:st.color,gap:g})))}
   // Bottom native notice, using the original military typography; no additional box.
-  const reviewText=window.F99BuyoutReview107?.outputNotice(usedResult)||'';
+  const reviewText=view?'':window.F99BuyoutReview107?.outputNotice(usedResult)||'';
   if(reviewText)mk('review',{color:'#a12626'},[{text:reviewText,color:'#a12626',gap:0}]);
   if(!groups.length)return null;
   return {preset:name,groups,font:o.font,lineHeight:o.lineHeight,padTop:o.padTop,boxGap:o.boxGap,x:o.x,w:o.w,right:o.right,
@@ -29863,9 +29871,9 @@ function drawPlan(ctx,p,y,box){
 }
 // R106: concise breakdown lines right under the customer summary line of the detailed (V50) card.
 const SUMMARY={v50:{font:'700 19px Cairo,Tahoma,Arial,sans-serif',lineHeight:30,maxWidth:1240,color:'#4f6b7c',first:36,bottom:24,base:36}};
-function summaryPlan(name){
+function summaryPlan(name,view=null){
  try{
-  const o=SUMMARY[name];if(!o)return null;const b=breakdown();if(!b)return null;
+  const o=SUMMARY[name];if(!o)return null;const b=view?.aggregate?{items:[{line:'الالتزامات الشهرية التي ستبقى: '+num(view.data.external)+' ريال.'}]}:breakdown(view);if(!b)return null;
   const m=document.createElement('canvas').getContext('2d');if(!m)return null;m.direction='rtl';m.font=o.font;
   const lines=[];b.items.forEach(it=>wrap(m,'• '+it.line,o.maxWidth).slice(0,3).forEach(l=>lines.push(l)));
   if(!lines.length)return null;
@@ -29995,12 +30003,38 @@ w.addEventListener('f99owner:destroyed',()=>{watcher?.disconnect();watcher=null;
 w.addEventListener('f99settings:changed',()=>{if(section&&section.isConnected&&draft&&!dirty()&&!ownerBusy){draft=readCfg(centralFlow());base=JSON.stringify(serialize(draft));render()}});
 w.addEventListener('f99t:changed',()=>{if(section&&section.isConnected&&draft&&!ownerBusy){const keep=dirty();render();if(keep)ostatus('يوجد تعديل غير محفوظ.')}});
 try{if(w.F99OwnerDesktop?.mounted)watch()}catch(_){}
-w.F99R104={version:'R106',start,submit,answer,notices,noticesHtml,noticesText,canvasBlock,drawBlock,carMonthly,readCfg,
+// Display-only immutable R104 source adapter; never calculates financing or writes a receipt.
+const PERSONAL_TEXT_KEYS=["bd.title", "bd.card", "bd.card_note", "bd.cards_sum", "bd.cards_sum_note", "bd.car", "bd.car_note", "bd.car_note_balloon", "bd.other", "bd.fallback", "bd.total", "type.cards", "type.cars", "type.cars_extra", "type.other", "notice.cards", "notice.cars", "notice.verify"];
+function personalSource(){return {version:'FINO99-R104-SOURCE-V1',texts:Object.fromEntries(PERSONAL_TEXT_KEYS.map(k=>[k,T(k,Object.fromEntries(['num','limit','amount','installment','term','balloon','types'].map(v=>[v,'{'+v+'}'])))]))}}
+function personalText(view,k,vars={}){return String(view.source.texts[k]||'').replace(/\{([a-z][a-z0-9_]{1,29})\}/g,(m,n)=>vars[n]!=null?String(vars[n]):m)}
+function personalPlans(source,marker,data,original){
+ // Old paid receipts keep their original plans and exact saved PNGs. A NEW changed
+ // breakdown without frozen templates is total-only; never invent their old text.
+ let aggregate=!source;
+ if(!source){source={version:'FINO99-R104-SOURCE-V1',texts:{}};marker=null;}
+ if(marker&&Number(marker.t)!==Number(data.external)){
+  // Native V49 records a user-assumed remaining TOTAL, not which R104 card/car was
+  // settled. Do not scale, relabel, or falsely retain the original itemized debts.
+  aggregate=true;marker=null;
+ }
+ const view={source,marker,data,aggregate},summary=summaryPlan('v50',view);
+ const merge=(name,old)=>{
+  const fresh=imagePlan(name,null,view),groups=(fresh?.groups||[]).filter(g=>g.kind==='breakdown'||g.kind==='notices');
+  const preserved=(old?.groups||[]).filter(g=>g.kind!=='breakdown'&&(aggregate||g.kind!=='notices'));
+  const all=[...preserved.filter(g=>g.kind==='military'),...groups,...preserved.filter(g=>g.kind!=='military')];
+  if(!all.length)return null;const p={...(fresh||old),groups:all};p.height=all.reduce((a,g)=>a+g.height,0)+p.boxGap*(all.length-1);return p;
+ };
+ return {summary,obligationsLabel:aggregate?'الالتزامات المتبقية المفترضة':marker?personalText(view,'bd.title'):'',compact:merge('compact',original.compact),full:merge('v50',original.full),aggregate};
+}
+w.F99R104={personalSource,personalPlans,version:'R106',start,submit,answer,notices,noticesHtml,noticesText,canvasBlock,drawBlock,carMonthly,readCfg,
  breakdown,breakdownHtml,breakdownText,resultHtml,obligationsLabel,militaryText,imagePlan,drawPlan,summaryPlan,drawSummary,
  diag:()=>({step:P()?.step||null,state:S?JSON.parse(JSON.stringify(S)):null,car:car?JSON.parse(JSON.stringify(car)):null,last:lastCalc?JSON.parse(JSON.stringify(lastCalc)):null,marker:P()?.data?.f104||null,cfg:serialize(C)})};
 })(window);
 </script>
- <!-- R23 presentation-only enhancement: no calculator, inventory, or session modifications. -->
+ <script src="./extensions/fino99_personal_render_model.js?v=f2030-f6e37870b7205962"></script>
+<script>window.F99PersonalOnDemandBuildEnabled=true; /* Issuance OFF; dual readers remain available after rollback. */</script>
+<script src="./extensions/fino99_personal_ondemand.js?v=f2106-50c490ad7082bf1c"></script>
+<!-- R23 presentation-only enhancement: no calculator, inventory, or session modifications. -->
 <script src="extensions/fino99_review_owner107.js?v=p1900-80dfd853a7be1ef3"></script>
 <script src="extensions/fino99_review_push107.js?v=r107-e9f9a795ba4a3758"></script>
 <script>try{window.F99OwnerPushConnection107=window.F99OwnerPush107.install({supabaseUrl:FINO_SUPABASE_URL,publishableKey:FINO_SUPABASE_PUBLISHABLE_KEY});}catch(_){/* Periodic authenticated refresh stays active without WebSocket. */}</script>

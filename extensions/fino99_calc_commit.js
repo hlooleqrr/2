@@ -41,7 +41,7 @@
   const activated=await activate(e),intentHash=await hash(intent);let j=jobs.get(k)||activated.j;
   if(j&&(j.service!==mapped||j.intentHash!==intentHash))return {ok:false,quotaUnknown:true,data:{ok:false,reason:'F99CALC_PENDING_INTENT_CHANGED'}};
   if(j?.busy)return {ok:false,data:{ok:false,reason:'CALCULATION_PENDING'}};
-  if(!j){j={token:String(e.entryToken),device:String(e.deviceId||finoCentralDeviceId()),service:mapped,intentHash,scopeHash:activated.scopeHash,requestId:originalId||f99v7CreateRequestId()};jobs.set(k,j);persist();}
+  if(!j){w.F99PersonalOnDemand?.clear();j={token:String(e.entryToken),device:String(e.deviceId||finoCentralDeviceId()),service:mapped,intentHash,scopeHash:activated.scopeHash,requestId:originalId||f99v7CreateRequestId()};jobs.set(k,j);persist();}
   j.busy=true;try{
    const r=await raw.call(w,'f99calc_admit',{p_entry_token:j.token,p_device_id:j.device,p_request_id:j.requestId,p_service:j.service,p_intent:intent},timeout);
    if(!resultOK(r)||!r.data.receipt){return {...r,quotaUnknown:!r?.ok};}
@@ -67,12 +67,18 @@
   }
   // Lost commit response must replay the EXACT durable envelope, not rebuild from changed rates/UI.
   if(!j.payload){
-   if(!payload.print.artifact&&typeof w.F99CalcArtifactPrepare==='function'){
+   if(!w.F99PersonalOnDemand?.isPrint(payload.print)&&!payload.print.artifact&&typeof w.F99CalcArtifactPrepare==='function'){
     const prepared=await w.F99CalcArtifactPrepare({service:j.service,native:copy(payload.native),originalPrint:copy(payload.print)});
     if(prepared)payload={...payload,print:{...payload.print,artifact:prepared}};
    }
-   if(!w.F99MaintenancePrint||!payload.print.artifact)throw Error('F99CALC_APPROVED_ARTIFACT_REQUIRED');
-   payload.print.artifact=await w.F99MaintenancePrint.validate(payload.print.artifact);
+   if(w.F99PersonalOnDemand?.isPrint(payload.print)){
+    if(!w.F99PersonalOnDemand.mayIssue())throw Error('F99CALC_ONDEMAND_ISSUANCE_DISABLED');
+    payload.print.render_context=w.F99PersonalRenderModel.context(payload.print.render_context,payload.print);
+    if(payload.print.artifact!=null)throw Error('F99CALC_ONDEMAND_IMAGE_FORBIDDEN');
+   }else{
+    if(!w.F99MaintenancePrint||!payload.print.artifact)throw Error('F99CALC_APPROVED_ARTIFACT_REQUIRED');
+    payload.print.artifact=await w.F99MaintenancePrint.validate(payload.print.artifact);
+   }
    w.F99MaintenancePrint.assertTransportBound(payload);
    // Snapshot every mutable financial/native field exactly as before. The helper's
    // fully validated frozen artifact can be shared, avoiding a second PNG JSON copy.
@@ -95,6 +101,11 @@
  }
  async function acceptResponse(data,j){
   if(!jobLive(j)||data.receipt!==j.receipt||data.request_id!==j.requestId)return false;
+  if(w.F99PersonalOnDemand?.isPrint(data?.payload?.print)){
+   if(!await w.F99SessionSecurity?.readyForReceipt?.(j.token,j.device)||!jobLive(j))return false;
+   await w.F99PersonalOnDemand.accept(data);return jobLive(j);
+  }
+  w.F99PersonalOnDemand?.clear();
   if(!w.F99MaintenancePrint||!data?.payload?.print?.artifact)throw Error('F99CALC_ACK_ARTIFACT_REQUIRED');
   const artifact=await w.F99MaintenancePrint.validate(data.payload.print.artifact,j.artifact);
   const sessionHash=await hash(identity(current()));
@@ -234,7 +245,7 @@
  async function recoverChoice(choiceId=null){const sessionHash=await hash(identity(current())),meta=choiceId?choiceRows.find(x=>x.sessionHash===sessionHash&&x.choiceId===choiceId):[...choiceRows].reverse().find(x=>x.sessionHash===sessionHash);
   if(!meta)choiceFail('OPAQUE_ID_REQUIRED');return replayChoice(meta);
  }
- async function verifyExport(blob){if(!ENABLED)return blob;const binding=immutableChoices.get(blob);if(!binding)choiceFail('UNBOUND_BROWSER_IMAGE');
+ async function verifyExport(blob){if(w.F99PersonalOnDemand?.isBound(blob))return w.F99PersonalOnDemand.verifyExport(blob);if(!ENABLED)return blob;const binding=immutableChoices.get(blob);if(!binding)choiceFail('UNBOUND_BROWSER_IMAGE');
   const saved=await recoverChoice(binding.choiceId),a=saved.artifact.artifacts.find(x=>x.kind===binding.kind);
   if(!a||a.sha256!==binding.sha256)choiceFail('BYTES_MISMATCH');return selectionBlob(saved.artifact,binding.kind,saved);
  }
@@ -243,6 +254,7 @@
  let personalFlight=null;
  async function artifactBlob(kind,expectedResult=null,customerOutput=false,manualPreview=false){
   if(!ENABLED||(capturing&&!customerOutput))return null;
+  if(['personal-compact','personal-detailed'].includes(kind)&&w.F99PersonalOnDemand?.hasActive())return w.F99PersonalOnDemand.extract(kind);
   if(['smart-compact','smart-detailed','client-rate-report'].includes(kind)){
    const record=specialAccepted.get(kind==='smart-detailed'?'smart-compact':kind);
    if(!record||record.scope!==identity(current())||!record.artifact.artifacts.some(a=>a.kind===kind))return null;
@@ -296,7 +308,8 @@
   if(fn==='fino_client_save_case'&&staged){const stage=staged;staged=null;
    const j=jobs.get(identity({entryToken:args.p_entry_token,deviceId:args.p_device_id}));
    if(!j)return Promise.resolve({ok:false,data:{ok:false,reason:'F99CALC_RECEIPT_REQUIRED'}});
-   const native={p_input:args.p_input,p_result:args.p_result,p_event:args.p_event??null,p_compact_card:args.p_compact_card??null,p_detailed_card:args.p_detailed_card??null};
+   const demand=w.F99PersonalOnDemand?.isPrint(stage.print)===true;
+   const native={p_input:args.p_input,p_result:args.p_result,p_event:args.p_event??null,p_compact_card:demand?null:args.p_compact_card??null,p_detailed_card:demand?null:args.p_detailed_card??null};
    return commit(j,{native,print:stage.print,...(stage.review107!=null?{review107:stage.review107}:{})});
   }
   return raw.call(this,fn,args,...rest);
@@ -327,7 +340,7 @@
  async function originalSafe(e){const a=await activate(e);return !a.j&&!jobs.has(a.k);}
  function archiveId(e){const j=jobs.get(identity(e));if(!j)return f99v7CreateRequestId();if(!j.archiveId){j.archiveId=f99v7CreateRequestId();persist();}return j.archiveId;}
  function hasPending(e=current()){return ENABLED&&jobs.has(identity(e));}
- w.F99CalcCommit=Object.freeze({enabled:ENABLED,admit,finishCase,didPresent,finishArchive,recover,recoverExact,originalSafe,archiveId,hasPending,needsArtifact,withOriginalRenderer,artifactBlob,saveChoice,recoverChoice,selectionBlob,verifyExport,isImmutableArtifact:blob=>immutableBlobs.has(blob),showPending});
+ w.F99CalcCommit=Object.freeze({enabled:ENABLED,admit,finishCase,didPresent,finishArchive,recover,recoverExact,originalSafe,archiveId,hasPending,needsArtifact,withOriginalRenderer,artifactBlob,saveChoice,recoverChoice,selectionBlob,verifyExport,displayContext,isImmutableArtifact:blob=>immutableBlobs.has(blob),showPending});
  const init=()=>{void activate(current()).then(showPending).catch(()=>{});};
  if(w.document.readyState==='loading')w.document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })(window);

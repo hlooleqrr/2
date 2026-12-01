@@ -134,7 +134,7 @@
     return {text, size};
   }
   function assertTransportBound(payload) { return verifiedBundles.has(payload) ? verifiedSizes.get(payload) : checkedTransport(payload).size; }
-  async function validate(input, original = null) {
+  async function validate(input, original = null, personalKind = null) {
     if (verifiedBundles.has(input)) return input;
     // Equal SHA alone is not sufficient. Compare the complete, bounded JSON snapshot,
     // including every byte and field. Untrusted or nonidentical bundles take the full path.
@@ -145,7 +145,8 @@
     exactKeys(b, ['format', 'artifacts']);
     if (b.format !== FORMAT || !Array.isArray(b.artifacts)) fail('FORMAT');
     const kinds = b.artifacts.map(a => a && a.kind).join('|');
-    if (!['personal-compact|personal-detailed', 'smart-compact|smart-detailed', 'client-rate-report', 'mortgage-report', 'transfer-report'].includes(kinds)) fail('COVERAGE');
+    if(personalKind!==null){if(!['personal-compact','personal-detailed'].includes(personalKind)||kinds!==personalKind)fail('COVERAGE');}
+    else if (!['personal-compact|personal-detailed', 'smart-compact|smart-detailed', 'client-rate-report', 'mortgage-report', 'transfer-report'].includes(kinds)) fail('COVERAGE');
     if (verifiedBundles.has(original) && b.artifacts.length === original.artifacts.length && b.artifacts.every((a, i) => {
       const ref = original.artifacts[i]; return a && Object.keys(a).length === Object.keys(ref).length && Object.keys(ref).every(k => Object.hasOwn(a,k) && a[k] === ref[k]);
     })) return original;
@@ -178,6 +179,10 @@
     }
     if (before !== personalState(expectedResult)) fail('STATE_CHANGED');
     return bundle(out);
+  }
+  async function packPersonal(kind,blob){
+    if(!['personal-compact','personal-detailed'].includes(kind)||!(blob instanceof Blob)||blob.type!=='image/png')fail('ORIGINAL_PNG_REQUIRED');
+    return bundle([await artifact(kind,new Uint8Array(await blob.arrayBuffer()))]);
   }
   function phoneDigits(value) {
     return String(value || '').replace(/[٠-٩]/g, c => String(c.charCodeAt(0) - 1632)).replace(/[۰-۹]/g, c => String(c.charCodeAt(0) - 1776)).replace(/\D/g, '');
@@ -244,7 +249,7 @@
   async function reopen(input, kind) { const replay = await prepareReplay(input, kind); replay.open(); return replay; }
   w.F99MaintenancePrint = Object.freeze({
     format: FORMAT, limits: Object.freeze({maxPngBytes: MAX_PNG, maxTransportBytes: MAX_TRANSPORT, maxPixels: MAX_PIXELS, maxSide: MAX_SIDE}),
-    capturePersonal, captureMortgage, validate, assertTransportBound, prepareReplay, reopen, mortgagePrivacy,
+    capturePersonal, captureMortgage, validate, packPersonal, validatePersonal:(input,kind,original=null)=>validate(input,original,kind), assertTransportBound, prepareReplay, reopen, mortgagePrivacy,
     isVerifiedBundle: input => verifiedBundles.has(input) // Computational proof only; never session/receipt authority.
   });
 })(window);

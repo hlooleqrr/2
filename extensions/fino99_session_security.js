@@ -194,7 +194,7 @@
     const ctrl = createController({rpc: (fn, args) => originalRpc(fn, args, 20000), conceal,
       checkVisibleScope: () => { const page = d.querySelector('.page.active'); if (page && !allowPage(page.id, browserContext())) w.showPage?.('page1'); },
       invalidate: () => { ctrl.replace(null); clearLocal(true); },
-      ended: () => { clearLocal(true); w.location.reload(); }});
+      ended: () => { w.F99Maintenance?.prepareReload(); clearLocal(true); w.location.reload(); }});
     const browserContext = () => ({...ctrl.context(), verified: ctrl.active(), owner: runtime?.owner?.() === true, renewalOnlyVerified: w.F99Renewal22?.authorized?.() === true});
     const still = snap => ctrl.same(snap) && ctrl.active();
     // Installed before inline startup. Login nonce never goes on state/poll/touch/end/feedback.
@@ -473,7 +473,7 @@
       return true;
     }
     function endConversation() {
-      if (!ctrl.active()) { ctrl.replace(null); clearLocal(true); w.location.reload(); return; }
+      if (!ctrl.active()) { w.F99Maintenance?.prepareReload(); ctrl.replace(null); clearLocal(true); w.location.reload(); return; }
       if (feedbackEnabled() && complete(false, d.getElementById('finoBotChat'))) {
         button(panel, 'رجوع للمحادثة', () => { panel?.remove(); panel = null; });
         panel?.scrollIntoView?.({block: 'nearest', behavior: 'smooth'}); return;
@@ -534,6 +534,7 @@
           if (UUID.test(token)) { const r = await originalRpc('f99s12_owner_policy', {p_token:token,p_action:'end_owner',p_payload:payload}, 20000); confirmed = r?.ok === true && (r.data || r).owner_ended === true; }
         } catch (_) { confirmed = false; }
         finally {
+          w.F99Maintenance?.prepareReload();
           const local = oldOwnerLogout.apply(this, arguments);
           ctrl.replace(null); clearLocal(true);
           await Promise.allSettled([local]);
