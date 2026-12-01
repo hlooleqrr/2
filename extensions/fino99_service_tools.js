@@ -861,7 +861,13 @@
     d.addEventListener('input', ev => { if (ev.target?.matches?.('#f99l-code,#password') && !protectedNode(ev.target)) void receiptHint(ev.target); });
     // No polling RPCs. Only mount/refresh on visible owner navigation or explicit reads.
     d.addEventListener('visibilitychange', () => { if (!d.hidden) { mount(); void refreshBadge(); } });
-    const observer = typeof w.MutationObserver === 'function' ? new w.MutationObserver(() => { mount(); }) : null;
+    const zones='#f99l-root,#page1,#ownerHub,#f99s-modal';
+    const affectsMount = records => records.some(r=>{
+      if(r.target?.closest?.(zones))return true;
+      if(r.type==='attributes')return r.target===d.body || !!r.target?.querySelector?.(zones);
+      return [...r.addedNodes,...r.removedNodes].some(n=>n.nodeType===1 && (n.matches(zones)||n.querySelector(zones)));
+    });
+    const observer = typeof w.MutationObserver === 'function' ? new w.MutationObserver(records => { if(affectsMount(records))mount(); }) : null;
     observer?.observe(d.body, {childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'class', 'style']});
     return {clearSession, openOwner, openPending, openOwnerBookings, openOwnerCoupons, openClient, openOffer, openCatalog, openReceipts, openReceipt, verifyPurchase, refreshBadge, readStoreStates, suppressDuplicate};
   }

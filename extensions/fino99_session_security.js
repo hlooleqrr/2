@@ -19,6 +19,8 @@
     return !!r && localRefusals.has(r) && r[LOCAL_PRE_SEND] === true && r.ok === false &&
       r.data?.ok === false && r.data.reason === 'S12_SESSION_NOT_VERIFIED' && !r.network && r.httpStatus == null;
   }
+  const discardedCommit = new WeakSet();
+  function discardedReply(fn){const r={ok:false,data:{ok:false,reason:'S12_SESSION_CHANGED'}};if(fn==='f99calc_commit')discardedCommit.add(r);return r;}
   const NS = 'FINO99_NEW_SEPARATE_V2:';
   const MARKER = NS + 'S12_ENDED_LOCAL';
   const RECEIPTS = 'FINO99_APPOINTMENT_RECEIPTS_09';
@@ -119,6 +121,7 @@
       const r = await o.rpc('f99s12_client_session', {p_entry_token: snap.token, p_device_id: snap.device, p_action: action, p_payload: {...payload, ...(snap.scope === 'receipt' ? {scope: 'receipt'} : {})}});
       if (!same(snap)) return {ok: false, stale: true};
       if (action === 'state' && snap.scope === 'entry' && !snap.owner && statementTimeout(r)) return {ok:false, unknown:true, readTimeout:true};
+      if (snap.scope === 'entry' && !snap.owner && r?.ok === false && r.network === true && r.httpStatus == null) return {ok:false, unknown:true, transportLost:true};
       if (r?.ok !== true || typeof r.data?.ok !== 'boolean') return {ok: false, unknown: true};
       return same(snap) ? unpack(r) : {ok: false, stale: true};
     }
@@ -136,7 +139,7 @@
       pending.promise = (async () => {
         try {
           let r = await call('state', {}, snap);
-          if (r.readTimeout && verification === pending && same(snap) && clock() < pending.deadline && (!state || active())) {
+          if ((r.readTimeout || r.transportLost) && verification === pending && same(snap) && clock() < pending.deadline && (!state || active())) {
             pending.retrying = true; verified = false; o.conceal?.(true);
             r = await call('state', {}, snap); // read only; keep the original deadline and generation
           }
@@ -153,7 +156,7 @@
     async function touch(ev) {
       if (selected?.owner || !active() || busy || !activity.accept(ev)) return false;
       const snap = context(); busy = true;
-      try { const r = await call('touch', {}, snap); if (retryPending() && activeState(r)) return false; return !r.stale && accept(r, snap); } catch (_) { if (same(snap)) o.invalidate?.(); return false; }
+      try { const r = await call('touch', {}, snap); if(r.transportLost && same(snap)){suspend();return verify();} if (retryPending() && activeState(r)) return false; return !r.stale && accept(r, snap); } catch (_) { if (same(snap)) o.invalidate?.(); return false; }
       finally { if (same(snap)) busy = false; }
     }
     async function end(payload, feedback = false) {
@@ -357,7 +360,7 @@
           if (r?.ok && r.data) r.data = await receiveLogin(r.data, args);
           return r;
         }
-        if ((protectedEntry || protectedReceipt) && !ctrl.same(snap)) return {ok: false, data: {ok: false, reason: 'S12_SESSION_CHANGED'}};
+        if ((protectedEntry || protectedReceipt) && !ctrl.same(snap)) return discardedReply(fn);
         if ((protectedEntry || protectedReceipt) && r?.data?.ok === false && /SESSION|TOKEN|DEVICE_BLOCKED|CODE_EXPIRED_OR_DISABLED/.test(String(r.data.reason || ''))) { ctrl.replace(null); clearLocal(true); }
         return r;
       };
@@ -366,6 +369,7 @@
     function inputCode() { const raw = d.getElementById('f99l-code')?.value || d.getElementById('password')?.value || ''; return typeof w.F99V8ExtractCode === 'function' ? w.F99V8ExtractCode(raw) : codeValue(raw); }
     // Reserve only inside the original trusted event. The existing 1500 ms
     // ticket rule is unchanged; no synthetic replay supplies authorization.
+    let handedRead=null;
     function reserveLogin(ev) {
       if (!(ev instanceof w.Event) || capturedLoginEvent !== ev || !trustedLogin(ev) ||
           ev.eventPhase !== w.Event.CAPTURING_PHASE || ev.currentTarget !== w ||
@@ -374,6 +378,9 @@
       if (!gate.start(code, device)) return null;
       loginBusy = true;
       const lease = {code, device, cancel: null}; pendingLogin = lease;
+      // Public, argument-free capability check only. No code, nonce, token, or financial call.
+      // Contract resolution and maintenance checks still run in their original order.
+      const readiness=Promise.resolve().then(()=>w.finoRpc('f99v27_preflight',{},10000)).catch(()=>({ok:false}));
       const changed = e => { if (e.target?.matches?.('#f99l-code,#password')) cancel(); };
       const cleanup = () => { w.clearTimeout(timer); d.removeEventListener('input', changed, true); };
       function cancel() {
@@ -388,9 +395,9 @@
         if (inputCode() !== code || String(runtime.device()) !== device) { cancel(); return false; }
         const go = d.getElementById('f99l-enter');
         if (typeof go?.onclick !== 'function') { cancel(); return false; }
-        pendingLogin = null; cleanup(); reservedCall = {code, device};
+        pendingLogin = null; cleanup(); reservedCall = {code, device};handedRead={lease,readiness};
         try { await go.onclick.call(go); return true; }
-        finally { reservedCall = null; loginBusy = false; gate.finish(); }
+        finally { if(handedRead?.lease===lease)handedRead=null; reservedCall = null; loginBusy = false; gate.finish(); }
       }});
     }
     function hookLogin() {
@@ -580,11 +587,18 @@
     w.addEventListener('popstate', () => { if (!runtime?.owner?.()) {ctrl.suspend(); if (ctrl.context().token) void ctrl.verify(); else clearLocal(false);} });
     w.addEventListener('hashchange', () => { const page = d.querySelector('.page.active'); if (page && !allowPage(page.id, browserContext())) w.showPage?.('page1'); });
     w.addEventListener('f99s12:service-complete', ev => { if (ev.detail?.serviceComplete === true) complete(true); });
+    api.isDiscardedCommitReply = r => discardedCommit.has(r);
+    api.takeReadiness = () => {const r=handedRead;handedRead=null;return r&&r.lease.code===inputCode()&&r.lease.device===String(runtime.device())?r.readiness:null;};
     api.reserveLogin = reserveLogin;
     api.bindRuntime = bindRuntime;
     api.maintenanceOwnerLogin = maintenanceOwnerLogin;
     api.allowPage = page => allowPage(page, browserContext());
     api.guard = () => runtime?.owner?.() === true || ctrl.active() && ctrl.context().scope === 'entry';
+    // An inconclusive transport is not a revocation. Conceal private UI while the
+    // existing, deadline-bound read verifies the exact same entry/device; never touch it.
+    const matches = (token,device) => {const c=ctrl.context();return c.scope==='entry' && c.token===token && c.device===device && !c.owner;};
+    api.verifyInterruptedEntry = async (token,device) => {if(!matches(token,device))return false;if(!ctrl.retryPending())ctrl.suspend();return await ctrl.verify() && matches(token,device) && ctrl.active();};
+    api.readyForReceipt = async (token,device) => {if(!matches(token,device))return false;if(ctrl.active())return true;return ctrl.retryPending() && await ctrl.verify() && matches(token,device) && ctrl.active();};
     api.retryPending = ctrl.retryPending;
     api.afterRetry = fn => { const snap = ctrl.context(); if (ctrl.retryPending()) void ctrl.verify().then(ok => { if (ok && still(snap)) fn(); }); };
     api.loginInProgress = () => loginBusy === true;

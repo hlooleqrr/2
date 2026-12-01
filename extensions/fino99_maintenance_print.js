@@ -23,7 +23,9 @@
     if (!value || typeof value !== 'object' || Array.isArray(value) ||
         Object.keys(value).sort().join('|') !== keys.slice().sort().join('|')) fail('SHAPE');
   }
+  const verifiedBundles = new WeakSet(); // Only fully checked, deeply frozen artifacts created here.
   function freeze(bundle) {
+    verifiedBundles.add(bundle);
     bundle.artifacts.forEach(Object.freeze); Object.freeze(bundle.artifacts); return Object.freeze(bundle);
   }
   function base64(bytes) {
@@ -113,7 +115,11 @@
     return {text, size};
   }
   function assertTransportBound(payload) { return checkedTransport(payload).size; }
-  async function validate(input) {
+  async function validate(input, original = null) {
+    if (verifiedBundles.has(input)) return input;
+    // Equal SHA alone is not sufficient. Compare the complete, bounded JSON snapshot,
+    // including every byte and field. Untrusted or nonidentical bundles take the full path.
+
     // Check the wire size and validate the very same immutable serialization.
     const wire = checkedTransport(input);
     let b; try { b = JSON.parse(wire.text); } catch (_) { fail('SHAPE'); }
@@ -121,6 +127,9 @@
     if (b.format !== FORMAT || !Array.isArray(b.artifacts)) fail('FORMAT');
     const kinds = b.artifacts.map(a => a && a.kind).join('|');
     if (!['personal-compact|personal-detailed', 'smart-compact|smart-detailed', 'client-rate-report', 'mortgage-report', 'transfer-report'].includes(kinds)) fail('COVERAGE');
+    if (verifiedBundles.has(original) && b.artifacts.length === original.artifacts.length && b.artifacts.every((a, i) => {
+      const ref = original.artifacts[i]; return a && Object.keys(a).length === Object.keys(ref).length && Object.keys(ref).every(k => Object.hasOwn(a,k) && a[k] === ref[k]);
+    })) return original;
     for (const a of b.artifacts) {
       exactKeys(a, ['kind', 'mime', 'source', 'width', 'height', 'byteLength', 'sha256', 'base64']);
       if (a.mime !== 'image/png' || a.source !== SOURCES[a.kind] || !/^[a-f0-9]{64}$/.test(a.sha256)) fail('METADATA');

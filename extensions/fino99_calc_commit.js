@@ -3,7 +3,8 @@
  * authorize; browser storage only preserves retry arguments and is never entitlement proof. */
 (function(w){'use strict';
  const ENABLED=w.F99CalcCommitBuildEnabled===true; // Fixed at load; routing only, NEVER server authority.
- const KEY='FINO99_CALC_ATOMIC_CANDIDATE_V1', jobs=new Map();let staged=null,accepted=null,capturing=0;
+ const KEY='FINO99_CALC_ATOMIC_CANDIDATE_V1', jobs=new Map();let staged=null,capturing=0;
+ const presentedRows=new WeakMap();
  const immutableBlobs=new WeakSet();const specialAccepted=new Map(); // At most smart + client-rate, memory only.
  const immutableChoices=new WeakMap();
  const bundleChoices=new WeakMap(); // Existing mortgage callers omit the explicit blob binding.
@@ -49,13 +50,19 @@
    return {ok:true,calcAdmission:true,data:{ok:true,admitted:true,charged:r.data.charged,state:r.data.state,receipt:j.receipt}};
   }catch(_){return {ok:false,quotaUnknown:true}}finally{j.busy=false;persist();}
  }
+ function jobLive(j){const e=current();return !!e.entryToken && e.entryToken===j.token && (e.deviceId||finoCentralDeviceId())===j.device && jobs.get(identity(e))===j;}
+ const exactAck=(r,j)=>resultOK(r)&&r.data.state==='committed'&&r.data.charged===true&&r.data.receipt===j.receipt&&r.data.request_id===j.requestId&&!!r.data.payload;
+ const unidentified=()=>({ok:false,quotaUnknown:true});
  async function commit(j,payload){
   if(!j?.receipt)return {ok:false,data:{ok:false,reason:'F99CALC_RECEIPT_REQUIRED'}};
-  if(j.restored||j.state==='committed'){
+  if(!jobLive(j))return unidentified();
+  if(j.restored||j.uncertain||j.state==='committed'){
    const recovered=await raw.call(w,'f99calc_commit',{p_entry_token:j.token,p_device_id:j.device,p_receipt:j.receipt,p_request_id:j.requestId,p_payload:null},20000);
    if(!resultOK(recovered))return recovered;
-   if(recovered.data.state==='committed'&&recovered.data.payload){await acceptResponse(recovered.data);updateUsage(recovered.data.meter);return recovered;}
-   j.restored=false;
+   if(!jobLive(j))return unidentified();
+   if(recovered.data.state==='committed'){if(!exactAck(recovered,j)||!await acceptResponse(recovered.data,j))return unidentified();updateUsage(recovered.data.meter);return recovered;}
+   if(recovered.data.state!=='pending'||recovered.data.charged!==false)return unidentified();
+   j.restored=false;j.uncertain=false;
   }
   // Lost commit response must replay the EXACT durable envelope, not rebuild from changed rates/UI.
   if(!j.payload){
@@ -66,23 +73,32 @@
    if(!w.F99MaintenancePrint||!payload.print.artifact)throw Error('F99CALC_APPROVED_ARTIFACT_REQUIRED');
    payload.print.artifact=await w.F99MaintenancePrint.validate(payload.print.artifact);
    w.F99MaintenancePrint.assertTransportBound(payload);
-   j.payload=copy(payload);persist();
+   j.artifact=payload.print.artifact;j.payload=copy(payload);persist();
   }
-  const r=await raw.call(w,'f99calc_commit',{p_entry_token:j.token,p_device_id:j.device,p_receipt:j.receipt,p_request_id:j.requestId,p_payload:j.payload},20000);
-  if(!resultOK(r)||r.data.state!=='committed'||r.data.charged!==true||!r.data.payload)return {...r,quotaUnknown:!r?.ok};
-  await acceptResponse(r.data);
-  j.state='committed';j.response=copy(r.data);persist();updateUsage(r.data.meter);
+  if(!jobLive(j))return unidentified();
+  const args={p_entry_token:j.token,p_device_id:j.device,p_receipt:j.receipt,p_request_id:j.requestId};
+  let r=await raw.call(w,'f99calc_commit',{...args,p_payload:j.payload},20000);
+  if((r?.ok===false && r.network===true && r.httpStatus==null)||w.F99SessionSecurity?.isDiscardedCommitReply?.(r)===true){
+   j.uncertain=true;
+   // This read cannot admit/charge. The guard is still mandatory; never use a different entry.
+   if(!jobLive(j)||!await w.F99SessionSecurity?.readyForReceipt?.(j.token,j.device)||!jobLive(j))return unidentified();
+   r=await raw.call(w,'f99calc_commit',{...args,p_payload:null},20000);
+  }
+  if(!jobLive(j)||!exactAck(r,j))return {...r,ok:false,quotaUnknown:!r?.ok};
+  if(!await acceptResponse(r.data,j))return unidentified();
+  j.uncertain=false;j.state='committed';persist();updateUsage(r.data.meter);
   return r;
  }
- async function acceptResponse(data){
+ async function acceptResponse(data,j){
+  if(!jobLive(j)||data.receipt!==j.receipt||data.request_id!==j.requestId)return false;
   if(!w.F99MaintenancePrint||!data?.payload?.print?.artifact)throw Error('F99CALC_ACK_ARTIFACT_REQUIRED');
-  const artifact=await w.F99MaintenancePrint.validate(data.payload.print.artifact);
+  const artifact=await w.F99MaintenancePrint.validate(data.payload.print.artifact,j.artifact);
   const sessionHash=await hash(identity(current()));
-  if(!data.receipt||!data.request_id)throw Error('F99CALC_ACK_RECEIPT_REQUIRED');
+  if(!jobLive(j) || !await w.F99SessionSecurity?.readyForReceipt?.(j.token,j.device) || !jobLive(j))return false;
   if(!['smart-compact','client-rate-report'].includes(artifact.artifacts[0]?.kind)){anchors.set(sessionHash,{sessionHash,receipt:data.receipt,requestId:data.request_id});persistChoices();}
-  accepted={scope:identity(current()),response:copy(data),artifact};
-  if(['smart-compact','client-rate-report'].includes(artifact.artifacts[0]?.kind))specialAccepted.set(artifact.artifacts[0].kind,accepted);
+  if(['smart-compact','client-rate-report'].includes(artifact.artifacts[0]?.kind))specialAccepted.set(artifact.artifacts[0].kind,{scope:identity(current()),response:{payload:{print:{result:copy(data.payload.print.result)}}},artifact});
   if(typeof w.F99CalcArtifactAccepted==='function')await w.F99CalcArtifactAccepted(copy(data));
+  return jobLive(j);
  }
  async function withOriginalRenderer(fn){capturing++;try{return await fn()}finally{capturing--;}}
  function needsArtifact(){const j=jobs.get(identity(current()));return !!j&&!j.payload&&j.state!=='committed';}
@@ -106,7 +122,7 @@
   if(!s||Object.keys(s).sort().join('|')!=='bank_key|rank|scenario'||typeof s.bank_key!=='string'||!s.bank_key||!Number.isInteger(s.rank)||s.rank<1||typeof s.scenario!=='string')choiceFail('SCOPE');
   if(await hash(scopeIdentity(s))!==meta.scopeHash||(scope&&scopeIdentity(s)!==scopeIdentity(scope)))choiceFail('SCOPE_MISMATCH');
   if(!w.F99MaintenancePrint)choiceFail('HELPER_REQUIRED');
-  const bundle=await w.F99MaintenancePrint.validate(r.data.artifact);
+  const bundle=await w.F99MaintenancePrint.validate(r.data.artifact,original);
   if(original&&bundleIdentity(bundle)!==bundleIdentity(original))choiceFail('BYTES_MISMATCH');
   if(meta.displayHash&&(!r.data.display||r.data.display.context_sha256!==meta.contextHash||await hash(canonical(r.data.display))!==meta.displayHash))choiceFail('DISPLAY_MISMATCH');
   bundleChoices.set(bundle,{choiceId:meta.choiceId});
@@ -268,12 +284,18 @@
   }
   return raw.call(this,fn,args,...rest);
  };
- async function finishCase(event,result,print,override=null,review107=null){
+ async function finishCase(event,result,print,override=null,review107=null,awaitRows=false){
   const k=identity(current()),j=jobs.get(k);if(!j)return {ok:false,data:{ok:false,reason:'F99CALC_ADMISSION_REQUIRED'}};
-  staged=copy({print,review107});let r;try{r=await w.finoCentralSaveCase(event,result,override);}finally{staged=null;}
-  if(resultOK(r)&&r.data.state==='committed'){jobs.delete(k);persist();showPending();return r;}
+  staged={print:{...copy({...print,artifact:null}),artifact:print.artifact},review107:review107==null?null:copy(review107)};let r;try{r=await w.finoCentralSaveCase(event,result,override);}finally{staged=null;}
+  if(resultOK(r)&&r.data.state==='committed'){
+   const rows=r.data.payload?.print?.results;
+   if(awaitRows===true && event?.type==='buyout-calculation' && Array.isArray(rows) && rows[0] && jobLive(j))presentedRows.set(rows[0],{k,j,receipt:r.data.receipt,request:r.data.request_id});
+   else jobs.delete(k);
+   persist();showPending();return r;}
   showPending();return r||{ok:false,quotaUnknown:true};
  }
+ function didPresent(rows){const first=rows?.[0],p=presentedRows.get(first);if(!p||!jobLive(p.j)||p.j.receipt!==p.receipt||p.j.requestId!==p.request||!w.F99SessionSecurity.guard())return;
+  presentedRows.delete(first);jobs.delete(p.k);persist();}
  async function finishArchive(args,print,review107=null){
   const k=identity({entryToken:args.p_entry_token,deviceId:args.p_device_id}),j=jobs.get(k);
   if(!j)return {ok:false,data:{ok:false,reason:'F99CALC_ADMISSION_REQUIRED'}};
@@ -282,13 +304,13 @@
  }
  async function recover(){const activated=await activate(current()),j=activated.j||jobs.get(activated.k);if(!j?.receipt)return {ok:false};
   const r=await raw.call(w,'f99calc_commit',{p_entry_token:j.token,p_device_id:j.device,p_receipt:j.receipt,p_request_id:j.requestId,p_payload:null},16000);
-  if(resultOK(r)&&r.data.state==='committed'){await acceptResponse(r.data);updateUsage(r.data.meter);}return r;
+  if(!exactAck(r,j)||!await acceptResponse(r.data,j))return r?.data?.state==='committed'?unidentified():r;updateUsage(r.data.meter);return r;
  }
  async function recoverExact(e,receipt,requestId){return raw.call(w,'f99calc_commit',{p_entry_token:e.entryToken,p_device_id:e.deviceId||finoCentralDeviceId(),p_receipt:receipt,p_request_id:requestId,p_payload:null},16000);}
  async function originalSafe(e){const a=await activate(e);return !a.j&&!jobs.has(a.k);}
  function archiveId(e){const j=jobs.get(identity(e));if(!j)return f99v7CreateRequestId();if(!j.archiveId){j.archiveId=f99v7CreateRequestId();persist();}return j.archiveId;}
  function hasPending(e=current()){return ENABLED&&jobs.has(identity(e));}
- w.F99CalcCommit=Object.freeze({enabled:ENABLED,admit,finishCase,finishArchive,recover,recoverExact,originalSafe,archiveId,hasPending,needsArtifact,withOriginalRenderer,artifactBlob,saveChoice,recoverChoice,selectionBlob,verifyExport,isImmutableArtifact:blob=>immutableBlobs.has(blob),showPending});
+ w.F99CalcCommit=Object.freeze({enabled:ENABLED,admit,finishCase,didPresent,finishArchive,recover,recoverExact,originalSafe,archiveId,hasPending,needsArtifact,withOriginalRenderer,artifactBlob,saveChoice,recoverChoice,selectionBlob,verifyExport,isImmutableArtifact:blob=>immutableBlobs.has(blob),showPending});
  const init=()=>{void activate(current()).then(showPending).catch(()=>{});};
  if(w.document.readyState==='loading')w.document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })(window);

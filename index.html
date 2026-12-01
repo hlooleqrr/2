@@ -6396,7 +6396,7 @@ body:has(#page1.active)>.app>.ambient { display:none !important; }
 <link rel="stylesheet" href="./extensions/fino99_session_security.css?v=20261115r18">
 <script src="./extensions/bank_followup17.js?v=20261117r24"></script>
 <script src="./extensions/bank_followup17_bootstrap.js?v=20261117r34a"></script>
-<script src="./extensions/fino99_session_security.js?v=i1746-e366a95b90cad1fb"></script>
+<script src="./extensions/fino99_session_security.js?v=i1830-2ca068ea4f167636"></script>
 <script src="./extensions/fino99_performance.js?v=20261123r93"></script>
 <script src="./extensions/fino99_source_gate107.js?v=r107-b627f2244a6a74d2"></script>
 <script src="./extensions/fino99_review107_calendar.js?v=r107-a334dc17f0492fe6"></script>
@@ -9016,9 +9016,11 @@ function finoCentralStartHeartbeat(){
   if(!finoCentralRestoreEntry()?.entryToken)return;
   finoCentralHeartbeatTimer=setInterval(async()=>{
     if(window.F99SessionSecurity?.retryPending?.())return;
+    const before=finoCentralRestoreEntry(),token=before?.entryToken,device=before?.deviceId||finoCentralDeviceId();
     const r=await finoCentralRuntime();
     if(r.ok || r.stale || window.F99SessionSecurity?.statementTimeout(r))return; // S12 still verifies admission and expiry
     if(r.data?.reason==='S12_SESSION_NOT_VERIFIED' && window.F99SessionSecurity?.retryPending?.())return;
+    if(r.network===true && r.httpStatus==null && token && window.F99SessionSecurity?.verifyInterruptedEntry){await window.F99SessionSecurity.verifyInterruptedEntry(token,device);return;}
     clearInterval(finoCentralHeartbeatTimer);
     const reason=r.data?.reason||'';
     finoCentralClearEntry();
@@ -10187,7 +10189,10 @@ async function runFINOPortalBuyout(){
     portalAssistant(`<div class="portal-alert">معذرة، ما ظهر بنك مؤهل لشراء المديونية وفق البيانات الحالية وشروط العروض.</div>${window.F99V32NoMatchHTML?.()||''}`);
     return;
   }
+  const lastRankList=()=>Array.from(document.querySelectorAll('#finoBotChat .portal-rank-list')).pop();
+  const beforeRank=lastRankList();
   portalAssistant(`تمت الحسبة، وطلع لك ${out.length} ${out.length===1?'ترشيح':'ترشيحات'} متاحة. اختر البنك اللي تبي تشوف تفاصيله كاملة.${renderFINOPortalRankings(out)}${finoPortal.freeConversationSettings?.customAmountAfterResult?'<div class="portal-note">التحكم بمبلغ التمويل مفعّل: بعد اختيار البنك افتح الحسبة النهائية لتحديد مبلغ أقل من الحد الأعلى.</div>':''}`);
+  const shown=lastRankList();if(shown && shown!==beforeRank && shown.querySelectorAll('.portal-rank').length===out.length && f99QuotaIsCurrent(quotaContext))window.F99CalcCommit?.didPresent?.(out);
   archiveFINOPortalConversation({kind:'buyout-calculation',rankingCount:out.length});
   // Closed local build gate keeps ORIGINAL R106 save timing; enabled candidate commits inside calculate.
   if(window.F99CalcCommit?.enabled!==true&&activeAccess?.record?.central){
@@ -10361,6 +10366,7 @@ async function blobToFINOPortalObjectUrl(blob){
   return URL.createObjectURL(blob);
 }
 function openFINOPortalImageOverlay(title,url,type,index){
+  if(finoPortal.currentPreviewUrl && finoPortal.currentPreviewUrl!==url)URL.revokeObjectURL(finoPortal.currentPreviewUrl);
   finoPortal.currentPreviewType=type;
   finoPortal.currentPreviewIndex=Number(index||0);
   finoPortal.currentPreviewUrl=url||'';
@@ -10378,6 +10384,7 @@ function openFINOPortalImageOverlay(title,url,type,index){
 }
 function closeFINOPortalImageOverlay(){
   document.getElementById('portalImageOverlay')?.classList.remove('show');
+  if(finoPortal.currentPreviewUrl){document.getElementById('portalImageOverlayImg')?.removeAttribute('src');URL.revokeObjectURL(finoPortal.currentPreviewUrl);finoPortal.currentPreviewUrl='';}
 }
 function shareCurrentFINOPortalPreview(){
   const i=Number(finoPortal.currentPreviewIndex||0);
@@ -10398,8 +10405,6 @@ async function portalPreviewDetailedImage(i){
     let blob=await f99PersonalCustomerImage('personal-detailed',true);
     if(window.F99V38DecorateBlob)blob=await window.F99V38DecorateBlob(blob);
     const url=await blobToFINOPortalObjectUrl(blob);
-    window.__FINO_PORTAL_PREVIEW_URLS=window.__FINO_PORTAL_PREVIEW_URLS||[];
-    window.__FINO_PORTAL_PREVIEW_URLS.push(url);
     openFINOPortalImageOverlay('بطاقة تفاصيل التمويل كاملة',url,'detail',i);
     archiveFINOPortalConversation({kind:'detailed-preview',bank:(latestResults||[])[i]?.name||'',image:'generated-hd'});
   }catch(e){
@@ -10413,8 +10418,6 @@ async function portalPreviewCompactImage(i){
     let blob=await f99PersonalCustomerImage('personal-compact',true);
     if(window.F99V38DecorateBlob)blob=await window.F99V38DecorateBlob(blob);
     const url=await blobToFINOPortalObjectUrl(blob);
-    window.__FINO_PORTAL_PREVIEW_URLS=window.__FINO_PORTAL_PREVIEW_URLS||[];
-    window.__FINO_PORTAL_PREVIEW_URLS.push(url);
     openFINOPortalImageOverlay('البطاقة المختصرة للحسبة',url,'compact',i);
     archiveFINOPortalConversation({kind:'compact-preview',bank:(latestResults||[])[i]?.name||'',image:'generated-hd'});
   }catch(e){
@@ -13705,7 +13708,7 @@ async function login(){
   // V5: Check only the customer-facing RPCs before consuming a paid entry.
   // Owner/admin readiness is checked after owner authentication, independently.
   // A missing V5 function does not consume the code; upgrade the central patch first.
-  const preflight=await finoRpc('f99v27_preflight',{},10000);
+  const preflight=await (window.F99SessionSecurity?.takeReadiness?.()||finoRpc('f99v27_preflight',{},10000));
   if(!preflight.ok || preflight.data?.entry_ready!==true){
     error.textContent='الدخول غير متاح مؤقتًا. حاول مرة أخرى لاحقًا.';
     error.style.display='block';return;
@@ -14614,7 +14617,7 @@ async function calculate(v32Options={}){
        obligations:typeof finoPortal==='undefined'?null:finoPortal.data?.f104||null,artifact,
        choice_context:{version:'FINO99-R106-CHOICE-CONTEXT-V1',continuation:true}},
       {input:{client_name:cleanClientName(clientName)||'',customer_type:customerType||'',salary,salary_bank:selectedBankName||'',settlement:earlySettlement,external:externalObligations}},
-      window.F99BuyoutReview107?.commitPayload(reviewGroup)||null);
+      window.F99BuyoutReview107?.commitPayload(reviewGroup)||null,v32Options?.botKeep===true);
     if(!committed?.ok||committed.data?.state!=='committed'||!f99QuotaIsCurrent(quotaContext)){f99QuotaUnknownMessage();return false;}
     // Use acknowledged saved original values, never recompute an exact lost-response replay.
     if(Array.isArray(committed.data.payload?.print?.results))out.splice(0,out.length,...committed.data.payload.print.results);
@@ -29306,7 +29309,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 <script src="./extensions/fino99_fee_offers.js?v=20261116r22E"></script>
 <script src="./extensions/fino99_followup22.js?v=20261123r96"></script>
 <link rel="stylesheet" href="./extensions/fino99_service_tools.css?v=20261115r18">
-<script src="./extensions/fino99_service_tools.js?v=20261116r22INTY"></script>
+<script src="./extensions/fino99_service_tools.js?v=i1830-ba4f16e1ad7324d3"></script>
 <link rel="stylesheet" href="./extensions/fino99_renewal22.css?v=20261118r36a">
 <script src="./extensions/fino99_renewal22.js?v=20261122r86"></script>
 <!-- F99 owner desktop 13: owner-only, device-local visual approval; load after fee/service modules. -->
@@ -29411,8 +29414,8 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 </script>
 <!-- Calculation atomic interceptor loads below the ORIGINAL identity RPC rewrite. -->
 <script id="f99calc-local-build-gate">window.F99CalcCommitBuildEnabled=true; /* LOCAL CANDIDATE ROUTING ONLY; never server authorization. */</script>
-<script src="./extensions/fino99_maintenance_print.js?v=i1746-ebf23e0170ea8fa8"></script>
-<script src="./extensions/fino99_calc_commit.js?v=i1746-0286c8915dde691a"></script>
+<script src="./extensions/fino99_maintenance_print.js?v=i1830-1d4ad390c2555140"></script>
+<script src="./extensions/fino99_calc_commit.js?v=i1830-3fab1212307c2459"></script>
 <script src="./extensions/fino99_identity22.js?v=20261118r36a"></script>
 <script src="./extensions/fino99_package_options22.js?v=20261117r34a"></script>
 <!-- r38: owner desk, appointments board, contracts & payments, client contract gate (additive). -->
