@@ -116,10 +116,15 @@
     return a.record(immutable({packageKey: packageKey(cfg), requestId: context.requestId, service: context.service, results: rows.map(r => ({key: r.review107.key, bank: r.bank, bankId: r.key, label: r.review107.label, rate: r.rate, expiry: r.review107.expiry, principal: r.finance, net: r.finance, cash: 0, installment: (r.customerPaymentPhases[0] || {}).value, profit: r.profit, months: r.months, fees: r.adminFees, totalDue: r.bankTotalWithFees, phases: r.customerPaymentPhases, paymentPhases: r.bankPaymentPhases, sourceType: 'f99m', review: r.review107}))}));
   }
   function open(handle, rank) { const a = api(); if (a && typeof a.open === 'function' && handle != null && Number.isInteger(rank) && rank >= 1) return a.open(handle, rank); }
-  function notice(host, r) {
-    if (!host || !r || r.state !== 'review' || !r.notice || !root.document) return null;
-    const p = root.document.createElement('p'); p.className = 'f99-review-mortgage107'; p.setAttribute('role', 'note'); p.textContent = r.notice;
-    Object.assign(p.style, {color: '#9a3412', background: '#fff7ed', border: '1px solid #fdba74', borderInlineStart: '4px solid #f97316', padding: '8px 10px', borderRadius: '8px', lineHeight: '1.7'}); host.append(p); return p;
+  // Compatibility only: no review advisory belongs in recommendation/detail/comparison HTML.
+  function notice() { return null; }
+  function outputNotice(b) {
+    const r = b && b.review107, bank = b && (b.id || b.key);
+    if (!r || b.test || b.rateSource === 'client' || r.financeType !== 'mortgage' ||
+        !text(r.key).startsWith('mortgage:') || r.state !== 'review' ||
+        text(r.sourceBank || r.bankId) !== text(bank) || !Number.isFinite(b.rate) ||
+        Number(r.rate) !== b.rate) return '';
+    return '⚠️ تم الاحتساب مبدئيًا وإرشاديًا وفق آخر نسبة معلنة، لحين التحقق من استمرارها أو تحديثها.';
   }
   // Called by the central owner catalog (safe reads only, no codes and no mutation RPC).
   async function loadCatalog() {
@@ -136,7 +141,7 @@
     const r = await root.finoRpc('f99re_public', {}, 12000);
     return r && r.ok && r.data && r.data.config ? registerRe42(r.data.config) : [];
   }
-  const API = {version: 'r107', expiry, start, future, enabled, packageKey, base, matrix, offer, transfer, legacy, evaluate, prepare, registerRe42, registerLegacy, immutable, payloadRe42, stageRe42, commitPayload, bindRe42, recordRe42, recordLegacy, open, notice, loadCatalog};
+  const API = {version: 'r107', expiry, start, future, enabled, packageKey, base, matrix, offer, transfer, legacy, evaluate, prepare, registerRe42, registerLegacy, immutable, payloadRe42, stageRe42, commitPayload, bindRe42, recordRe42, recordLegacy, open, notice, outputNotice, loadCatalog};
   root.F99ReviewMortgage107 = API;
   if (typeof module === 'object' && module.exports) module.exports = API;
   if (root.document) {

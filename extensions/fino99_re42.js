@@ -220,6 +220,8 @@
         if (SL.length) { text(SL.length > 1 ? 'الأقساط حسب الفترات' : 'القسط الشهري', 21, 700, '#587182'); SL.forEach(t => text(t, 25, 800, '#073b67')); gap(6); } pairs(a, 23); }));
     else card('#fff4f4', '#f3c2c2', () => { text('لا توجد جهة مؤهلة حاليًا', 36, 700, '#a00'); text(X.why || tpl(T.no_banks, d), 28, 400, '#7a1d1d'); text('تقدر تعدّل البيانات أو المدة وتعيد الحسبة.', 26, 400, '#556'); });
     { const t0 = (X.trial ? 'تجربة داخلية — نسب اختبار غير معتمدة. ' : '') + (T.disclaimer || ''), k0 = 'حسبة مبدئية', j0 = t0.indexOf(k0); // r65: only «حسبة مبدئية» is emphasised
+      const reviewText = !TRX && !X.trial && !X.custom && X.only?.length === 1 ? W.F99ReviewMortgage107?.outputNotice(list[0]) : '';
+      if (reviewText) text(reviewText, 21, 400, '#555'); // Existing native footer typography, no box and no multi-bank advisory.
       if (!TRX && j0 >= 0) { text(k0, 23, 900, '#073b67'); text((t0.slice(0, j0) + t0.slice(j0 + k0.length)).trim(), 21, 400, '#555'); } else text(t0, 21, 400, '#555');
       const CT = cfg.contact || {}; if (!TRX && CT.enabled === true) { const wa = String(CT.whatsapp || '').replace(/\D/g, ''); const ln = [];
         if (wa.length >= 9) ln.push('واتساب: +' + wa); if (/^https:\/\//.test(CT.snap_url || '')) ln.push('سناب شات: ' + CT.snap_url.replace(/^https:\/\//, ''));
@@ -1055,7 +1057,7 @@
       { const sv = sumRows(b); if (sv) c.append(sv); }
       const det = MG ? el('div', 're55-det') : c; if (MG) { det.hidden = true; const s0 = b.stages[0] || {}; const q = el('div', 're55-q'); // r55
         q.append(kv(b.plan === 'fixed' || b.stages.length < 2 ? 'القسط الشهري' : 'القسط المتغير — يبدأ من', fmt2(s0.raw != null ? s0.raw : (s0.amount != null ? s0.amount : b.firstInstallment)) + ' ريال')); c.append(q);
-        const ac = el('div', 're55-act'); btn(ac, 'عرض التفاصيل', () => togDet(c), 're42-mini re55-tg'); btn(ac, 'صورة النتيجة', () => bankImage(b, i), 're42-mini'); btn(ac, 'مشاركة', () => shareTxt(bankText(b, i)), 're42-mini re42-wa'); btn(ac, 'حفظ الصورة', () => saveImg(b, i), 're42-mini'); c.append(ac);
+        const ac = el('div', 're55-act'); btn(ac, 'عرض التفاصيل', () => togDet(c), 're42-mini re55-tg'); btn(ac, 'صورة النتيجة', () => bankImage(b, i), 're42-mini'); btn(ac, 'مشاركة', () => shareTxt(bankText(b, i, true)), 're42-mini re42-wa'); btn(ac, 'حفظ الصورة', () => saveImg(b, i), 're42-mini'); c.append(ac);
       } /* r87: no WhatsApp line inside the recommendation cards (image footer only) */
       const ins = el('div', 're42-ins'); ins.append(el('small', '', b.stages.length > 1 ? 'الأقساط حسب الفترات' : 'القسط الشهري'));
       const stl = b.stages.length > 7 ? b.stages.slice(0, 6).concat([b.stages[b.stages.length - 1]]) : b.stages;
@@ -1199,7 +1201,7 @@
       return w; }
     // r54: per-bank text / image (same values as the card)
     const stLine = s => (MG ? stLbl65(s) : (s.from === s.to ? 'الشهر ' + s.from : 'الأشهر ' + s.from + '–' + s.to) + (s.post ? ' (بعد التقاعد)' : '')) + ': ' + fmt2(s.raw != null ? s.raw : s.amount) + ' ريال';
-    function bankText(b, i) {
+    function bankText(b, i, shared=false) {
       const L = [(S.custom ? 'حسبة بنسبة مدخلة من العميل' : (ORD[i] || 'الترشيح ' + (i + 1))) + ': ' + b.name, 'الاسم: ' + (S.data.name || ''), (MG && S.data.sector === 'military' && S.data.mil_entity ? 'القطاع والجهة: عسكري — ' + S.data.mil_entity : ''), (upOf(b) ? 'إجمالي التمويل المتاح مع الدعم: ' + fmt(b.amount + upOf(b)) + ' ريال\nتمويل البنك: ' + fmt(b.amount) + ' ريال' : (PROD === 'transfer' ? 'مبلغ التمويل اللازم للتحويل: ' : 'مبلغ التمويل العقاري من البنك: ') + fmt(b.amount) + ' ريال'), 'هامش الربح: ' + pct(b.rate) + ' — ' + PLN(b.plan) + (b.rateSource === 'client' ? ' (' + (T.r65_custom_note || 'النسبة مدخلة من العميل وليست عرضًا موثقًا أو ترشيحًا من FINO99') + ')' : ''), 'المدة: ' + b.months + ' شهرًا (' + durTxt(b.months) + ')'];
       const sa = b.sup || {}; if (S.data.supported && sa.upfrontCounted && sa.upfront > 0) L.push('الدعم السكني المقدم: ' + fmt(sa.upfront) + ' ريال'); if (b.etz) L.push('قرض اعتزاز الحسن: ' + fmt(b.etz.amount) + ' ريال'); if (b.propertyValueR > b.amountR && (!MG || b.etz)) L.push('إجمالي القيمة المتاحة للشراء: ' + fmt(b.propertyValueR) + ' ريال');
       L.push('الأقساط حسب الفترات:'); b.stages.slice(0, 8).forEach(s => L.push('• ' + stLine(s)));
@@ -1209,6 +1211,7 @@
         if (X.personalBuy) L.push('شراء الشخصي (مستقل): ' + fmt(X.personalBuy.amount) + ' ريال — قسط ' + fmt2(X.personalBuy.inst) + ' ريال لمدة ' + monthsTxt(X.personalBuy.months));
         if (X.personalNew) L.push('خيار تمويل شخصي جديد (مستقل): حتى ' + fmt(X.personalNew.amount) + ' ريال — قسط ' + fmt2(X.personalNew.inst) + ' ريال' + (X.personalNew.source === 'assumed' ? ' (نسبة افتراضية)' : '')); }
       if (S.feeOk && FF()) L.push('أتعاب متابعة الإجراءات (بند مستقل): ' + fmt2(followFee(b)) + ' ريال');
+      if (shared && MG && !trial && !S.custom) L.push(W.F99ReviewMortgage107?.outputNotice(b) || '');
       if (trial) L.push('(تجربة داخلية — نسب اختبار غير معتمدة)'); L.push(T.disclaimer || '', 'https://www.fino99.com'); return L.filter(Boolean).join('\n'); }
     function shareGo(txt, num) { const w = W.open('https://wa.me/' + (num || '') + '?text=' + encodeURIComponent(txt), '_blank', 'noopener'); if (!w && navigator.share) navigator.share({ text: txt }).catch(() => {}); }
     function waNum(v) { let n = digits(v).replace(/\D/g, ''); if (/^05\d{8}$/.test(n)) n = '966' + n.slice(1); else if (/^5\d{8}$/.test(n)) n = '966' + n; else if (/^00966/.test(n)) n = n.slice(2); return /^9665\d{8}$/.test(n) ? n : ''; }
@@ -1218,7 +1221,7 @@
       const i = el('input', 're65-ph'); i.type = 'tel'; i.inputMode = 'tel'; i.autocomplete = 'tel'; i.placeholder = '05xxxxxxxx'; i.value = S.data.phone || ''; const er = el('div', 're42-err'); s2.body.append(i, er);
       btn(s2.body, 'إرسال لرقمي على واتساب', () => { const n = waNum(i.value); if (!n) { er.textContent = 'اكتب رقم جوال سعودي صحيح مثل 05xxxxxxxx'; return; } S.data.phone = i.value.trim(); s2.ov.remove(); shareGo(txt, n); }, 're42-go wide re42-wa');
       btn(s2.body, 'اختيار جهة الإرسال بنفسي', () => { s2.ov.remove(); shareGo(txt); }, 're42-go wide alt'); }
-    const imgOf = async (b, i, ex) => {
+    const imgOf = async (b, i, ex, manualPreview=false) => {
       const X = Object.assign({ R: S.last, only: [b], rank: i, product: PROD, data: S.data, months: b.months, extend: S.extend, plan: b.plan, cfg, T, trial, scn: S.scn, trScn: S.trScn, custom: S.custom }, ex || {});
       if (opt.mode !== 'client' || W.F99CalcCommit?.enabled !== true) return drawResult(X); // Original OFF outcome unchanged.
       if ((S.last?.results || [])[i] !== b) throw Error('F99CALC_CHOICE_SELECTION_CHANGED');
@@ -1226,13 +1229,13 @@
       const saved = await W.F99CalcCommit.saveChoice(selection, async () => {
         if (context !== JSON.stringify(X) || (S.last?.results || [])[i] !== b || X.scn !== S.scn || X.trScn !== S.trScn) throw Error('F99CALC_CHOICE_SELECTION_CHANGED');
         return W.F99MaintenancePrint.captureMortgage(X, () => drawResult(X));
-      });
+      }, manualPreview===true?()=>context===JSON.stringify(X) && (S.last?.results || [])[i]===b && X.scn===S.scn && X.trScn===S.trScn:null);
       if (context !== JSON.stringify(X) || (S.last?.results || [])[i] !== b || X.scn !== S.scn || X.trScn !== S.trScn) throw Error('F99CALC_CHOICE_SELECTION_CHANGED');
       const a = saved.artifact.artifacts[0];
       return {url:'data:image/png;base64,'+a.base64,H:a.height,savedBlob:W.F99CalcCommit.selectionBlob(saved.artifact,a.kind)};
     }; // r65 original drawResult bytes only; no new design or calculation.
-    async function bankImage(b, i) { try { imgSheet(await imgOf(b, i), 'صورة النتيجة — ' + b.name); } catch (e) { toast('تعذر إنشاء الصورة', true); } }
-    async function saveImg(b, i) { let r; try { r = await imgOf(b, i); } catch (e) { toast('تعذر إنشاء الصورة', true); return; } // r55: direct download of this bank's image only
+    async function bankImage(b, i) { try { imgSheet(await imgOf(b, i, null, true), 'صورة النتيجة — ' + b.name); } catch (e) { toast('تعذر إنشاء الصورة', true); } }
+    async function saveImg(b, i) { let r; try { r = await imgOf(b, i, null, true); } catch (e) { toast('تعذر إنشاء الصورة', true); return; } // r55: direct download of this bank's image only
       try { const a = el('a'); a.href = r.url; a.download = 'FINO99-' + String(b.id || 'bank').replace(/[^A-Za-z0-9_-]/g, '') + '.png'; a.rel = 'noopener'; D.body.append(a); a.click(); a.remove(); toast('تم حفظ صورة ' + b.name); } catch (e) { imgSheet(r, 'صورة النتيجة — ' + b.name); } }
     function compareTxt() { const R = S.last || { results: [] }; const L = [T.share_intro || 'ملخص حسبتي العقارية المبدئية من FINO99', 'الاسم: ' + (S.data.name || ''), 'المدة: ' + S.months + ' شهرًا', 'مقارنة جهات التمويل المؤهلة (' + PLN(S.plan) + '):']; // r55 (owner flag, off by default)
       R.results.forEach((b, i) => L.push((i + 1) + ') ' + b.name + ' — ' + pct(b.rate) + ' — ' + (upOf(b) ? 'الإجمالي مع الدعم ' : 'التمويل ') + fmt(b.amount + upOf(b)) + ' ريال — القسط ' + fmt2(b.firstInstallment) + ' ريال'));

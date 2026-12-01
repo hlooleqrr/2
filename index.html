@@ -8934,7 +8934,10 @@ function finoHideDisallowedPortalActions(){
   if(!scope||scope==='both')return;
   page.querySelectorAll('button').forEach(btn=>{
     const txt=(btn.textContent||'').trim();
-    const admin=txt.includes('المختص')||txt.includes('إعدادات');
+    // The authorized compact-card button contains «المختصرة», not the staff role «المختص».
+    const compact=/^portalPreviewCompactImage\(\d+\)$/.test(btn.getAttribute('onclick')||'');
+    const roleText=compact?txt.replace('البطاقة المختصرة للحسبة',''):txt;
+    const admin=roleText.includes('المختص')||txt.includes('إعدادات');
     if(admin||(scope==='smart'&&txt.includes('تحويل المديونية'))||(scope==='buyout'&&(txt.includes('الحاسبة الذكية')||txt.includes('تمويل استهلاكي')||txt.includes('تمويل شركات')||txt.includes('التمويل الاستهلاكي')))){
       btn.style.display='none';btn.dataset.finoScopeHidden='1';
     }
@@ -10383,10 +10386,16 @@ function shareCurrentFINOPortalPreview(){
   if(type==='detail')portalShareDetailedImage(i);
   else portalShareCompactImage(i);
 }
+// Explicit display/export calls must wait for an authenticated choice even during native capture.
+// The internal capture still calls the two original renderers directly, without recursion.
+async function f99PersonalCustomerImage(kind,manualPreview=false){
+  if(window.F99CalcCommit?.enabled===true)return window.F99CalcCommit.artifactBlob(kind,null,true,manualPreview);
+  return kind==='personal-detailed'?createFINOPortalDetailedPngBlob():createFINOPortalCompactPngBlob();
+}
 async function portalPreviewDetailedImage(i){
   prepareFINOPortalShare(i);
   try{
-    let blob=await createFINOPortalDetailedPngBlob();
+    let blob=await f99PersonalCustomerImage('personal-detailed',true);
     if(window.F99V38DecorateBlob)blob=await window.F99V38DecorateBlob(blob);
     const url=await blobToFINOPortalObjectUrl(blob);
     window.__FINO_PORTAL_PREVIEW_URLS=window.__FINO_PORTAL_PREVIEW_URLS||[];
@@ -10401,7 +10410,7 @@ async function portalPreviewDetailedImage(i){
 async function portalPreviewCompactImage(i){
   prepareFINOPortalShare(i);
   try{
-    let blob=await createFINOPortalCompactPngBlob();
+    let blob=await f99PersonalCustomerImage('personal-compact',true);
     if(window.F99V38DecorateBlob)blob=await window.F99V38DecorateBlob(blob);
     const url=await blobToFINOPortalObjectUrl(blob);
     window.__FINO_PORTAL_PREVIEW_URLS=window.__FINO_PORTAL_PREVIEW_URLS||[];
@@ -10478,7 +10487,7 @@ async function createFINOPortalCompactPngBlob(){
   const lowDebtNotice=fino99LowDebtNoticeText(early);
   const lowDebtExtra=lowDebtNotice?78:0;
 
-  const r104Block=window.F99R104?window.F99R104.imagePlan('compact'):null; // R104/R105
+  const r104Block=window.F99R104?window.F99R104.imagePlan('compact',best):null; // Native notices for this used result only.
   const r104Extra=r104Block?r104Block.height+10:0;
   // 1080x1200: mobile-friendly, sharp, no later enlargement.
   const canvas=document.createElement('canvas');
@@ -10717,7 +10726,7 @@ canvasRoundRect(ctx,60,420,960,144,20,'#eef8fd','#b9dce9');
 }
 
 async function shareFINOPortalDetailedImageDirect(phone){
-  let blob=await createFINOPortalDetailedPngBlob();
+  let blob=await f99PersonalCustomerImage('personal-detailed');
     if(window.F99V38DecorateBlob)blob=await window.F99V38DecorateBlob(blob);
   try{
     if(navigator.clipboard&&window.ClipboardItem){
@@ -10738,7 +10747,7 @@ async function shareFINOPortalDetailedImageDirect(phone){
   document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
 }
 async function shareFINOPortalCompactImageDirect(phone){
-  let blob=await createFINOPortalCompactPngBlob();
+  let blob=await f99PersonalCustomerImage('personal-compact');
     if(window.F99V38DecorateBlob)blob=await window.F99V38DecorateBlob(blob);
   try{
     if(navigator.clipboard&&window.ClipboardItem){
@@ -15821,6 +15830,7 @@ ${lowSurplus?'⚠️ معليش تنبيه: الصافي منخفض وقد يت�
 ${best.commodityEnabled?`• رسوم فرق السلعة: ${englishMoneyExact(best.commodityFee)} (قد لا توجد في بعض جهات التمويل أو بعض السلع)
 `:''}
 ${(window.F99R104?.breakdownText?.())||(externalObligations>0?`• الالتزامات الشهرية الأخرى: ${englishMoney(externalObligations)}\n`:'')}${includeObligationImpactForClient()&&best.obligationImpact?.affected?`🔴 أثر الالتزامات: ${obligationImpactText(best.obligationImpact,currentClientName())}\n`:''}${getClientCustomNote()?`🔴 ملاحظة: ${getClientCustomNote()}\n`:''}${window.F99R104?window.F99R104.noticesText():''}
+${window.F99BuyoutReview107?.outputNotice(best)?window.F99BuyoutReview107.outputNotice(best)+'\n':''}\
 ⚠️ هذه الحسبة تقديرية والاعتماد النهائي حسب سياسة الجهة الممولة ووقت التقديم والتنفيذ، نحن لسنا جهة تمويلية. النتائج للمقارنة والإرشاد، ويمكن متابعة الطلب وفق الخدمة المتاحة وشروط الجهة المختصة.
 
 📞 في حال رغبتك في متابعة إجراءات هذا التمويل عن طريقنا، أرسل لنا هذه الحسبة على الواتساب وتواصل معنا:
@@ -23451,7 +23461,7 @@ window.F99V38BeforeAdjustment=(kind,r)=>{adjustment={kind,before:kind==='install
 window.F99V47ClearAdjustment=()=>{adjustment=null};
 window.F99V38AfterAdjustment=()=>{void window.F99V38ShowImage(true);queueMicrotask(()=>{void window.F99V46SyncClientActions?.(Number(selectedResultIndex)||0)})};
 window.F99V38ShowImage=async silent=>{if(!inBot())return;try{
- const png=await createFINOPortalDetailedPngBlob();const decorated=await window.F99V38DecorateBlob(png);
+ const png=await f99PersonalCustomerImage('personal-detailed');const decorated=await window.F99V38DecorateBlob(png);
  const url=URL.createObjectURL(decorated);urls.push(url);if(urls.length>3)URL.revokeObjectURL(urls.shift());
  const imageId=window.F99V47RegisterImage?.(decorated)||'';
  tell(`<div class="f38-image-wrap"><p>بطاقة تفاصيل الحسبة ${adjustment?'بعد التخفيض':''} — حسبة مبدئية</p><img src="${esc(url)}" alt="بطاقة تمويل مبدئية مفصلة بعد التعديل" loading="lazy"><div class="f47-image-actions"><button type="button" onclick="F99V47SaveImage('${imageId}')">حفظ الصورة</button><button type="button" onclick="F99V47ShareImage('${imageId}')">مشاركة الصورة</button></div></div>`);
@@ -24155,7 +24165,7 @@ let displaySeq=0;
 window.F99V47ApplyVisualMode=async()=>{if(!inBot()||mode()!=='image')return;const bank=chosen(),name=bank?.name;if(!bank)return;
  const list=[...document.querySelectorAll('#finoBotChat .portal-result:not(.f38-full)')];const result=list.at(-1);if(!result||result.dataset.f47Processed)return;
  const seq=++displaySeq;result.dataset.f47Processed='1';try{
-  let blob=await createFINOPortalDetailedPngBlob();if(window.F99V38DecorateBlob)blob=await window.F99V38DecorateBlob(blob);
+  let blob=await f99PersonalCustomerImage('personal-detailed');if(window.F99V38DecorateBlob)blob=await window.F99V38DecorateBlob(blob);
   if(seq!==displaySeq||!inBot()||chosen()?.name!==name)return;
   const url=URL.createObjectURL(blob),id=ident(blob);const card=document.createElement('div');card.className='f47-inline-image f38-image-wrap';
   const caption=document.createElement('p');caption.textContent='صورة الحسبة المبدئية — '+name;const img=document.createElement('img');img.alt='صورة حسبة التمويل المقدرة';img.src=url;
@@ -24884,13 +24894,13 @@ async function buildCard(raw,opts={}){
  lineValue('ضريبة الرسوم الإدارية',fmt(r.adminVat)+' ريال'),
  lineValue('رسوم السلعة',fmt(r.commodityFee)+' ريال')];
  const r106Sum=!opts.demoData&&window.F99R104?.summaryPlan?window.F99R104.summaryPlan('v50'):null,r106H=r106Sum?r106Sum.height:0; // R106 concise breakdown under the summary line
- const rowsCount=Math.ceil(rows.length/2),top=(custom||requestedScenario?830:790)+r106H,step=126,detailsEnd=top+rowsCount*step;
- const lowDebtNotice=typeof fino99LowDebtNoticeText==='function'?fino99LowDebtNoticeText(Number(d.settlement||0)):''; // R102
- const lowDebtH=lowDebtNotice?100:0;
- const r104Block=!opts.demoData&&window.F99R104?window.F99R104.imagePlan('v50'):null; // R104/R105
- const r104H=r104Block?r104Block.height+20:0;
- const legalY=detailsEnd+40+lowDebtH+r104H;
- const legalText=cardText('legal','هذه الحسبة تقديرية والاعتماد النهائي حسب سياسة الجهة الممولة ووقت التقديم والتنفيذ، نحن لسنا جهة تمويلية. النتائج للمقارنة والإرشاد، ويمكن متابعة الطلب وفق الخدمة المتاحة وشروط الجهة المختصة.');
+  const rowsCount=Math.ceil(rows.length/2),top=(custom||requestedScenario?830:790)+r106H,step=126,detailsEnd=top+rowsCount*step;
+  const lowDebtNotice=typeof fino99LowDebtNoticeText==='function'?fino99LowDebtNoticeText(Number(d.settlement||0)):''; // R102
+  const lowDebtH=lowDebtNotice?100:0;
+ const r104Block=!opts.demoData&&window.F99R104?window.F99R104.imagePlan('v50',custom?null:raw):null; // Never inherit review from another bank/custom rate.
+  const r104H=r104Block?r104Block.height+20:0;
+  const legalY=detailsEnd+40+lowDebtH+r104H;
+  const legalText=cardText('legal','هذه الحسبة تقديرية والاعتماد النهائي حسب سياسة الجهة الممولة ووقت التقديم والتنفيذ، نحن لسنا جهة تمويلية. النتائج للمقارنة والإرشاد، ويمكن متابعة الطلب وفق الخدمة المتاحة وشروط الجهة المختصة.');
  const noticeFontSize=cp('legal',1368,legalY+35,20,'#9a3640').size;
  const noticeLineHeight=Math.max(32,Math.ceil(noticeFontSize*1.45));
  // Measure Arabic using the actual canvas font, so even a longer owner-written notice is never painted into the phone/footer.
@@ -29275,7 +29285,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 <link rel="stylesheet" href="./extensions/fino99_exec_chat.css?v=20261115r18">
 <script src="./extensions/fino99_calc_policy.js?v=20261117r25"></script>
 <!-- R107 PERSONAL buyout review integration: scoped, source-backed, no meter changes. -->
-<script src="./extensions/fino99_review_buyout107.js?v=r107-185c228f48ed3099"></script>
+<script src="./extensions/fino99_review_buyout107.js?v=review1626-0eb2233def22b657"></script>
 <script src="./extensions/fino99_rate_manager.js?v=20261116r22J"></script>
 <script src="./extensions/fino99_lazy22.js?v=20261117r25"></script>
 
@@ -29402,7 +29412,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 <!-- Calculation atomic interceptor loads below the ORIGINAL identity RPC rewrite. -->
 <script id="f99calc-local-build-gate">window.F99CalcCommitBuildEnabled=true; /* LOCAL CANDIDATE ROUTING ONLY; never server authorization. */</script>
 <script src="./extensions/fino99_maintenance_print.js?v=r106c-05aa868d52765675"></script>
-<script src="./extensions/fino99_calc_commit.js?v=r107-61c5ef487f3cb489"></script>
+<script src="./extensions/fino99_calc_commit.js?v=choice-d2449f99e79ea2b5"></script>
 <script src="./extensions/fino99_identity22.js?v=20261118r36a"></script>
 <script src="./extensions/fino99_package_options22.js?v=20261117r34a"></script>
 <!-- r38: owner desk, appointments board, contracts & payments, client contract gate (additive). -->
@@ -29411,10 +29421,10 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 <link rel="stylesheet" href="./extensions/fino99_r52k.css?v=r52a">
 <script src="./extensions/fino99_r52k.js?v=r53c" defer></script>
 <link rel="stylesheet" href="./extensions/fino99_re42.css?v=20261122r88">
-<script src="./extensions/fino99_review_mortgage107.js?v=r107-e67cab7b435aefc0"></script>
+<script src="./extensions/fino99_review_mortgage107.js?v=review1626-f227868588631a6b"></script>
 <script src="./extensions/fino99_re42_engine.js?v=r107-6d67837143523763"></script>
 <script src="./extensions/fino99_review_native107.js?v=r107-993fda3303483cce"></script>
-<script src="./extensions/fino99_re42.js?v=r107-5b528b73b84bbc14"></script>
+<script src="./extensions/fino99_re42.js?v=review1626-862787a9273561ea"></script>
 <script src="./extensions/fino99_r65.js?v=20261121r80"></script>
 <script src="./extensions/fino99_r67.js?v=20261121r81"></script>
 <style id="f99r104-style">
@@ -29802,7 +29812,7 @@ const PRESETS={
   styles:{military:{fill:'#fff7f7',stroke:'#efcaca',color:'#a12626'},notices:{fill:'#fbfcfd',stroke:'#e6ecf0',color:'#5d6f7b',verify:'#7a8a95'}},
   type:{notices:{font:'700 18px Cairo,Tahoma,Arial,sans-serif',lineHeight:27,gap:5,padTop:31,padBottom:17}}}
 };
-function imagePlan(name){
+function imagePlan(name,usedResult=null){
  try{
   const o=PRESETS[name];if(!o)return null;
   const m=document.createElement('canvas').getContext('2d');if(!m)return null;m.direction='rtl';
@@ -29818,6 +29828,9 @@ function imagePlan(name){
    b.items.forEach(it=>rows.push({text:'• '+it.line,color:st.color,gap:g}));mk('breakdown',st,rows)}
   const n=notices();
   if(n.length){const st=o.styles.notices,t=(o.type&&o.type.notices)||{},g=t.gap!=null?t.gap:o.gap;mk('notices',st,n.map(x=>({text:x.text,color:x.kind==='verify'&&st.verify?st.verify:st.color,gap:g})))}
+  // Bottom native notice, using the original military typography; no additional box.
+  const reviewText=window.F99BuyoutReview107?.outputNotice(usedResult)||'';
+  if(reviewText)mk('review',{color:'#a12626'},[{text:reviewText,color:'#a12626',gap:0}]);
   if(!groups.length)return null;
   return {preset:name,groups,font:o.font,lineHeight:o.lineHeight,padTop:o.padTop,boxGap:o.boxGap,x:o.x,w:o.w,right:o.right,
    height:groups.reduce((a,g)=>a+g.height,0)+o.boxGap*(groups.length-1)};

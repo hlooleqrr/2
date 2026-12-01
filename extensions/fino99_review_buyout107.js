@@ -1,7 +1,7 @@
 /* FINO99 R107 — source-backed PERSONAL / buyout review integration.
- * No second calculator, meter call, network polling, or shared-image/text decoration.
+ * No second calculator, meter call or network polling. Output-only review advisory.
  * Original snapshot/audit scope remains «اختصر مشاويرك» only.
- * Current source-policy/HTML advisory additionally supports the exact immediate buyout package.
+ * Current source-policy/output advisory additionally supports the exact immediate buyout package.
  */
 (function (root, factory) {
   'use strict';
@@ -241,10 +241,15 @@
       return group;
     }
     function groupFor(results) { const row = Array.isArray(results) ? results[0] : results; return row && rowGroups.get(row); }
-    function notice(r) {
-      const review = r?._f99Review107?.review;
-      if (!sourceScoped() || review?.state !== 'review' || !review.notice) return '';
-      return '<div class="f99r107-buyout-notice" data-f99r107-review="personal" role="note" style="color:#a64b00;background:#fff3e6;border:1px solid #f4ad54;border-radius:10px;padding:9px 12px;margin:8px 0;font-weight:800;line-height:1.7">' + esc(review.notice) + '</div>';
+    // Legacy HTML callers stay inert; source metadata, receipts and audit hooks are unchanged.
+    function notice() { return ''; }
+    function outputNotice(r) {
+      const d = r?._f99Review107?.descriptor, review = r?._f99Review107?.review;
+      if (!sourceScoped() || d?.financeType !== 'personal' || !d.key?.startsWith('personal|') ||
+          review?.state !== 'review' || review.key !== d.key || String(d.bankId) !== String(r.key) ||
+          String(review.sourceBank) !== String(r.key) || !Number.isFinite(r.rate) ||
+          Number(d.rate) !== r.rate || Number(review.rate) !== r.rate) return '';
+      return '⚠️ تم الاحتساب مبدئيًا وإرشاديًا وفق آخر نسبة معلنة، لحين التحقق من استمرارها أو تحديثها.';
     }
     function status(results) {
       if (!scoped()) return '';
@@ -321,7 +326,7 @@
       if (intent?.next && Date.now() - intent.at <= 30000) { const event = intent.event; intent = null; armDetails(event, index); }
     }
     return Object.freeze({version:'R107', packageKey:PACKAGE, scoped, sourceScoped, key, iso, rememberSource, catalog, registerConfig, source,
-      allowBank, policyBankIds, candidates, prepare, meterAccepted, stage, commitPayload, committed, capture, notice, status, retry, armDetails, nextDetail, detailShown, install});
+      allowBank, policyBankIds, candidates, prepare, meterAccepted, stage, commitPayload, committed, capture, notice, outputNotice, status, retry, armDetails, nextDetail, detailShown, install});
   }
   return Object.freeze({PACKAGE, key, bounds, iso, disabled, future, effectiveSegment, selectedRow, descriptor, create});
 });

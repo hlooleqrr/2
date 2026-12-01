@@ -112,10 +112,17 @@
   bundleChoices.set(bundle,{choiceId:meta.choiceId});
   return {scope:copy(s),artifact:bundle,choiceId:meta.choiceId,...(r.data.display?{display:copy(r.data.display)}:{})};
  }
- async function replayChoice(meta){const e=current(),sessionHash=await hash(identity(e));
+ // Transport failure proves neither presence nor absence. Keep the immutable original
+ // wire only in the existing per-choice page memory. A manual preview must first
+ // authenticate a NULL read; only a specific server-confirmed absence authorizes an
+ // exact same-ID retry. Success, generic errors, reload and other sessions grant none.
+ const pgCancel=r=>r?.ok===false&&!r.network&&r.httpStatus===500&&r.error?.code==='57014'&&r.error.message==='canceling statement due to statement timeout';
+ async function replayChoice(meta,onConfirmedAbsent=null){const e=current(),sessionHash=await hash(identity(e));
   if(!ENABLED||sessionHash!==meta.sessionHash||!e.entryToken)choiceFail('SESSION');
   const before=identity(e),r=await raw.call(w,'f99calc_choice',{p_entry_token:e.entryToken,p_device_id:e.deviceId||finoCentralDeviceId(),p_receipt:meta.receipt,p_request_id:meta.requestId,p_choice_id:meta.choiceId,p_choice:null},20000);
-  if(before!==identity(current()))choiceFail('SESSION_CHANGED');return choiceAck(r,meta);
+  if(before!==identity(current()))choiceFail('SESSION_CHANGED');
+  if(onConfirmedAbsent&&r?.ok===false&&!r.network&&r.httpStatus===400&&r.error?.code==='P0001'&&r.error.message==='F99CHOICE_NOT_SAVED')return onConfirmedAbsent();
+  return choiceAck(r,meta);
  }
  const mortgageBasisKeys=['sector','rank','pilot','birth','appoint','excl_months','basic','grade','net','supported','supportType','property','mil_entity','employer','salary_bank','etizaz','tr_bank','tr_payoff','tr_inst','tr_left','obligations'];
  function basisFor(product,input,bankKey=null){
@@ -148,7 +155,7 @@
   if(selection.bank_key!=='__comparison__'&&(!selected||ranked_keys[selection.rank-1]!==selection.bank_key||String(selected[product==='buyout'?'key':'id'])!==selection.bank_key))choiceFail('DISPLAY_SELECTION');
   return copy({version:'FINO99-R106-DISPLAY-V1',product,basis,selected,ranked_keys,context_sha256:await hash(selection.context)});
  }
- async function saveChoice(selection,originalCapture){
+ async function saveChoice(selection,originalCapture,stillSelected=null){
   if(!ENABLED)choiceFail('BUILD_DISABLED');
   if(choiceLock)choiceFail('BUSY');choiceLock={};
   try{
@@ -158,9 +165,22 @@
    const contextHash=await hash(selection.context),scope={bank_key:String(selection.bank_key),rank:selection.rank,scenario:selection.scenario};
    const scopeHash=await hash(scopeIdentity(scope)),key=JSON.stringify([sessionHash,anchor.receipt,anchor.requestId,scopeHash,contextHash]);
    let meta=choiceRows.find(x=>x.sessionHash===sessionHash&&x.receipt===anchor.receipt&&x.requestId===anchor.requestId&&x.scopeHash===scopeHash&&x.contextHash===contextHash);
-   // Any previous attempt, including lost acknowledgement, has ONLY authenticated NULL replay.
-   if(meta){const value=await replayChoice(meta),original=choices.get(key)?.artifact;
+   const checkLive=()=>{const a=anchors.get(sessionHash);
+    if(id!==identity(current())||jobs.has(id)||a?.receipt!==anchor.receipt||a?.requestId!==anchor.requestId)choiceFail('SESSION_CHANGED');
+    if(stillSelected&&stillSelected()!==true)choiceFail('SELECTION_CHANGED');};
+   const put=async wire=>{checkLive();
+    const r=await raw.call(w,'f99calc_choice',{p_entry_token:e.entryToken,p_device_id:e.deviceId||finoCentralDeviceId(),p_receipt:anchor.receipt,p_request_id:anchor.requestId,p_choice_id:meta.choiceId,p_choice:JSON.parse(wire)},20000);
+    checkLive();const cache=choices.get(key);
+    if(cache&&(pgCancel(r)||(r?.ok===false&&r.network===true&&r.httpStatus==null)))cache.pendingWire={choiceId:meta.choiceId,wire};return r;};
+   if(meta){const cache=choices.get(key),original=cache?.artifact,failed=cache?.pendingWire;
+    const retry=stillSelected&&original&&failed?.choiceId===meta.choiceId?async()=>{
+     checkLive();if(cache!==choices.get(key)||cache.pendingWire!==failed||!choiceRows.includes(meta))choiceFail('STALE_RETRY');
+     delete cache.pendingWire; // One manual write per authoritative absence, no timers or blind retries.
+     return choiceAck(await put(failed.wire),meta,scope,original);
+    }:null;
+    const value=await replayChoice(meta,retry);
     if(original&&bundleIdentity(value.artifact)!==bundleIdentity(original))choiceFail('BYTES_MISMATCH');
+    if(cache)delete cache.pendingWire;
     choiceRows=choiceRows.filter(x=>x!==meta);choiceRows.push(meta);persistChoices();return value;
    }
    const auth=await raw.call(w,'f99calc_commit',{p_entry_token:e.entryToken,p_device_id:e.deviceId||finoCentralDeviceId(),p_receipt:anchor.receipt,p_request_id:anchor.requestId,p_payload:null},20000);
@@ -174,7 +194,7 @@
    meta={sessionHash,receipt:anchor.receipt,requestId:anchor.requestId,choiceId:f99v7CreateRequestId(),scopeHash,contextHash,displayHash};
    choiceRows.push(meta);if(!persistChoices()){choiceRows.pop();choiceFail('OPAQUE_RETRY_STORAGE_REQUIRED');}
    choices.set(key,{artifact:checked});
-   const r=await raw.call(w,'f99calc_choice',{p_entry_token:e.entryToken,p_device_id:e.deviceId||finoCentralDeviceId(),p_receipt:anchor.receipt,p_request_id:anchor.requestId,p_choice_id:meta.choiceId,p_choice:{scope,artifact:checked,display}},20000);
+   const r=await put(JSON.stringify({scope,artifact:checked,display}));
    if(id!==identity(current()))choiceFail('SESSION_CHANGED');return await choiceAck(r,meta,scope,checked);
   }finally{choiceLock=null}
  }
@@ -185,8 +205,11 @@
   const saved=await recoverChoice(binding.choiceId),a=saved.artifact.artifacts.find(x=>x.kind===binding.kind);
   if(!a||a.sha256!==binding.sha256)choiceFail('BYTES_MISMATCH');return selectionBlob(saved.artifact,binding.kind,saved);
  }
- async function artifactBlob(kind,expectedResult=null){
-  if(!ENABLED||capturing)return null;
+ // The automatic verified result picture and an explicit customer preview can overlap.
+ // Share only the in-flight authenticated save for the identical original receipt and display.
+ let personalFlight=null;
+ async function artifactBlob(kind,expectedResult=null,customerOutput=false,manualPreview=false){
+  if(!ENABLED||(capturing&&!customerOutput))return null;
   if(['smart-compact','smart-detailed','client-rate-report'].includes(kind)){
    const record=specialAccepted.get(kind==='smart-detailed'?'smart-compact':kind);
    if(!record||record.scope!==identity(current())||!record.artifact.artifacts.some(a=>a.kind===kind))return null;
@@ -195,12 +218,26 @@
   }
   const selected=typeof w.F99CalcPersonalChoiceState==='function'?w.F99CalcPersonalChoiceState():null;
   // A reload with no live result uses only authenticated opaque choice replay, never the first preview.
-  const saved=selected?await saveChoice(selected,async()=>{
-   if(w.F99CalcPersonalChoiceState()?.context!==selected.context)choiceFail('SELECTION_CHANGED');
-   const b=await w.F99MaintenancePrint.capturePersonal(w.getSelectedResult());
-   if(w.F99CalcPersonalChoiceState()?.context!==selected.context)choiceFail('SELECTION_CHANGED');return b;
-  }):await recoverChoice();
-  if(selected&&w.F99CalcPersonalChoiceState()?.context!==selected.context)choiceFail('SELECTION_CHANGED');
+  let saved;
+  if(selected){
+   const id=identity(current()),sh=await hash(id),anchor=anchors.get(sh);
+   if(!anchor||jobs.has(id)||id!==identity(current()))choiceFail('ACCEPTED_RECEIPT_REQUIRED');
+   const key=JSON.stringify([sh,anchor.receipt,anchor.requestId,selected.bank_key,selected.rank,selected.scenario,selected.context]);
+   let f=personalFlight;
+   if(f && f.key!==key)choiceFail('BUSY');
+   if(!f){
+    f={key,promise:null};personalFlight=f;
+    f.promise=saveChoice(selected,async()=>{
+     if(w.F99CalcPersonalChoiceState()?.context!==selected.context)choiceFail('SELECTION_CHANGED');
+     const b=await w.F99MaintenancePrint.capturePersonal(w.getSelectedResult());
+     if(w.F99CalcPersonalChoiceState()?.context!==selected.context)choiceFail('SELECTION_CHANGED');return b;
+    },manualPreview===true?()=>{const l=w.F99CalcPersonalChoiceState?.();return !!l&&l.context===selected.context&&l.bank_key===selected.bank_key&&l.rank===selected.rank&&l.scenario===selected.scenario;}:null).finally(()=>{if(personalFlight===f)personalFlight=null;});
+   }
+   saved=await f.promise;
+   const live=w.F99CalcPersonalChoiceState?.(),latest=anchors.get(sh);
+   if(id!==identity(current())||jobs.has(id)||latest?.receipt!==anchor.receipt||latest?.requestId!==anchor.requestId)choiceFail('SESSION_CHANGED');
+   if(!live||live.context!==selected.context||live.bank_key!==selected.bank_key||live.rank!==selected.rank||live.scenario!==selected.scenario)choiceFail('SELECTION_CHANGED');
+  }else saved=await recoverChoice();
   return selectionBlob(saved.artifact,kind,saved);
  }
  // This hook sits BELOW the original identity rewrite; it receives exactly its final native save args.
