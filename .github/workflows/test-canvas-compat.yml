@@ -1,0 +1,51 @@
+name: Canvas encoding compatibility
+on:
+  push:
+    branches: [qa/print-compat-20261201]
+permissions: {}
+jobs:
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 9
+    steps:
+      - name: Run original validator against Apple Safari canvas output on loopback
+        shell: bash
+        run: |
+          set -eu
+          cd "$RUNNER_TEMP"
+          curl -fsSL https://raw.githubusercontent.com/hlooleqrr/2/884004a1e6d886cf3d01a76df68fcfff626449f0/extensions/fino99_maintenance_print.js -o helper.js
+          echo '7cf8f6a34aa86ad0ebaf92cddfa311131c16bd1b7a117018ee1437f27565aaba  helper.js' | shasum -a 256 -c -
+          cat > test.html <<'HTML'
+          <!DOCTYPE html><html><meta charset="utf-8"><title>Canvas self-test</title><script src="/helper.js"></script><script>
+          (async()=>{let r={platform:navigator.userAgent,images:[]};try{const arts=[];for(const [kind,w,h,source] of [['personal-compact',900,1338,'R106:createFINOPortalCompactPngBlob+F99V38DecorateBlob'],['personal-detailed',1480,2622,'R106:createFINOPortalDetailedPngBlob+F99V38DecorateBlob']]){let c=document.createElement('canvas');c.width=w;c.height=h;let g=c.getContext('2d');g.fillStyle='#fffcf8';g.fillRect(0,0,w,h);g.fillStyle='#235790';g.font='25px Arial';for(let i=1;i<45;i++)g.fillText('Canvas sample '+i,10*i,44*i);let b=await new Promise(ok=>c.toBlob(ok,'image/png'));let a=new Uint8Array(await b.arrayBuffer()),dv=new DataView(a.buffer),chunks=[],metadata={};const to64=a=>{let t='';for(let p=0;p<a.length;p+=8192)t+=String.fromCharCode(...a.subarray(p,p+8192));return btoa(t)};for(let i=8;i<a.length;){let n=dv.getUint32(i),t=String.fromCharCode(...a.slice(i+4,i+8));if(!chunks.includes(t))chunks.push(t);if(!['IHDR','IDAT','IEND'].includes(t)&&n<=8192)metadata[t]=to64(a.slice(i+8,i+8+n));i+=12+n;}r.images.push({kind,width:w,height:h,bytes:a.length,chunks,metadata});let sha256=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',a)),v=>v.toString(16).padStart(2,'0')).join('');arts.push({kind,mime:'image/png',source,width:w,height:h,byteLength:a.length,sha256,base64:to64(a)});}await F99MaintenancePrint.validate({format:F99MaintenancePrint.format,artifacts:arts});r.validator='ACCEPT';}catch(e){r.validator=String(e.message||e).slice(0,145)}await fetch('/result',{method:'POST',body:JSON.stringify(r)});})()</script></html>
+          HTML
+          cat > server.py <<'PY'
+          from http.server import BaseHTTPRequestHandler,HTTPServer
+          from pathlib import Path
+          class H(BaseHTTPRequestHandler):
+           def do_GET(self):
+            src={'/':'test.html','/helper.js':'helper.js'}.get(self.path)
+            if not src: self.send_error(404);return
+            b=Path(src).read_bytes();self.send_response(200);self.send_header('Content-Type','text/html;charset=utf-8' if src.endswith('html') else 'text/javascript');self.end_headers();self.wfile.write(b)
+           def do_POST(self):
+            if self.path!='/result':self.send_error(404);return
+            size=int(self.headers['Content-Length']);assert 0<size<65536;Path('apple-result.json').write_bytes(self.rfile.read(size));self.send_response(204);self.end_headers()
+          HTTPServer(('127.0.0.1',8189),H).serve_forever()
+          PY
+          python3 -u server.py &
+          S=$!; trap 'kill "$S" 2>/dev/null || true' EXIT
+          xcrun simctl list devices available -j > devices.json
+          DEVICE=$(python3 - <<'PY'
+          import json,re
+          u=[]
+          for rt,ds in json.load(open('devices.json'))['devices'].items():
+           m=re.search(r'iOS-(\d+)-(\d+)',rt)
+           if not m:continue
+           a,b=map(int,m.groups());u.extend(((0 if a==18 else 1,abs(b-7) if a==18 else -a,d['name']!='iPhone 16',rt),d['udid']) for d in ds if d.get('isAvailable') and 'iPhone' in d['name'])
+          assert u,'no iOS Simulator installed';print(sorted(u)[0][1])
+          PY
+          )
+          xcrun simctl boot "$DEVICE"; xcrun simctl bootstatus "$DEVICE" -b
+          xcrun simctl openurl "$DEVICE" http://127.0.0.1:8189/
+          for n in $(seq 1 60); do if test -s apple-result.json; then echo APPLE_CANVAS_RESULT; cat apple-result.json; echo; exit 0; fi; sleep 2; done
+          echo 'No simulated-browser reply'; exit 1
