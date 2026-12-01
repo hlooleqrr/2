@@ -255,13 +255,15 @@
       const box = node('form', null, 'f99maint-login-card'), input = node('input'); input.type = 'password'; input.autocomplete = 'current-password'; input.spellcheck = false; input.setAttribute('aria-label', restrictedCopy ? 'رمز الدخول' : 'كود المالك الأصلي');
       const msg = node('p'); msg.setAttribute('role', 'status');
       if (restrictedCopy) {
-        box.append(node('h2', 'رمز الدخول'), node('strong', '⚠️ تحذير أمني — دخول مقيّد'), node('p', 'يُمنع الدخول لغير المصرح لهم. تخضع محاولات الدخول غير المصرح بها للرصد والتدقيق، وقد تعرّض مرتكبها للمساءلة القانونية.'), input, msg);
+        const warning = node('h2', '⚠️ تحذير أمني — دخول مقيّد'); warning.style.color = '#b42318';
+        box.append(warning, node('p', 'يُمنع الدخول لغير المصرح لهم، وقد تعرّض محاولات الدخول غير المشروعة مرتكبها للمساءلة القانونية.'), input, msg);
       } else box.append(node('h2', 'دخول المالك'), node('p', 'أدخل كود المالك الأصلي. الخادم وحده يتحقق من الهوية؛ لا تُفتح لوحة الإدارة للعملاء.'), input, msg);
       const enter = button(box, 'دخول', submit), cancel = button(box, 'إلغاء', closeLogin);
       let busy = false;
       async function submit() {
         if (busy || !input.value.trim()) return; busy = true; enter.disabled = cancel.disabled = true;
         let code = input.value.trim(), nativeAccepted = false; const dialog = ownerLogin;
+        if (restrictedCopy) msg.style.removeProperty('color');
         input.value = ''; msg.textContent = restrictedCopy ? 'جارٍ التحقق…' : 'جارٍ التحقق من المالك في الخادم…';
         try {
           // S12 obtains both server proofs and selects/verifies its private native controller.
@@ -277,9 +279,12 @@
               entriesLeft: r.entries_left, maxRestarts: Number(r.max_restarts_per_entry || 0)}};
           finoPortal.adminUnlocked = true; finoAdminUnlocked = true; clientName = ''; pendingAccessAfterLogin = null;
           verifiedToken = r.admin_token; acceptOwnerState(verified); closeLogin(); w.openOwnerHub?.(); w.F99OwnerDesktop?.refresh?.(); mountOwner();
-        } catch (_) {
+        } catch (error) {
           if (nativeAccepted) { verifiedToken = ''; w.finoCentralClearEntry?.(); reconcile(); }
-          msg.textContent = 'لم يكتمل التحقق من المالك. قد تكون الخدمة غير مهيأة أو الكود غير صحيح؛ لم نفتح الإدارة ولم نستخدم دخول العملاء.';
+          if (restrictedCopy) {
+            msg.style.color = '#b42318';
+            msg.textContent = !nativeAccepted && error?.message === 'OWNER_DENIED' ? 'رمز غير صحيح. يُحذّر من تكرار محاولات الدخول دون تصريح.' : 'تعذّر إتمام التحقق. حاول مرة أخرى.';
+          } else msg.textContent = 'لم يكتمل التحقق من المالك. قد تكون الخدمة غير مهيأة أو الكود غير صحيح؛ لم نفتح الإدارة ولم نستخدم دخول العملاء.';
         }
         finally { code = ''; busy = false; enter.disabled = cancel.disabled = false; }
       }
