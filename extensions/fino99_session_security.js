@@ -154,6 +154,7 @@
     if (w.__F99S12Installed) return false; w.__F99S12Installed = true;
     const d = w.document, gate = createLoginGate(w.crypto);
     let runtime = null, originalRpc = null, loginBusy = false, panel = null, warning = null, feeMount = null, couponMount = null, renewalCode = '', currentFlow = 0, observer = null, clearing = false, lastUserInput = -Infinity;
+    let maintenanceAdmission = null;
     const receipts = new Map();
     const conceal = yes => d.documentElement.toggleAttribute('data-f99s12-pending', yes);
     conceal(true);
@@ -174,10 +175,24 @@
       ended: () => { clearLocal(true); w.location.reload(); }});
     const browserContext = () => ({...ctrl.context(), verified: ctrl.active(), owner: runtime?.owner?.() === true, renewalOnlyVerified: w.F99Renewal22?.authorized?.() === true});
     const still = snap => ctrl.same(snap) && ctrl.active();
-    // Installed before the first inline startup. Never headers on state/poll/touch/end/feedback.
+    // Installed before inline startup. Login nonce never goes on state/poll/touch/end/feedback.
     const oldFetch = w.fetch;
     w.fetch = function (input, init) {
       let fn = ''; try { fn = new URL(typeof input === 'string' ? input : input.url, d.baseURI).pathname.split('/rest/v1/rpc/')[1] || ''; } catch (_) {}
+      // Only the pending native state verification may use this temporary root proof.
+      // Ordinary login/receipt headers and all other transport remain unchanged.
+      if (maintenanceAdmission?.entry && fn === 'f99s12_client_session') {
+        let a; try { a = JSON.parse(init?.body || '{}'); } catch (_) {}
+        const p = maintenanceAdmission;
+        if (a?.p_action === 'state' && a.p_entry_token === p.entry && a.p_device_id === p.device &&
+            init?.method === 'POST' && ctrl.verificationPending() && a.p_payload && !Array.isArray(a.p_payload) && Object.keys(a.p_payload).length === 0 &&
+            ctrl.context().token === p.entry && ctrl.context().device === p.device &&
+            new URL(typeof input === 'string' ? input : input.url, d.baseURI).href === FINO_SUPABASE_URL.replace(/\/$/, '') + '/rest/v1/rpc/f99s12_client_session') {
+          const headers = new w.Headers(init?.headers || (typeof input === 'object' ? input.headers : undefined));
+          headers.set('x-f99maint-admin-token', p.token); headers.set('x-f99maint-device-id', p.device);
+          return oldFetch.call(this, input, {...init, headers});
+        }
+      }
       if (!LOGIN.has(fn)) return oldFetch.call(this, input, init);
       let args = null; try { args = JSON.parse(init?.body || '{}'); } catch (_) {}
       const headers = new w.Headers(init?.headers || (typeof input === 'object' ? input.headers : undefined));
@@ -260,6 +275,44 @@
       if (data.owner !== true && !(w.FINO99ReadStorefront?.()?.products?.length) && typeof w.F99V33RefreshStorefront === 'function') await w.F99V33RefreshStorefront();
       try { w.sessionStorage.removeItem(MARKER); } catch (_) {}
       return data;
+    }
+    // Code-only entry point: never accepts a supplied response, device, role or bearer.
+    // Both proofs are obtained here from the restricted RPC and original native root guard.
+    async function maintenanceOwnerLogin(code) {
+      if (!runtime || maintenanceAdmission || loginBusy || runtime.owner() ||
+          typeof fino99NewCentralConfigured !== 'function' || !fino99NewCentralConfigured()) throw Error('OWNER_DENIED');
+      const attempt = {device: String(runtime.device()), entry: '', token: ''};
+      maintenanceAdmission = attempt; let nativeStarted = false;
+      async function request(fn, args, token = '', nonce = '') {
+        const headers = {apikey: FINO_SUPABASE_PUBLISHABLE_KEY, Accept: 'application/json', 'Content-Type': 'application/json'};
+        if (token) { headers['x-f99maint-admin-token'] = token; headers['x-f99maint-device-id'] = attempt.device; }
+        if (nonce) headers['x-client-info'] = 'fino99-login-v12/' + nonce;
+        const abort = new w.AbortController(), timer = w.setTimeout(() => abort.abort(), 20000);
+        try {
+          const r = await w.fetch(FINO_SUPABASE_URL.replace(/\/$/, '') + '/rest/v1/rpc/' + fn,
+            {method: 'POST', headers, body: JSON.stringify(args), signal: abort.signal});
+          const data = await r.json(); if (!r.ok || data?.ok !== true) throw Error('OWNER_DENIED'); return data;
+        } finally { w.clearTimeout(timer); }
+      }
+      try {
+        const args = {p_code: String(code || '').trim(), p_device_id: attempt.device, p_user_agent: w.navigator.userAgent || ''};
+        const data = await request('f99maint_owner_login', args, '', id(w.crypto));
+        if (data.owner !== true || !UUID.test(data.admin_token || '') || !UUID.test(data.entry_token || '') ||
+            !Array.isArray(data.allowed_services) || runtime.device() !== attempt.device) throw Error('OWNER_DENIED');
+        const status = await request('f99maint_owner', {p_token: data.admin_token, p_action: 'status', p_message: null, p_expected_return: null}, data.admin_token);
+        const s = status.state;
+        if (!s || !['off','draining','maintenance'].includes(s.mode) || typeof s.enabled !== 'boolean' ||
+            (s.mode === 'off') === s.enabled || !Number.isSafeInteger(Number(s.revision)) || Number(s.revision) < 0 ||
+            (s.expected_return != null && (typeof s.expected_return !== 'string' || !Number.isFinite(Date.parse(s.expected_return))))) throw Error('OWNER_DENIED');
+        attempt.token = data.admin_token; attempt.entry = data.entry_token; nativeStarted = true;
+        const admitted = await receiveLogin(data, args);
+        if (admitted?.ok !== true || runtime.device() !== attempt.device || !ctrl.active() ||
+            ctrl.context().token !== data.entry_token || ctrl.context().device !== attempt.device) throw Error('OWNER_DENIED');
+        return {data: admitted, ownerState: status};
+      } catch (e) {
+        if (nativeStarted) { ctrl.replace(null); clearLocal(false); }
+        throw e;
+      } finally { maintenanceAdmission = null; }
     }
     function bindRuntime(adapter) {
       if (runtime || !adapter?.clear || !adapter?.store || typeof w.finoRpc !== 'function') return false;
@@ -470,6 +523,7 @@
     w.addEventListener('hashchange', () => { const page = d.querySelector('.page.active'); if (page && !allowPage(page.id, browserContext())) w.showPage?.('page1'); });
     w.addEventListener('f99s12:service-complete', ev => { if (ev.detail?.serviceComplete === true) complete(true); });
     api.bindRuntime = bindRuntime;
+    api.maintenanceOwnerLogin = maintenanceOwnerLogin;
     api.allowPage = page => allowPage(page, browserContext());
     api.guard = () => runtime?.owner?.() === true || ctrl.active() && ctrl.context().scope === 'entry';
     api.loginInProgress = () => loginBusy === true;

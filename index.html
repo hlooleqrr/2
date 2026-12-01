@@ -8,7 +8,7 @@
      Owner credentials and service-role/secret keys must never be placed in this HTML. -->
 
 
-<html dir="rtl" lang="ar">
+<html dir="rtl" lang="ar" data-f99maint="checking">
 <head>
 <meta name="fino99-safe-ui-patch" content="2026-11-16-r22"/>
 <meta charset="utf-8"/><meta name="fino99-build" content="O3-2026-11-15"/><meta name="fino99-r23-review" content="2026-11-16-preview-not-published"/>
@@ -17,6 +17,10 @@
 <title>FINO99 | الحلول التمويلية الذكية</title><meta name="fino99-site-version" content="V76-2026-11-13">
 <meta content="2026-11-06-v3" name="fino99-code-fix-release"/><meta content="FINO99" name="description"/><meta content="website" property="og:type"/><meta content="FINO99 للحلول التمويلية الذكية" property="og:title"/><meta content="ابدأ" property="og:description"/><meta content="https://fino99.com/" property="og:url"/><meta content="https://fino99.com/assets/fino99-share-preview.jpg?v=20261125" property="og:image"/><meta content="https://fino99.com/assets/fino99-share-preview.jpg?v=20261125" property="og:image:secure_url"/><meta content="image/jpeg" property="og:image:type"/><meta content="600" property="og:image:width"/><meta content="600" property="og:image:height"/><meta content="FINO99 للحلول التمويلية الذكية" property="og:image:alt"/><meta content="summary" name="twitter:card"/><meta content="FINO99 للحلول التمويلية الذكية" name="twitter:title"/><meta content="ابدأ" name="twitter:description"/><meta content="https://fino99.com/assets/fino99-share-preview.jpg?v=20261125" name="twitter:image"/><meta content="FINO99 للحلول التمويلية الذكية" name="twitter:image:alt"/>
 <meta content="image-rates-audit-2026-11-03" name="fino99-release"/>
+<!-- R106 maintenance-only: fail closed before the first normal-UI paint. -->
+<style id="f99maint-critical">html[data-f99maint="checking"] body>:not(#f99maint-surface):not(#f99maint-owner-login),html[data-f99maint="maintenance"] body>:not(#f99maint-surface):not(#f99maint-owner-login),html[data-f99maint="draining"] body>:not(#f99maint-surface):not(#f99maint-owner-login){display:none!important;visibility:hidden!important;pointer-events:none!important}#f99maint-surface{position:fixed;inset:0;background:#f8fbfd;z-index:2147483000;display:grid;place-items:center;text-align:center;direction:rtl;padding:24px}#f99maint-surface[hidden]{display:none!important}</style>
+<link rel="stylesheet" href="./extensions/fino99_maintenance.css?v=r106c-6bdcaa780ab69499"/>
+<script src="./extensions/fino99_maintenance.js?v=r106c-bb50ba78d3a84f68"></script>
 <link href="https://fonts.googleapis.com" rel="preconnect"/>
 <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&amp;display=swap" rel="stylesheet"/>
@@ -5802,6 +5806,17 @@ body:has(#page1.active)>.app>.ambient { display:none !important; }
 </style>
 </head>
 <body>
+<main id="f99maint-surface" aria-label="حالة منصة FINO99" aria-live="polite">
+  <section class="f99maint-card">
+    <div class="f99maint-brand"><span class="f99maint-mark" aria-hidden="true">F</span><b>FINO99</b></div>
+    <div class="f99maint-alert" aria-hidden="true">!</div>
+    <h1>صيانة وتطوير الأنظمة</h1>
+    <p data-maint-message>جارٍ التحقق من إتاحة المنصة…</p>
+    <div class="f99maint-return"><span>العودة المتوقعة</span><b data-maint-expected>يحددها المالك</b></div>
+    <p class="f99maint-error" data-maint-error hidden></p>
+    <div data-maint-actions></div>
+  </section>
+</main>
 <div class="app">
 <div class="ambient"><div class="glow a"></div><div class="glow b"></div><div class="fin f1">1.49%</div><div class="fin money f2">250,000 ريال</div><div class="fin f3">0.99%</div><div class="fin money f4">185,000 ريال</div><div class="fin f5">🧮 احتساب فوري</div><div class="fin f6">2.39%</div></div>
 <div class="ticker"><div class="ticker-track">
@@ -6358,7 +6373,7 @@ body:has(#page1.active)>.app>.ambient { display:none !important; }
 <link rel="stylesheet" href="./extensions/fino99_session_security.css?v=20261115r18">
 <script src="./extensions/bank_followup17.js?v=20261117r24"></script>
 <script src="./extensions/bank_followup17_bootstrap.js?v=20261117r34a"></script>
-<script src="./extensions/fino99_session_security.js?v=20261121r70"></script>
+<script src="./extensions/fino99_session_security.js?v=r106c-0c8ac0a5573c3ab4"></script>
 <script src="./extensions/fino99_performance.js?v=20261123r93"></script>
 <script>
 window.F99Performance && window.F99Performance.install(window);
@@ -8485,6 +8500,13 @@ function f99QuotaPreventNew(){
   return true;
 }
 async function f99QuotaMeter(fn,entry,service,intent='',timeoutMs=12000){
+  // Candidate admission replaces only the split meter point; ORIGINAL meter runs inside final commit.
+  if(window.F99CalcCommit?.enabled===true){
+    const oldAttempt=f99QuotaUnresolved.get(JSON.stringify([String(entry.entryToken),String(entry.deviceId||finoCentralDeviceId())]));
+    return window.F99CalcCommit.admit(fn,entry,service,intent,timeoutMs,oldAttempt?.requestId||null);
+  }
+  if(window.F99CalcCommit&&!(await window.F99CalcCommit.originalSafe(entry)))return {ok:false,quotaUnknown:true};
+  // Closed local build gate: execute the ORIGINAL R106 transport body unchanged below.
   const ctx=f99QuotaCapture(entry),key=JSON.stringify([ctx.token,ctx.device]);
   let attempt=f99QuotaUnresolved.get(key);
   if(attempt?.busy)return {ok:false,data:{ok:false,reason:'CALCULATION_PENDING'}};
@@ -8543,7 +8565,9 @@ function finoCentralDeviceId(){
 }
 
 async function finoRpc(fn,args={},timeoutMs=12000){
+  const maintenanceGate=await window.F99Maintenance?.beforeRpc(fn,args);if(maintenanceGate)return maintenanceGate;
   if(!fino99NewCentralConfigured())return {ok:false,configMissing:true,error:'NEW_CENTRAL_NOT_CONFIGURED'};
+  const maintenanceTicket=window.F99Maintenance?.rpcBegin(fn,args);let maintenanceResult=null;
   const controller=new AbortController();
   const timer=setTimeout(()=>controller.abort(),timeoutMs);
   try{
@@ -8552,7 +8576,8 @@ async function finoRpc(fn,args={},timeoutMs=12000){
       headers:{
         'apikey':FINO_SUPABASE_PUBLISHABLE_KEY,
         'Content-Type':'application/json',
-        'Accept':'application/json'
+        'Accept':'application/json',
+        ...(window.F99Maintenance?.ownerHeaders()||{})
       },
       body:JSON.stringify(args||{}),
       signal:controller.signal
@@ -8560,12 +8585,13 @@ async function finoRpc(fn,args={},timeoutMs=12000){
     const text=await r.text();
     let data=null;
     try{ data=text?JSON.parse(text):null; }catch(e){ data={raw:text}; }
-    if(!r.ok)return {ok:false,httpStatus:r.status,error:data||text||'HTTP_ERROR'};
-    return {ok:true,data};
+    if(!r.ok)return maintenanceResult={ok:false,httpStatus:r.status,error:data||text||'HTTP_ERROR'};
+    return maintenanceResult={ok:true,data};
   }catch(e){
-    return {ok:false,network:true,error:String(e?.message||e)};
+    return maintenanceResult={ok:false,network:true,error:String(e?.message||e)};
   }finally{
     clearTimeout(timer);
+    window.F99Maintenance?.rpcEnd(maintenanceTicket,maintenanceResult);
   }
 }
 
@@ -9010,7 +9036,7 @@ async function finoCentralRestart(){
   return {ok:r.data?.ok!==false,data:r.data};
 }
 
-async function finoCentralSaveCase(event={},result=null){
+async function finoCentralSaveCase(event={},result=null,calcNativeOverride=null){
   const e=finoCentralRestoreEntry();
   if(!e?.entryToken)return;
   const d=finoPortal?.data||{};
@@ -9036,11 +9062,11 @@ async function finoCentralSaveCase(event={},result=null){
     fees:includeServiceFees?.()?Number(serviceFeesAmount?.()||0):0,
     note:getClientCustomNote?.()||''
   }:{};
-  await finoRpc('fino_client_save_case',{
+  return await finoRpc('fino_client_save_case',{
     p_entry_token:e.entryToken,
     p_device_id:e.deviceId||finoCentralDeviceId(),
-    p_input:input,
-    p_result:resultData,
+    p_input:calcNativeOverride?.input||input,
+    p_result:calcNativeOverride?.result||resultData,
     p_event:event||null,
     p_compact_card:null,
     p_detailed_card:null
@@ -9111,6 +9137,7 @@ function saveFINOPortalArchive(list){
   try{f99LocalStorage.setItem(FINO_PORTAL_ARCHIVE_KEY,JSON.stringify(list.slice(-1000)))}catch(e){}
 }
 function archiveFINOPortalConversation(extra={}){
+  if(window.F99CalcCommit?.enabled===true)return; // Exact choice retry persists opaque IDs only, never a raw browser archive.
   try{
     const list=getFINOPortalArchive();
     const now=new Date();
@@ -10116,7 +10143,8 @@ async function runFINOPortalBuyout(){
   }
   portalAssistant(`تمت الحسبة، وطلع لك ${out.length} ${out.length===1?'ترشيح':'ترشيحات'} متاحة. اختر البنك اللي تبي تشوف تفاصيله كاملة.${renderFINOPortalRankings(out)}${finoPortal.freeConversationSettings?.customAmountAfterResult?'<div class="portal-note">التحكم بمبلغ التمويل مفعّل: بعد اختيار البنك افتح الحسبة النهائية لتحديد مبلغ أقل من الحد الأعلى.</div>':''}`);
   archiveFINOPortalConversation({kind:'buyout-calculation',rankingCount:out.length});
-  if(activeAccess?.record?.central){
+  // Closed local build gate keeps ORIGINAL R106 save timing; enabled candidate commits inside calculate.
+  if(window.F99CalcCommit?.enabled!==true&&activeAccess?.record?.central){
     finoCentralSaveCase({type:'buyout-calculation',ranking_count:out.length},out[0]||null);
   }
   return true;
@@ -10394,6 +10422,7 @@ function portalShareCompactImage(i){
 }
 
 async function createFINOPortalCompactPngBlob(){
+  const persisted=await window.F99CalcCommit?.artifactBlob('personal-compact');if(persisted)return persisted;
   if(typeof window.F99V24GetExportFor==='function'){try{const v24=await window.F99V24GetExportFor('compact');if(v24)return v24;}catch(e){console.warn('FINO99: studio fallback for compact',e)}}
   if(!latestResults.length)throw new Error('NO_RESULT');
   const best=getSelectedResult();
@@ -12822,6 +12851,7 @@ async function calculateSmartPersonal(fromResult=false){
     const accepted=await window.F99V21ConsumeCalculation('smart',quotaIntent);
     if(!accepted||!f99QuotaIsCurrent(quotaContext))return false;
   }
+  const calcPreviousSmart=smartLastResult;
   smartLastResult={
     salary,rate,earlySettlement,external,commodityEnabled,
     hasMortgage:smartHasMortgage,deductionPercent,
@@ -12839,6 +12869,15 @@ async function calculateSmartPersonal(fromResult=false){
     bank,customerType:smartCustomerType
   };
 
+  if(window.F99CalcCommit?.hasPending()){
+    let artifact=null;
+    try{if(window.F99CalcCommit.needsArtifact()){if(!window.F99NativeSpecialPrint)throw Error('F99CALC_NATIVE_SPECIAL_HELPER_REQUIRED');artifact=await window.F99CalcCommit.withOriginalRenderer(()=>window.F99NativeSpecialPrint.captureSmart(smartLastResult));}}
+    catch(e){smartLastResult=calcPreviousSmart;f99QuotaUnknownMessage();return false;}
+    const committed=await window.F99CalcCommit.finishCase({type:'smart-calculation'},null,
+      {kind:'smart',result:smartLastResult,artifact},{input:{client_name:cleanClientName(clientName)||'',salary,rate,settlement:earlySettlement,external,bank:smartSelectedBank,customer_type:smartCustomerType},result:smartLastResult});
+    if(!committed?.ok||committed.data?.state!=='committed'||!f99QuotaIsCurrent(quotaContext)){smartLastResult=calcPreviousSmart;f99QuotaUnknownMessage();return false;}
+    smartLastResult=committed.data.payload.print.result;
+  }
   const result=document.getElementById('smartResults');
   const pageTitle=document.getElementById('smartResultPageTitle');
   const pageSub=document.getElementById('smartResultPageSub');
@@ -13123,6 +13162,7 @@ function selectType(btn){
   }
 }
 function showPage(id){
+  if(window.F99Maintenance&&!window.F99Maintenance.allowPage(id))return;
   /* S12_PAGE_GUARD: lexical state accessed through the explicit runtime adapter. */
   if(!window.F99SessionSecurity?.allowPage(id))id='page1';
   const target=document.getElementById(id);
@@ -14380,6 +14420,7 @@ async function fino99BronzeAcceptCalculation(intent=''){
       if(['CALCULATIONS_FINISHED','CODE_EXPIRED'].includes(reason))window.F99V8OpenRenewal?.(code);
       return false;
     }
+    if(r.calcAdmission===true)return true; // Uncharged; usage updates only after native atomic commit.
     window.F99V22RefreshStatus?.();
     if(Number.isFinite(Number(r.data.used))) window.__F99V86Usage={used:Number(r.data.used),remaining:r.data.remaining===null?null:Number(r.data.remaining),max:Number(r.data.max_calculations)};
     window.F99V49NewPaidCalculationUsed?.(Number(r.data.used),r.data.counted===true);
@@ -14487,6 +14528,24 @@ async function calculate(v32Options={}){
     results:out.map(r=>({key:r.key,rate:r.rate,cash:r.cashAfterDebt,installment:r.installment,months:r.actualPayments,principal:r.principalBeforeFees}))});
   if(out.length && !f85Adjust && !(await fino99BronzeAcceptCalculation(quotaIntent)))return false;
   if(!f99QuotaIsCurrent(quotaContext))return false;
+  if(out.length && !f85Adjust && window.F99CalcCommit?.hasPending(f85Entry)){
+    let artifact=null;const previousResults=latestResults,previousIndex=selectedResultIndex;
+    try{
+      if(window.F99CalcCommit.needsArtifact()){
+        latestResults=out;selectedResultIndex=0;
+        if(!window.F99MaintenancePrint)throw Error('F99CALC_PRINT_HELPER_REQUIRED');
+        artifact=await window.F99CalcCommit.withOriginalRenderer(()=>window.F99MaintenancePrint.capturePersonal(out[0]));
+      }
+    }catch(e){f99QuotaUnknownMessage();return false;}finally{latestResults=previousResults;selectedResultIndex=previousIndex;}
+    const committed=await window.F99CalcCommit.finishCase({type:'buyout-calculation',ranking_count:out.length},out[0]||null,
+      {kind:'buyout',scope:'original-first-ranked-preview',input:{salary,earlySettlement,externalObligations,bank:selectedBank,customerType},results:out,
+       obligations:typeof finoPortal==='undefined'?null:finoPortal.data?.f104||null,artifact,
+       choice_context:{version:'FINO99-R106-CHOICE-CONTEXT-V1',continuation:true}},
+      {input:{client_name:cleanClientName(clientName)||'',customer_type:customerType||'',salary,salary_bank:selectedBankName||'',settlement:earlySettlement,external:externalObligations}});
+    if(!committed?.ok||committed.data?.state!=='committed'||!f99QuotaIsCurrent(quotaContext)){f99QuotaUnknownMessage();return false;}
+    // Use acknowledged saved original values, never recompute an exact lost-response replay.
+    if(Array.isArray(committed.data.payload?.print?.results))out.splice(0,out.length,...committed.data.payload.print.results);
+  }
   if(out.length && !f85Adjust)f85PaidBasis=f85Basis;
   if(out.length && v32Signature)window.F99V32LastAcceptedSignature=v32Signature;
   latestResults=out;
@@ -14503,6 +14562,17 @@ function getSelectedResult(){
   const idx=Math.max(0,Math.min(Number(selectedResultIndex)||0,latestResults.length-1));
   return latestResults[idx]||latestResults[0];
 }
+
+// Exact export scope, not the initial first-ranked preview and not an entitlement cache.
+window.F99CalcPersonalChoiceState=function(){
+  const r=getSelectedResult();if(!r)return null;
+  const controls=window.F99R22ScenarioEngineState?.()||{};
+  const scenario=window.F99V50ActorState?.getScenario?.()||'';
+  return {bank_key:String(r.key||r.name||''),rank:Math.max(0,Math.min(Number(selectedResultIndex)||0,latestResults.length-1))+1,scenario,
+    context:JSON.stringify([r,finoPortal.data,window.F99V50ActorState?.getScenario?.()||'',
+      controls.desiredInstallment??null,controls.desiredPrincipal??null,controls.desiredCash??null,controls.simulated||false,
+      includeServiceFees(),serviceFeesAmount(),getClientCustomNote(),finoPortal.activeCodeConfig||null])};
+};
 
 function captureResultEditorState(){
   return {
@@ -16221,6 +16291,7 @@ function drawWrappedArabic(ctx,text,x,y,maxWidth,lineHeight,maxLines=4){
 }
 
 async function createSmartResultPngBlob(){
+  const persisted=await window.F99CalcCommit?.artifactBlob('smart-compact',smartLastResult);if(persisted)return persisted;
   const r=smartLastResult;
   if(!r)throw new Error('NO_SMART_RESULT');
 
@@ -16337,6 +16408,7 @@ async function createSmartResultPngBlob(){
 }
 
 async function createSmartDetailedPngBlob(){
+  const persisted=await window.F99CalcCommit?.artifactBlob('smart-detailed',smartLastResult);if(persisted)return persisted;
   const r=smartLastResult;
   if(!r)throw new Error('NO_SMART_RESULT');
 
@@ -18987,6 +19059,7 @@ return {MONTH_CAP,termCap,allowedInstallment,evaluateOffer,compareOffers};
 });
 
 </script>
+<script src="./extensions/fino99_combined_receipt.js?v=r106c-dbc60415c63468e0"></script>
 <script id="f99c-finance-ui">
 /* FINO99 additional owner calculator studio and client comparison (isolated; does not replace V23 engines). */
 (()=>{'use strict';
@@ -19145,7 +19218,9 @@ async function readClientContext(){if(!clientOk())return false;const e=activeEnt
  usageInfo=String(r.data.calculations_used??0);
  clientBtn();return true;}
 function cloneOffer(input){return {name:input?.name||'',rate:input?.rate??'',rateKind:input?.rateKind||'flat',months:input?.months??'',monthlyQuoted:input?.monthlyQuoted??'',adminFee:input?.adminFee??'',adminVat:input?.adminVat??'',mandatoryFee:input?.mandatoryFee??'',commodityFee:input?.commodityFee??'',serviceFee:input?.serviceFee??'',approvedMax:input?.approvedMax??'',offerStatus:input?.offerStatus||'ordinary',benefitMonths:input?.benefitMonths??0,verified:!!input?.verified};}
-async function openClient(){if(!clientOk()){alert('أدخل كود العميل أولاً لفتح المقارنة');return}if(!await readClientContext()||!clientPolicy?.enabled||!clientAllowed.includes('compare')){alert('هذا الكود لا يسمح بخدمة المقارنات');return}
+async function openClient(){if(!clientOk()){alert('أدخل كود العميل أولاً لفتح المقارنة');return}
+ if(window.F99CombinedReceipt?.enabled){try{const saved=await window.F99CombinedReceipt.reopen('compare');if(saved){const el=makeModal('f99c-modal','f99c-layer');el.hidden=false;applyCombinedComparison(saved,true);return;}}catch(e){alert(String(e.message||e));return;}}
+ if(!await readClientContext()||!clientPolicy?.enabled||!clientAllowed.includes('compare')){alert('هذا الكود لا يسمح بخدمة المقارنات');return}
  clientMode=permission('compare_manual')?'manual':'known';offers=[{},{}];outcome=null;const el=makeModal('f99c-modal','f99c-layer');el.hidden=false;renderClient();}
 function closeClient(){$('f99c-modal').hidden=true;}
 function knownBankOffers(){const now=Date.now();return (settings.bank_offers||[]).filter(x=>x.verified===true&&/^\d{4}-\d{2}-\d{2}$/.test(x.expires||'')&&Date.parse(x.expires+'T23:59:59+03:00')>=now&&Number.isFinite(Number(x.rate))).slice(0,60)}
@@ -19208,6 +19283,7 @@ function syncKnown(){if(clientMode!=='known')return;const list=knownBankOffers()
 function ensureMode(){if(clientMode==='manual'&&!permission('compare_manual'))throw Error('المقارنة اليدوية غير مفعلة لهذا الكود');if(clientMode==='known'&&(!permission('compare_known')||!settings.allow_compare_known))throw Error('مقارنة جهات التمويل المراجعة غير متاحة');}
 function validateTerm(kind){const owner=Number(settings.max_terms?.[kind]);const policy=Number(clientPolicy?.max_terms?.[kind]);return Number.isFinite(policy)&&policy>0?Math.min(core.termCap(kind,settings.max_terms),policy):core.termCap(kind,settings.max_terms)}
 async function calculateClient(){const msg=$('f99c-client-message');msg.textContent='';try{
+ if(window.F99CombinedReceipt?.enabled){const saved=await window.F99CombinedReceipt.resume('compare');if(saved){applyCombinedComparison(saved);return;}if(!clientPolicy&&!await readClientContext())throw Error('F99COMBINED_ORIGINAL_CONTEXT_REQUIRED');}else if(window.F99CombinedReceipt&&!await window.F99CombinedReceipt.originalSafe())throw Error('F99COMBINED_UNRESOLVED_OPERATION');
  ensureMode();syncKnown();const kind=$('f99c-kind').value;const sector=$('f99c-sector').value;
  const salary=n(value('f99c-salary')),gross=n(value('f99c-gross'));
  const principal=n(value('f99c-amount'));
@@ -19237,12 +19313,23 @@ async function calculateClient(){const msg=$('f99c-client-message');msg.textCont
  if(evaluated.results.every(r=>!r.eligible))throw Error('العروض تتجاوز القسط المتاح أو مبلغ التمويل المناسب؛ خفّض المبلغ أو راجع بياناتك');
  const entry=activeEntry();if(!entry?.entryToken)throw Error('جلسة الكود غير صالحة');
  msg.textContent='جاري التحقق من صلاحية الحسبة مركزياً...';
- const use=await finoRpc('f99v21_client_use_and_meter',{p_entry_token:entry.entryToken,p_device_id:entry.deviceId||finoCentralDeviceId(),p_service:'compare',p_mode:clientMode,p_request:{kind,principal,terms:requests.map(x=>x.months)},p_request_id:f99v7CreateRequestId()},12000);
+ const nativeRequest={kind,principal,terms:requests.map(x=>x.months)},requestId=f99v7CreateRequestId();
+ if(window.F99CalcCommitBuildEnabled===true&&!window.F99CombinedReceipt)throw Error('F99COMBINED_WRAPPER_REQUIRED');
+ if(window.F99CombinedReceipt?.enabled){
+  const selection={mode:clientMode,offers:requests,context,settings,policy:clientPolicy};
+  const originalOutcome=outcome,root=document.createElement('section');let artifact;
+  try{outcome=evaluated;renderClientResult(root,false);artifact=window.F99CombinedReceipt.artifact(root);}finally{outcome=originalOutcome;}
+  const event={type:'finance_comparison',service:'compare',offer_count:requests.length,mode:clientMode};
+  const nativeCase=await window.F99CombinedReceipt.captureCase(event,entry);
+  const committed=await window.F99CombinedReceipt.run(entry,{native:{p_service:'compare',p_mode:clientMode,p_request:nativeRequest},print:{kind:'compare',result:evaluated,selection,artifact},case:nativeCase},requestId);
+  applyCombinedComparison(committed);return;
+ }
+ const use=await finoRpc('f99v21_client_use_and_meter',{p_entry_token:entry.entryToken,p_device_id:entry.deviceId||finoCentralDeviceId(),p_service:'compare',p_mode:clientMode,p_request:nativeRequest,p_request_id:requestId},12000);
  if(!use.ok||use.data?.ok===false){const reason=use.data?.reason||use.error||'تعذر التحقق';throw Error(reason==='RECALCULATIONS_EXHAUSTED'?'انتهى عدد إعادات الحسبة لهذا الكود':reason==='OWNER_AMOUNT_LIMIT'?'المبلغ تجاوز الحد المحدد للكود':reason==='OWNER_TERM_LIMIT'?'المدة تجاوزت الحد المسموح من المالك':'رفض التحقق المركزي: '+String(reason))}
  outcome=evaluated;outcome.remaining=use.data.left;msg.textContent='تمت الحسبة بنجاح • المتبقي: '+use.data.left+' عمليات';renderClientResult();
  try{if(typeof finoCentralSaveCase==='function')finoCentralSaveCase({type:'finance_comparison',service:'compare',offer_count:requests.length,mode:clientMode})}catch(_){}
  }catch(e){msg.textContent='⚠️ '+String(e.message||e)}}
-function renderClientResult(){const c=$('f99c-result');if(!outcome||!c)return;
+function renderClientResult(root=null,scroll=true){const c=root||$('f99c-result');if(!outcome||!c)return;
  const r=outcome;const showRatio=settings.show_ratios&&permission('show_ratios');const showTips=settings.show_guidance&&permission('show_guidance');
  const order=[...r.results].sort((a,b)=>(Number(!a.eligible)-Number(!b.eligible))||(a.totalCost-b.totalCost));
  c.innerHTML=`<article class="f99c-card f99c-result-card"><h3>نتيجة المقارنة — ${esc(r.results.length)} عروض</h3><p class="f99c-muted">الترتيب أدناه وفق الكلفة الإجمالية المقدّرة، وليس هامش الربح وحده.</p>
@@ -19256,7 +19343,15 @@ function renderClientResult(){const c=$('f99c-result');if(!outcome||!c)return;
  ${showTips?`<p class="f99c-muted">${esc(clientPolicy?.instructions||settings.instructions)}</p>${settings.tips.slice(0,5).map(t=>`<p class="f99c-muted">${esc(t)}</p>`).join('')}`:''}
  ${r.warnings.map(w=>`<p class="f99c-warn">${esc(w)}</p>`).join('')}
  <div class="f99c-inline"><button data-c-action="copy">نسخ النتيجة</button><button data-c-action="share">مشاركة</button><button data-c-action="print">طباعة / PDF</button></div></article>`;
- c.scrollIntoView({block:'start',behavior:'smooth'});}
+ if(scroll)c.scrollIntoView({block:'start',behavior:'smooth'});}
+// Replay only original saved result/context through original renderer, never returned HTML.
+function applyCombinedComparison(data,reopen=false){const saved=data.payload.print,sel=saved.selection;
+ const previousSettings=settings,previousPolicy=clientPolicy;outcome=structuredClone(saved.result);offers=structuredClone(sel.offers);clientMode=sel.mode;
+ try{resetFrom(sel.settings);clientPolicy=structuredClone(sel.policy);
+  {renderClient();const c=sel.context;const fields={'f99c-kind':c.kind,'f99c-sector':c.sector,'f99c-salary':c.netSalary,'f99c-gross':c.grossSalary,'f99c-personalold':c.existingPersonal,'f99c-other':c.otherConsumer,'f99c-mortgageold':c.existingMortgage,'f99c-amount':c.principal,'f99c-debt':c.earlyDebt,'f99c-custominstallment':c.customInstallment,'f99c-customratio':c.customDeductionPercent};Object.entries(fields).forEach(([id,v])=>{if($(id))$(id).value=v??''});if($('f99c-replaces'))$('f99c-replaces').checked=c.replacingExistingPersonal;}
+  renderClientResult();const left=data.meter?.left;outcome.remaining=left;if($('f99c-client-message'))$('f99c-client-message').textContent=left===undefined?'تم تأكيد حفظ نتيجة الحسبة':'تمت الحسبة بنجاح • المتبقي: '+left+' عمليات';
+ }finally{settings=previousSettings;clientPolicy=previousPolicy;window.F99CFinanceSettings=settings;}
+}
 function shareComparison(share){if(!outcome)return;const parts=['FINO99 — مقارنة إرشادية',...outcome.results.map((x,i)=>`${i+1}. ${x.name}: القسط ${money(x.monthly)}، الأرباح ${money(x.profit)}، الكلفة الإجمالية ${money(x.totalCost)}، ${x.months} شهر`),`الأقل كلفة: ${outcome.bestCost||'لم يحدد'}`,'النتيجة تقديرية ولا تغني عن عرض البنك الرسمي.'];const content=parts.join('\n');if(share&&navigator.share)navigator.share({text:content}).catch(()=>{});else if(navigator.clipboard)navigator.clipboard.writeText(content).catch(()=>window.prompt('انسخ النتيجة',content));else window.prompt('انسخ النتيجة',content);}
 // The original V23 calculators remain synchronous: bot paths read their results immediately.
 // This addon enforces the new compare service from the server only; existing buyout/smart
@@ -19420,6 +19515,7 @@ function openWork(compare=false,owner=false){if(owner&&!isOwner()){alert('تتط
  workClient=!owner;workCompare=compare;lastResult=null;
  const d=modal('f99m-work');d.hidden=false;d.innerHTML=`<div class="f99m-shell"><header class="f99m-head"><div><strong>${compare?'مقارنة التمويل العقاري':'حاسبة التمويل العقاري'}</strong><small>${owner?'مساحة عمل المالك — لا تُغيّر الإعدادات':'الخدمة المتاحة لك حسب كود اشتراكك'}</small></div><button class="f99m-btn secondary" type="button" data-close>رجوع</button></header><div class="f99m-body"><div id="f99m-input"></div><p class="f99m-message" id="f99m-msg" role="status"></p><div id="f99m-results"></div></div></div>`;
  if(!d.dataset.bound){d.addEventListener('click',workClick);d.addEventListener('change',workChange);d.dataset.bound='1'}
+ if(!owner&&window.F99CombinedReceipt?.enabled){window.F99CombinedReceipt.reopen(compare?'mortgage_compare':'mortgage_quote').then(saved=>{if(saved)applyCombinedMortgage(saved);else loadClient().then(()=>{workBanks=workContext?.finance?.banks||[];renderWork()}).catch(e=>err(e.message));}).catch(e=>err(e.message));return;}
  if(owner){loadOwner().then(()=>{workBanks=cfg.banks.filter(b=>b.enabled!==false);workContext=null;renderWork()}).catch(e=>err(e.message));}
  else loadClient().then(()=>{workBanks=workContext?.finance?.banks||[];renderWork()}).catch(e=>{err(e.message);$('f99m-input').innerHTML='';});
 }
@@ -19477,7 +19573,7 @@ function scenario(){const sector=val('f99m-sector'),hbirth=val('f99m-hbirth').tr
  hasPersonal:yes('f99m-personaladjust')||n(val('f99m-personal'))>0,advanceSupport:yes('f99m-advance')||n(val('f99m-grant'))>0,increasing:yes('f99m-increasing'),decreasing:yes('f99m-decreasing'),
  paymentMode:val('f99m-payplan')};}
 function readBankChoices(){const keys=workCompare?Array.from(document.querySelectorAll('#f99m-work .f99m-bank-pick:checked')).map(x=>x.value):[val('f99m-selected-bank')];return allowedBanks().filter(b=>keys.includes(b.key));}
-async function runWork(){err('');try{if(workClient){await loadClient();workBanks=workContext?.finance?.banks||[]}else{await loadOwner();workBanks=cfg.banks.filter(b=>b.enabled!==false)}}catch(e){err('تعذر تحديث نسب العقاري من المركزية: '+e.message);return;}const banks=readBankChoices(),o=scenario();if(!banks.length){err('اختر بنكاً واحداً على الأقل');return;}
+async function runWork(){err('');if(workClient){try{if(window.F99CombinedReceipt?.enabled){const saved=await window.F99CombinedReceipt.resume(workCompare?'mortgage_compare':'mortgage_quote');if(saved){applyCombinedMortgage(saved);return;}}else if(window.F99CombinedReceipt&&!await window.F99CombinedReceipt.originalSafe())throw Error('F99COMBINED_UNRESOLVED_OPERATION');}catch(e){err(e.message);return;}}try{if(workClient){await loadClient();workBanks=workContext?.finance?.banks||[]}else{await loadOwner();workBanks=cfg.banks.filter(b=>b.enabled!==false)}}catch(e){err('تعذر تحديث نسب العقاري من المركزية: '+e.message);return;}const banks=readBankChoices(),o=scenario();if(!banks.length){err('اختر بنكاً واحداً على الأقل');return;}
  const cur=workClient?workContext?.policy||{}:{};if(workClient){
   if(o.propertyPrice===0&&o.requestedFinance===0&&n(cur.maxAmount)>0)o.requestedFinance=n(cur.maxAmount);
   const allowed=workContext?.allowed_services||[];if(workCompare&&!allowed.includes('mortgage_compare')){err('مقارنة العقاري غير مفعلة بهذا الكود');return;}
@@ -19487,13 +19583,19 @@ async function runWork(){err('');try{if(workClient){await loadClient();workBanks
  if(!o.months||o.months>(o.supported?300:360)){err('المدة تتجاوز سقف التمويل المحدد');return;}
  let res;try{res=M.compare(banks,o,cfg)}catch(e){err(e.message);return;}
  if(workClient){const e=entry(),wanted=o.propertyPrice>0?Math.max(0,o.propertyPrice-o.downPayment-(o.supported?o.upfrontSupport:0)):o.requestedFinance;
-  let r;try{r=await rpc('f99v21_client_use_and_meter',{p_entry_token:e.entryToken,p_device_id:e.deviceId||finoCentralDeviceId(),p_service:workCompare?'mortgage_compare':'mortgage_quote',p_request:{months:o.months,supported:o.supported,requestedFinance:wanted,bankKeys:banks.map(b=>b.key)},p_request_id:f99v7CreateRequestId()})}catch(e){err('تعذر التأكد من الصلاحية بالمركزية؛ لم نعتمد النتيجة: '+e.message);return;}
+  const service=workCompare?'mortgage_compare':'mortgage_quote',nativeRequest={months:o.months,supported:o.supported,requestedFinance:wanted,bankKeys:banks.map(b=>b.key)},requestId=f99v7CreateRequestId();
+  let r;try{
+   if(window.F99CalcCommitBuildEnabled===true&&!window.F99CombinedReceipt)throw Error('F99COMBINED_WRAPPER_REQUIRED');
+   if(window.F99CombinedReceipt?.enabled){const root=document.createElement('section');renderResults(res,o,root);const artifact=window.F99CombinedReceipt.artifact(root);
+    const committed=await window.F99CombinedReceipt.run(e,{native:{p_service:service,p_mode:null,p_request:nativeRequest},print:{kind:service,result:res,selection:{o,cfg,banks,compare:workCompare,client:workClient},artifact}},requestId);applyCombinedMortgage(committed);return;}
+   r=await rpc('f99v21_client_use_and_meter',{p_entry_token:e.entryToken,p_device_id:e.deviceId||finoCentralDeviceId(),p_service:service,p_request:nativeRequest,p_request_id:requestId});
+  }catch(e){err('تعذر التأكد من الصلاحية بالمركزية؛ لم نعتمد النتيجة: '+e.message);return;}
   if(!r.ok||r.data?.ok===false){err('الكود لا يسمح بهذه العملية أو انتهى الحد: '+String(r.data?.reason||'خطأ اتصال'));return;}
   if(r.data?.left!==undefined)err('الإعادات المتبقية بعد هذه الحسبة: '+r.data.left);
  }
  lastResult={res,o};renderResults(res,o);try{window.dispatchEvent(new CustomEvent('f99m:result',{detail:{res,o,cfg,client:workClient,compare:workCompare,banks}}))}catch(e){}}
 function phases(list){return list.slice(0,14).map(x=>`<div class="f99m-chip">الشهر ${x.start}${x.end>x.start?'–'+x.end:''}: <b>${amount(x.value)}</b></div>`).join('');}
-function renderResults(res,o){const root=$('f99m-results');if(!root)return;
+function renderResults(res,o,target=null){const root=target||$('f99m-results');if(!root)return;
  const eligible=res.ranked;const ordered=[...res.results].sort((a,b)=>{if(a.error)return 1;if(b.error)return -1;const ia=eligible.findIndex(x=>x.key===a.key),ib=eligible.findIndex(x=>x.key===b.key);return (ia<0?999:ia)-(ib<0?999:ib)});
  root.innerHTML=`<div class="f99m-ordered"><article class="f99m-card"><h3>نتيجة ${workCompare?'المقارنة والترشيح':'الحسبة'} — ${esc(res.rankBy)}</h3><p class="f99m-note">${esc(cfg.guidance||DEFAULT.guidance)}</p>${res.warnings.map(x=>`<p class="f99m-note">${esc(x)}</p>`).join('')}</article>${ordered.map((r,i)=>r.error?`<article class="f99m-card f99m-alert"><h3>${esc(r.bank)}</h3><p>${esc(r.error)}</p></article>`:
  `<article class="f99m-result"><h4>${eligible.findIndex(x=>x.key===r.key)>=0?`الترشيح ${eligible.findIndex(x=>x.key===r.key)+1} — `:'غير مؤهل للمبلغ المطلوب — '}${bankLogo(r.key)}${esc(r.bank)}</h4><div class="f99m-stats">
@@ -19505,6 +19607,12 @@ function renderResults(res,o){const root=$('f99m-results');if(!root)return;
  <p class="f99m-note">التقاعد: ${esc(r.retirement.retirementDate||'غير محدد')} — المعاش: ${r.retirement.pension?amount(r.retirement.pension):'يحتاج إدخالاً أو تقديراً معتمداً'}. ${esc(r.retirement.notice||'')}</p>
  ${r.warnings.map(x=>`<p class="f99m-note">${esc(x)}</p>`).join('')}</article>`).join('')}
  <div class="f99m-actions"><button type="button" class="f99m-btn" data-print>طباعة النتيجة / حفظ PDF</button><button type="button" class="f99m-btn secondary" data-close>رجوع</button></div></div>`;}
+function applyCombinedMortgage(data){const saved=data.payload.print,s=saved.selection;lastResult={res:structuredClone(saved.result),o:structuredClone(s.o)};
+ cfg=structuredClone(s.cfg);workBanks=structuredClone(cfg.banks||s.banks);workCompare=s.compare;workClient=s.client;renderWork();document.querySelectorAll('#f99m-work .f99m-bank-pick').forEach(x=>{x.checked=s.banks.some(b=>b.key===x.value)});
+ const o=s.o;const fields={'f99m-sector':'sector','f99m-scheme':'pensionScheme','f99m-rank':'rank','f99m-hbirth':'birthHijri','f99m-employ':'employmentHijri','f99m-retireage':'retirementAge','f99m-pension':'verifiedPension','f99m-basic':'basicSalary','f99m-net':'netSalary','f99m-gross':'grossSalary','f99m-months':'months','f99m-property':'propertyPrice','f99m-principal':'requestedFinance','f99m-cap':'maxMonthlyInstallment','f99m-down':'downPayment','f99m-personal':'personalInstallment','f99m-personalmonths':'personalMonths','f99m-other':'otherInstallment','f99m-mortgageold':'currentMortgageInstallment','f99m-grant':'upfrontSupport','f99m-monthlysupport':'supportMonthly','f99m-supportmonths':'supportMonths','f99m-payplan':'paymentMode'};
+ Object.entries(fields).forEach(([id,k])=>{if($(id))$(id).value=o[k]??''});const flags={'f99m-supported':'supported','f99m-personaladjust':'hasPersonal','f99m-advance':'advanceSupport','f99m-increasing':'increasing','f99m-decreasing':'decreasing','f99m-pilot':'pilot'};Object.entries(flags).forEach(([id,k])=>{if($(id))$(id).checked=!!o[k]});if($('f99m-selected-bank'))$('f99m-selected-bank').value=s.banks[0]?.key||'';
+ renderResults(lastResult.res,lastResult.o);try{window.dispatchEvent(new CustomEvent('f99m:result',{detail:{res:lastResult.res,o:lastResult.o,cfg,client:workClient,compare:workCompare,banks:structuredClone(s.banks)}}))}catch(_){}if(data.meter?.left!==undefined)err('الإعادات المتبقية بعد هذه الحسبة: '+data.meter.left);
+}
 function bankLogo(key){try{if(typeof bankData==='function'){const b=bankData(key);if(b&&b.logo)return `<img class="f99m-result-logo" src="${esc(b.logo)}" alt="شعار ${esc(b.name)}">`;}}catch(e){}return '';}
 function stat(name,value){return `<div class="f99m-stat"><small>${esc(name)}</small><strong>${esc(value)}</strong></div>`;}
 function workClick(e){const b=e.target.closest('button');if(!b)return;if(b.dataset.close!==undefined)display('f99m-work',false);else if(b.dataset.run!==undefined)runWork().catch(x=>err(x.message));else if(b.dataset.print!==undefined)window.print();else if(b.dataset.openSettings!==undefined)openControl()}
@@ -20971,6 +21079,7 @@ window.F99V21ConsumeCalculation=async function(service,intent=''){
       alert(msgs[reason]||'تعذر اعتماد الحسبة من المركزية؛ لم تُعرض النتيجة.');
       return false;
     }
+    if(r.calcAdmission===true)return true; // Uncharged; no inferred remaining/paid proof.
     if(Number.isFinite(Number(r.data.used)))window.__F99V86Usage={used:Number(r.data.used),remaining:r.data.remaining===null?null:Number(r.data.remaining),max:Number(r.data.max_calculations)};
     if(r.data.max_calculations>0&&Number(r.data.remaining)===0){window.__F99V43QuotaExhausted=true;window.__F99V43LastPending=true;}
     window.F99V22RefreshStatus?.();
@@ -22838,13 +22947,22 @@ document.addEventListener('click',e=>{if(e.target.closest('#f31-desk .f31-nav'))
   const quotaContext=f99QuotaCapture();
   const d=await verify();
   if(!f99QuotaIsCurrent(quotaContext))return false;
-  const r=calculateScenario(d,scenario);
+  let r=calculateScenario(d,scenario);
   if(!Number.isFinite(r.principal)){waitMessage(r.reason||'لا يوجد قسط متاح');stage='months';finoPortal.step='f34_months';setPortalInput(true,'أدخل مدة جديدة');return}
   // V49: a client-supplied flat-rate scenario only explores the existing paid calculation.
   if(!window.F99V49IsReviewOfCurrentCase?.({salary:d.salary,earlySettlement:d.settlement})){waitMessage('أكمل الحسبة الأساسية أولًا قبل تجربة نسبة من اختيارك.');stage='months';finoPortal.step='f34_months';setPortalInput(true,'مدة التمويل بالأشهر');return}
   // A new customer-provided rate is a NEW completed calculation, not a free review.
   if(typeof window.F99V21ConsumeCalculation!=='function'||!(await window.F99V21ConsumeCalculation('buyout',JSON.stringify({data:d,scenario,result:r})))){waitMessage('لا توجد حسبة جديدة معتمدة من المركزية. راجع عدد مرات الحسبة المتبقية.');stage='months';finoPortal.step='f34_months';setPortalInput(true,'مدة التمويل بالأشهر');return}
   if(!f99QuotaIsCurrent(quotaContext))return false;
+  if(window.F99CalcCommit?.hasPending()){
+    let artifact=null;
+    try{if(window.F99CalcCommit.needsArtifact()){if(!window.F99NativeSpecialPrint)throw Error('F99CALC_NATIVE_SPECIAL_HELPER_REQUIRED');artifact=await window.F99CalcCommit.withOriginalRenderer(()=>window.F99NativeSpecialPrint.captureClientRate(r));}}
+    catch(e){waitMessage('لم يؤكد الخادم حفظ الحسبة؛ لا تبدأ محاولة بمعرّف آخر.');return false;}
+    const committed=await window.F99CalcCommit.finishCase({type:'client-rate-calculation'},null,
+      {kind:'client-rate',result:r,text:composeText(r),artifact},{input:d,result:r});
+    if(!committed?.ok||committed.data?.state!=='committed'||!f99QuotaIsCurrent(quotaContext)){waitMessage('لم يؤكد الخادم حفظ الحسبة؛ لا تبدأ محاولة بمعرّف آخر.');return false;}
+    r=committed.data.payload.print.result;
+  }
   shareText=composeText(r);lastCanvas={...r,name:cleanClientName(clientName)||'غير مذكور'};
   render(r);stage='done';finoPortal.step='buyout_result';setPortalInput(false);
   portalAssistant('<div class="portal-note">هذه حسبة مبدئية بنسبة أدخلتها أنت، وليست عرضًا مصرفيًا معتمدًا. تم احتسابها من رصيد مرات الحسبة المسموح.</div><div class="portal-options"><button type="button" class="portal-option" onclick="portalAssistant(renderFINOPortalRankings(latestResults||[]))">عرض ترشيحات الحسبة الأساسية</button><button type="button" class="portal-option" onclick="F99V34Start()">تجربة نسبة أخرى (حسبة جديدة)</button><button type="button" class="portal-option" onclick="F99V70Exit()">الخروج</button></div>');
@@ -23259,7 +23377,7 @@ window.F99V38ShowImage=async silent=>{if(!inBot())return;try{
  const imageId=window.F99V47RegisterImage?.(decorated)||'';
  tell(`<div class="f38-image-wrap"><p>بطاقة تفاصيل الحسبة ${adjustment?'بعد التخفيض':''} — حسبة مبدئية</p><img src="${esc(url)}" alt="بطاقة تمويل مبدئية مفصلة بعد التعديل" loading="lazy"><div class="f47-image-actions"><button type="button" onclick="F99V47SaveImage('${imageId}')">حفظ الصورة</button><button type="button" onclick="F99V47ShareImage('${imageId}')">مشاركة الصورة</button></div></div>`);
  }catch(e){if(!silent)note('تعذر إنشاء الصورة الآن؛ التفاصيل النصية محفوظة في المحادثة.')}};
-window.F99V38DecorateBlob=async blob=>{if(!adjustment)return blob;
+window.F99V38DecorateBlob=async blob=>{if(window.F99CalcCommit?.isImmutableArtifact(blob))return blob;if(!adjustment)return blob;
  try{const bitmap=await createImageBitmap(blob),canvas=document.createElement('canvas');canvas.width=bitmap.width;canvas.height=bitmap.height+158;
  const ctx=canvas.getContext('2d');ctx.fillStyle='#ffffff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(bitmap,0,158);bitmap.close?.();
  ctx.fillStyle='#eaf5ff';ctx.fillRect(0,0,canvas.width,158);
@@ -23935,12 +24053,12 @@ const chosen=()=>{try{return latestResults?.[Number(selectedResultIndex)||0]||nu
 const mode=()=>{const a=access();return window.F99V32GetState?.()?.options?.products?.[a.packageKey]?.result_display_mode==='chat'?'chat':'image'};
 const ident=(blob)=>{const id='f47-'+(++nextImage);images.set(id,blob);if(images.size>8)images.delete(images.keys().next().value);return id};
 window.F99V47RegisterImage=ident;
-window.F99V47SaveImage=id=>{const blob=images.get(id);if(!blob)return alert('الصورة قديمة؛ افتح الحسبة مرة أخرى.');const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='FINO99-calculation.png';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)};
+window.F99V47SaveImage=async id=>{let blob=images.get(id);if(!blob)return alert('الصورة قديمة؛ افتح الحسبة مرة أخرى.');try{if(window.F99CalcCommit?.enabled===true)blob=await window.F99CalcCommit.verifyExport(blob);}catch(e){return alert('تعذر تأكيد الصورة الأصلية المحفوظة؛ لم نجهز تنزيلًا بديلًا.');}const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='FINO99-calculation.png';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);return true;};
 window.F99V47ShareDataUrl=async url=>{try{if(!url?.startsWith('data:image/png'))throw Error('IMAGE_FORMAT');const blob=await (await fetch(url)).blob();const id=ident(blob);return window.F99V47ShareImage(id)}catch(e){alert('تعذر تجهيز مشاركة الصورة. جرّب حفظ الصورة أولًا.')}};
-window.F99V47ShareImage=async id=>{const blob=images.get(id);if(!blob)return alert('الصورة قديمة؛ افتح الحسبة مرة أخرى.');const file=new File([blob],'FINO99-calculation.png',{type:'image/png'});try{
+window.F99V47ShareImage=async id=>{let blob=images.get(id);if(!blob)return alert('الصورة قديمة؛ افتح الحسبة مرة أخرى.');try{if(window.F99CalcCommit?.enabled===true)blob=await window.F99CalcCommit.verifyExport(blob);}catch(e){return alert('تعذر تأكيد الصورة الأصلية المحفوظة؛ لم نجهز مشاركة بديلة.');}const file=new File([blob],'FINO99-calculation.png',{type:'image/png'});try{
  if(navigator.share&&(!navigator.canShare||navigator.canShare({files:[file]}))){await navigator.share({files:[file],title:'FINO99 — حسبة مبدئية'});return}
  }catch(e){if(e?.name==='AbortError')return;console.warn('FINO99 V47 sharing unavailable',e)}
- window.F99V47SaveImage(id);alert('تم تجهيز الصورة للحفظ؛ يمكنك مشاركتها من تطبيق الصور أو الملفات.');};
+ if(window.F99CalcCommit?.enabled===true){if(await window.F99V47SaveImage(id)!==true)return;}else window.F99V47SaveImage(id);alert('تم تجهيز الصورة للحفظ؛ يمكنك مشاركتها من تطبيق الصور أو الملفات.');};
 window.F99V47ResetInstallment=()=>window.F99V47ResetChosen('installment');
 window.F99V47ResetFinance=()=>window.F99V47ResetChosen('finance');
 let resetting=false;
@@ -24761,13 +24879,13 @@ async function buildCard(raw,opts={}){
 }
 window.F99V50BuildCard=buildCard;
 // Global page function declaration used by all detailed-image actions, replaced without rewriting financial math.
-if(typeof window.createFINOPortalDetailedPngBlob==='function')window.createFINOPortalDetailedPngBlob=async()=>buildCard(result());
+if(typeof window.createFINOPortalDetailedPngBlob==='function')window.createFINOPortalDetailedPngBlob=async()=>{const persisted=await window.F99CalcCommit?.artifactBlob('personal-detailed');return persisted||buildCard(result());};
 const oldDecorator=window.F99V38DecorateBlob;
-if(typeof oldDecorator==='function')window.F99V38DecorateBlob=async b=>generatedBlobs.has(b)?b:oldDecorator(b);
+if(typeof oldDecorator==='function')window.F99V38DecorateBlob=async b=>(window.F99CalcCommit?.isImmutableArtifact(b)||generatedBlobs.has(b))?b:oldDecorator(b);
 // The user-supplied rate card gets the same header, grid and footer as the ranked-bank cards.
 const oldCustomImage=window.F99V34Image;
 if(typeof oldCustomImage==='function')window.F99V34Image=async()=>{const r=window.F99V37GetCustomQuote?.();if(!r)return oldCustomImage();try{
- const b=await buildCard(r,{custom:true}),url=URL.createObjectURL(b),panel=modal('حسبة مقارنة بنسبة أدخلها العميل');const img=E('img');img.src=url;img.alt='بطاقة الحسبة المبدئية بنسبة أدخلها العميل';img.className='f50-card-preview';panel.append(img);
+ const b=(await window.F99CalcCommit?.artifactBlob('client-rate-report',r))||await buildCard(r,{custom:true}),url=URL.createObjectURL(b),panel=modal('حسبة مقارنة بنسبة أدخلها العميل');const img=E('img');img.src=url;img.alt='بطاقة الحسبة المبدئية بنسبة أدخلها العميل';img.className='f50-card-preview';panel.append(img);
  action(panel,'حفظ البطاقة',()=>{const a=E('a');a.href=url;a.download='FINO99-comparison.png';document.body.append(a);a.click();a.remove()});
  action(panel,'مشاركة البطاقة',async()=>{const file=new File([b],'FINO99-comparison.png',{type:'image/png'});if(navigator.share&&(!navigator.canShare||navigator.canShare({files:[file]})))await navigator.share({files:[file]});else alert('احفظ البطاقة وشاركها من الصور أو الملفات.')});
  }catch(e){alert('تعذر إنشاء البطاقة: '+String(e.message||e))}};
@@ -29065,7 +29183,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 <link rel="stylesheet" href="./extensions/fino99_exec_mortgage.css?v=20261115r18">
 <script src="./extensions/fino99_mortgage_early_settlement.js?v=20261115r18"></script>
 <link rel="stylesheet" href="./extensions/fino99_mortgage_advanced.css?v=20261115r18">
-<script src="./extensions/fino99_mortgage_advanced.js?v=20261121r78"></script>
+<script src="./extensions/fino99_mortgage_advanced.js?v=r106c-65afd49092fc1361"></script>
 <!-- Smart contracts system (f99k): owner center + party portal by contract-vault code. -->
 <link rel="stylesheet" href="./extensions/fino99_contracts_center.css?v=20261115r18">
 <script src="./extensions/fino99_contracts_center.js?v=r53a"></script>
@@ -29134,6 +29252,70 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 <!-- Round22 A: fixed adjacent iPhone default + owner-only store design portal. -->
 <link rel="stylesheet" href="./extensions/fino99_store_design22.css?v=20261116r22INTY2">
 <script src="./extensions/fino99_store_design22.js?v=20261116r22A"></script>
+<script id="f99-native-special-print">
+/* Review-only inline hook for the two EXISTING native v21 paid branches.
+ * No formula, template, label, RPC, storage, routing gate, auth or business policy.
+ * apply_index.py embeds this after the original renderer definitions. */
+(function(w){'use strict';
+ const SOURCES=Object.freeze({'smart-compact':'R106:createSmartResultPngBlob','smart-detailed':'R106:createSmartDetailedPngBlob','client-rate-report':'R106:F99V50BuildCard(custom)'});
+ const fail=code=>{throw Error('F99NATIVEPRINT_'+code)};
+ const clean=x=>JSON.stringify(x);
+ const hash=async b=>Array.from(new Uint8Array(await w.crypto.subtle.digest('SHA-256',b)),n=>n.toString(16).padStart(2,'0')).join('');
+ function b64(bytes){let s='';for(let i=0;i<bytes.length;i+=16384)s+=String.fromCharCode(...bytes.subarray(i,i+16384));return w.btoa(s)}
+ async function pack(rows){
+  if(!w.F99MaintenancePrint)fail('VALIDATOR_REQUIRED');
+  const artifacts=[];
+  for(const [kind,blob] of rows){
+   if(!(blob instanceof Blob)||blob.type!=='image/png'||!blob.size||blob.size>w.F99MaintenancePrint.limits.maxPngBytes)fail('ORIGINAL_PNG_REQUIRED');
+   const bytes=new Uint8Array(await blob.arrayBuffer());
+   if(bytes.length<24)fail('PNG_REQUIRED');
+   const dv=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+   artifacts.push({kind,mime:'image/png',source:SOURCES[kind],width:dv.getUint32(16),height:dv.getUint32(20),byteLength:bytes.length,sha256:await hash(bytes),base64:b64(bytes)});
+  }
+  // Existing strict CRC/chunk/base64/size/decode validator; no conversion or stripping.
+  return w.F99MaintenancePrint.validate({format:w.F99MaintenancePrint.format,artifacts});
+ }
+ function smartState(r){
+  if(!r||typeof smartLastResult==='undefined'||smartLastResult!==r)fail('SMART_STATE');
+  return clean([r,typeof clientName==='undefined'?'':clientName,
+   typeof getSmartClientNote==='function'?getSmartClientNote():'']);
+ }
+ async function captureSmart(r){
+  const before=smartState(r);const rows=[];
+  for(const [kind,fn] of [['smart-compact',w.createSmartResultPngBlob],['smart-detailed',w.createSmartDetailedPngBlob]]){
+   if(typeof fn!=='function')fail('ACTIVE_RENDERER_REQUIRED');
+   rows.push([kind,await fn()]);if(before!==smartState(r))fail('STATE_CHANGED');
+  }
+  const out=await pack(rows);if(before!==smartState(r))fail('STATE_CHANGED');return out;
+ }
+ function clientState(r){
+  if(!r||r.customerProvided!==true||typeof finoPortal==='undefined'||finoPortal.mode!=='buyout')fail('CLIENT_RATE_STATE');
+  return clean([r,finoPortal.data,typeof clientName==='undefined'?'':clientName]);
+ }
+ async function captureClientRate(r){
+  if(typeof w.F99V50BuildCard!=='function')fail('ACTIVE_RENDERER_REQUIRED');
+  const before=clientState(r);
+  // Exact argument provided by the ORIGINAL active F99V34Image/getter, including its name.
+  const raw={...r,name:cleanClientName(clientName)||'غير مذكور'};
+  const out=await pack([['client-rate-report',await w.F99V50BuildCard(raw,{custom:true})]]);
+  if(before!==clientState(r))fail('STATE_CHANGED');return out;
+ }
+ function matchesStored(kind,stored,expected){
+  if(!stored||!expected)return false;
+  if(kind==='smart-compact'||kind==='smart-detailed')return clean(stored)===clean(expected);
+  if(kind==='client-rate-report'){
+   const r={...expected};delete r.name;
+   return clean(stored)===clean(r);
+  }
+  return false;
+ }
+ w.F99NativeSpecialPrint=Object.freeze({captureSmart,captureClientRate,matchesStored});
+})(window);
+</script>
+<!-- Calculation atomic interceptor loads below the ORIGINAL identity RPC rewrite. -->
+<script id="f99calc-local-build-gate">window.F99CalcCommitBuildEnabled=true; /* LOCAL CANDIDATE ROUTING ONLY; never server authorization. */</script>
+<script src="./extensions/fino99_maintenance_print.js?v=r106c-7cf8f6a34aa86ad0"></script>
+<script src="./extensions/fino99_calc_commit.js?v=r106c-7289018c893afca3"></script>
 <script src="./extensions/fino99_identity22.js?v=20261118r36a"></script>
 <script src="./extensions/fino99_package_options22.js?v=20261117r34a"></script>
 <!-- r38: owner desk, appointments board, contracts & payments, client contract gate (additive). -->
@@ -29143,7 +29325,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 <script src="./extensions/fino99_r52k.js?v=r53c" defer></script>
 <link rel="stylesheet" href="./extensions/fino99_re42.css?v=20261122r88">
 <script src="./extensions/fino99_re42_engine.js?v=20261122r85"></script>
-<script src="./extensions/fino99_re42.js?v=20261122r88"></script>
+<script src="./extensions/fino99_re42.js?v=r106c-8f60701fe2c01aed"></script>
 <script src="./extensions/fino99_r65.js?v=20261121r80"></script>
 <script src="./extensions/fino99_r67.js?v=20261121r81"></script>
 <style id="f99r104-style">

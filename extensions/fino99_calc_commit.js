@@ -1,0 +1,239 @@
+/* R106 local calc candidate: no financial math. Load BEFORE identity22 so its ORIGINAL
+ * save-case rewrite runs before this exact native-envelope interceptor. Server receipts
+ * authorize; browser storage only preserves retry arguments and is never entitlement proof. */
+(function(w){'use strict';
+ const ENABLED=w.F99CalcCommitBuildEnabled===true; // Fixed at load; routing only, NEVER server authority.
+ const KEY='FINO99_CALC_ATOMIC_CANDIDATE_V1', jobs=new Map();let staged=null,accepted=null,capturing=0;
+ const immutableBlobs=new WeakSet();const specialAccepted=new Map(); // At most smart + client-rate, memory only.
+ const immutableChoices=new WeakMap();
+ const bundleChoices=new WeakMap(); // Existing mortgage callers omit the explicit blob binding.
+ const canonical=x=>JSON.stringify((function ordered(v){return Array.isArray(v)?v.map(ordered):v&&typeof v==='object'?Object.fromEntries(Object.keys(v).sort().map(k=>[k,ordered(v[k])])):v})(x));
+ const copy=x=>JSON.parse(JSON.stringify(x));
+ const CHOICE_KEY='FINO99_CALC_CHOICES_V1', anchors=new Map(),choices=new Map();let choiceRows=[],choiceLock=null;
+ const identity=e=>JSON.stringify([String(e.entryToken||''),String(e.deviceId||finoCentralDeviceId())]);
+ const current=()=>{try{return finoCentralRestoreEntry()||{}}catch(_){return {}}};
+ let restored=[];
+ const hash=async s=>Array.from(new Uint8Array(await w.crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))),b=>b.toString(16).padStart(2,'0')).join('');
+ // Only opaque IDs and one-way digests survive reload. NO inputs/results/print/name/phone/tokens/devices.
+ function persist(){try{const rows=[...jobs.values()].map(j=>({scopeHash:j.scopeHash,intentHash:j.intentHash,service:j.service,requestId:j.requestId,receipt:j.receipt,archiveId:j.archiveId,state:j.state}));finoSafeSessionSet(KEY,JSON.stringify(rows));return true}catch(_){return false}}
+ try{restored=JSON.parse(finoSafeSessionGet(KEY)||'[]').filter(j=>j?.requestId&&j?.scopeHash&&j?.intentHash)}catch(_){}
+ async function activate(e){const k=identity(e),scopeHash=await hash(k);let j=jobs.get(k);
+  if(!j){const meta=restored.find(x=>x.scopeHash===scopeHash);if(meta){j={...meta,token:String(e.entryToken),device:String(e.deviceId||finoCentralDeviceId()),restored:true,busy:false};jobs.set(k,j);restored=restored.filter(x=>x!==meta);}}
+  return {k,scopeHash,j};
+ }
+ const raw=w.finoRpc;
+ function resultOK(r){return r?.ok===true&&r.data?.ok===true}
+ function updateUsage(v){if(!v||v.ok!==true)return;
+  if(Number.isInteger(v.used))w.__F99V86Usage={used:v.used,remaining:v.remaining,max:v.max_calculations};
+  if(v.max_calculations>0&&v.remaining===0){w.__F99V43QuotaExhausted=true;w.__F99V43LastPending=true;}
+  w.F99V49NewPaidCalculationUsed?.(v.used,v.counted===true);w.F99V22RefreshStatus?.();
+ }
+ // No new print design or JSON fallback. Original approved renderers remain the ONLY display path.
+ function showPending(){}
+ async function admit(fn,e,service,intent,timeout=16000,originalId=null){
+  if(!ENABLED)return {ok:false,data:{ok:false,reason:'F99CALC_BUILD_DISABLED'}};
+  const k=identity(e),mapped=fn==='f99v7_consume_calculation'?'buyout:v7':fn==='f99v21_consume_calculation'?service+':v21':fn==='f99r54_client_meter'?'transfer':fn==='f99r65_client_meter'?'quote:'+service:null;
+  if(!mapped)return {ok:false,data:{ok:false,reason:'F99CALC_FLOW_UNMAPPED'}};
+  if(mapped==='smart:v21'&&!w.F99NativeSpecialPrint)return {ok:false,data:{ok:false,reason:'F99CALC_NATIVE_SPECIAL_HELPER_REQUIRED'}};
+  if(mapped==='buyout:v21'){try{const x=JSON.parse(intent);if(x?.scenario&&x?.result&&!w.F99NativeSpecialPrint)return {ok:false,data:{ok:false,reason:'F99CALC_NATIVE_SPECIAL_HELPER_REQUIRED'}};}catch(_){} }
+  const activated=await activate(e),intentHash=await hash(intent);let j=jobs.get(k)||activated.j;
+  if(j&&(j.service!==mapped||j.intentHash!==intentHash))return {ok:false,quotaUnknown:true,data:{ok:false,reason:'F99CALC_PENDING_INTENT_CHANGED'}};
+  if(j?.busy)return {ok:false,data:{ok:false,reason:'CALCULATION_PENDING'}};
+  if(!j){j={token:String(e.entryToken),device:String(e.deviceId||finoCentralDeviceId()),service:mapped,intentHash,scopeHash:activated.scopeHash,requestId:originalId||f99v7CreateRequestId()};jobs.set(k,j);persist();}
+  j.busy=true;try{
+   const r=await raw.call(w,'f99calc_admit',{p_entry_token:j.token,p_device_id:j.device,p_request_id:j.requestId,p_service:j.service,p_intent:intent},timeout);
+   if(!resultOK(r)||!r.data.receipt){return {...r,quotaUnknown:!r?.ok};}
+   if(j.receipt&&j.receipt!==r.data.receipt)return {ok:false,quotaUnknown:true};
+   j.receipt=r.data.receipt;j.state=r.data.state;persist();showPending();
+   if(r.data.state==='cancelled')return {ok:false,data:{ok:false,reason:'F99CALC_CANCELLED'}};
+   return {ok:true,calcAdmission:true,data:{ok:true,admitted:true,charged:r.data.charged,state:r.data.state,receipt:j.receipt}};
+  }catch(_){return {ok:false,quotaUnknown:true}}finally{j.busy=false;persist();}
+ }
+ async function commit(j,payload){
+  if(!j?.receipt)return {ok:false,data:{ok:false,reason:'F99CALC_RECEIPT_REQUIRED'}};
+  if(j.restored||j.state==='committed'){
+   const recovered=await raw.call(w,'f99calc_commit',{p_entry_token:j.token,p_device_id:j.device,p_receipt:j.receipt,p_request_id:j.requestId,p_payload:null},20000);
+   if(!resultOK(recovered))return recovered;
+   if(recovered.data.state==='committed'&&recovered.data.payload){await acceptResponse(recovered.data);updateUsage(recovered.data.meter);return recovered;}
+   j.restored=false;
+  }
+  // Lost commit response must replay the EXACT durable envelope, not rebuild from changed rates/UI.
+  if(!j.payload){
+   if(!payload.print.artifact&&typeof w.F99CalcArtifactPrepare==='function'){
+    const prepared=await w.F99CalcArtifactPrepare({service:j.service,native:copy(payload.native),originalPrint:copy(payload.print)});
+    if(prepared)payload={native:payload.native,print:{...payload.print,artifact:prepared}};
+   }
+   if(!w.F99MaintenancePrint||!payload.print.artifact)throw Error('F99CALC_APPROVED_ARTIFACT_REQUIRED');
+   payload.print.artifact=await w.F99MaintenancePrint.validate(payload.print.artifact);
+   w.F99MaintenancePrint.assertTransportBound(payload);
+   j.payload=copy(payload);persist();
+  }
+  const r=await raw.call(w,'f99calc_commit',{p_entry_token:j.token,p_device_id:j.device,p_receipt:j.receipt,p_request_id:j.requestId,p_payload:j.payload},20000);
+  if(!resultOK(r)||r.data.state!=='committed'||r.data.charged!==true||!r.data.payload)return {...r,quotaUnknown:!r?.ok};
+  await acceptResponse(r.data);
+  j.state='committed';j.response=copy(r.data);persist();updateUsage(r.data.meter);
+  return r;
+ }
+ async function acceptResponse(data){
+  if(!w.F99MaintenancePrint||!data?.payload?.print?.artifact)throw Error('F99CALC_ACK_ARTIFACT_REQUIRED');
+  const artifact=await w.F99MaintenancePrint.validate(data.payload.print.artifact);
+  const sessionHash=await hash(identity(current()));
+  if(!data.receipt||!data.request_id)throw Error('F99CALC_ACK_RECEIPT_REQUIRED');
+  if(!['smart-compact','client-rate-report'].includes(artifact.artifacts[0]?.kind)){anchors.set(sessionHash,{sessionHash,receipt:data.receipt,requestId:data.request_id});persistChoices();}
+  accepted={scope:identity(current()),response:copy(data),artifact};
+  if(['smart-compact','client-rate-report'].includes(artifact.artifacts[0]?.kind))specialAccepted.set(artifact.artifacts[0].kind,accepted);
+  if(typeof w.F99CalcArtifactAccepted==='function')await w.F99CalcArtifactAccepted(copy(data));
+ }
+ async function withOriginalRenderer(fn){capturing++;try{return await fn()}finally{capturing--;}}
+ function needsArtifact(){const j=jobs.get(identity(current()));return !!j&&!j.payload&&j.state!=='committed';}
+ // Durable metadata is NOT authority: every reload/choice must re-authenticate with the original receipt.
+ try{const meta=JSON.parse(w.sessionStorage.getItem(CHOICE_KEY)||'{}');
+  for(const a of meta.anchors||[])if(a.sessionHash&&a.receipt&&a.requestId)anchors.set(a.sessionHash,a);
+  choiceRows=(meta.choices||[]).filter(x=>x.sessionHash&&x.choiceId&&x.receipt&&x.requestId&&x.scopeHash&&x.contextHash);
+ }catch(_){}
+ function persistChoices(){try{const text=JSON.stringify({anchors:[...anchors.values()],choices:choiceRows.map(x=>({sessionHash:x.sessionHash,receipt:x.receipt,requestId:x.requestId,choiceId:x.choiceId,scopeHash:x.scopeHash,contextHash:x.contextHash,displayHash:x.displayHash}))});w.sessionStorage.setItem(CHOICE_KEY,text);return w.sessionStorage.getItem(CHOICE_KEY)===text}catch(_){return false}}
+ const choiceFail=code=>{throw Error('F99CALC_CHOICE_'+code)};
+ const scopeIdentity=s=>JSON.stringify({bank_key:s.bank_key,rank:s.rank,scenario:s.scenario});
+ const bundleIdentity=b=>JSON.stringify([b.format,b.artifacts.map(a=>[a.kind,a.mime,a.source,a.width,a.height,a.byteLength,a.sha256,a.base64])]);
+ function selectionBlob(bundle,kind,binding=null){const a=bundle.artifacts.find(x=>x.kind===kind);if(!a)choiceFail('KIND_NOT_SAVED');
+  binding=binding||bundleChoices.get(bundle);
+  const bytes=Uint8Array.from(w.atob(a.base64),c=>c.charCodeAt(0)),blob=new Blob([bytes],{type:'image/png'});immutableBlobs.add(blob);
+  if(binding?.choiceId)immutableChoices.set(blob,{choiceId:binding.choiceId,kind,sha256:a.sha256});return blob;
+ }
+ async function choiceAck(r,meta,scope=null,original=null){
+  if(!resultOK(r)||r.data.state!=='saved'||r.data.choice_id!==meta.choiceId)choiceFail('NOT_ACKNOWLEDGED');
+  const s=r.data.scope;
+  if(!s||Object.keys(s).sort().join('|')!=='bank_key|rank|scenario'||typeof s.bank_key!=='string'||!s.bank_key||!Number.isInteger(s.rank)||s.rank<1||typeof s.scenario!=='string')choiceFail('SCOPE');
+  if(await hash(scopeIdentity(s))!==meta.scopeHash||(scope&&scopeIdentity(s)!==scopeIdentity(scope)))choiceFail('SCOPE_MISMATCH');
+  if(!w.F99MaintenancePrint)choiceFail('HELPER_REQUIRED');
+  const bundle=await w.F99MaintenancePrint.validate(r.data.artifact);
+  if(original&&bundleIdentity(bundle)!==bundleIdentity(original))choiceFail('BYTES_MISMATCH');
+  if(meta.displayHash&&(!r.data.display||r.data.display.context_sha256!==meta.contextHash||await hash(canonical(r.data.display))!==meta.displayHash))choiceFail('DISPLAY_MISMATCH');
+  bundleChoices.set(bundle,{choiceId:meta.choiceId});
+  return {scope:copy(s),artifact:bundle,choiceId:meta.choiceId,...(r.data.display?{display:copy(r.data.display)}:{})};
+ }
+ async function replayChoice(meta){const e=current(),sessionHash=await hash(identity(e));
+  if(!ENABLED||sessionHash!==meta.sessionHash||!e.entryToken)choiceFail('SESSION');
+  const before=identity(e),r=await raw.call(w,'f99calc_choice',{p_entry_token:e.entryToken,p_device_id:e.deviceId||finoCentralDeviceId(),p_receipt:meta.receipt,p_request_id:meta.requestId,p_choice_id:meta.choiceId,p_choice:null},20000);
+  if(before!==identity(current()))choiceFail('SESSION_CHANGED');return choiceAck(r,meta);
+ }
+ const mortgageBasisKeys=['sector','rank','pilot','birth','appoint','excl_months','basic','grade','net','supported','supportType','property','mil_entity','employer','salary_bank','etizaz','tr_bank','tr_payoff','tr_inst','tr_left','obligations'];
+ function basisFor(product,input,bankKey=null){
+  if(product==='buyout')return {salary:input.salary,settlement:input.settlement,salary_bank:input.salary_bank,customer_sector:input.customer_type,...(bankKey!==null?{salary_bank_key:bankKey}:{})};
+  return Object.fromEntries(mortgageBasisKeys.filter(k=>Object.hasOwn(input,k)).map(k=>[k,input[k]]));
+ }
+ async function displayContext(selection,data){
+  const p=data.payload,grant=p?.print?.choice_context;
+  if(data.charged!==true||data.meter?.counted!==true||grant?.version!=='FINO99-R106-CHOICE-CONTEXT-V1'||grant.continuation!==true)choiceFail('ORIGINAL_GRANT_REQUIRED');
+  let x;try{x=JSON.parse(selection.context)}catch(_){choiceFail('DISPLAY_CONTEXT')}
+  let product,basis,expected,selected,ranked_keys;
+  if(Array.isArray(x)){
+   product='buyout';if(p.print.kind!=='buyout'||!p.native?.p_input||!x[0]||x[2]!==selection.scenario)choiceFail('DISPLAY_PRODUCT');
+   const live=w.F99CalcPersonalChoiceState?.(),result=w.getSelectedResult?.();
+   if(live?.context!==selection.context||canonical(result)!==canonical(x[0])||typeof latestResults==='undefined')choiceFail('DISPLAY_SELECTION');
+   ranked_keys=latestResults.map(r=>String(r.key||''));selected=x[0];
+   if(canonical(latestResults[selection.rank-1])!==canonical(selected))choiceFail('DISPLAY_SELECTION');
+   const bankKey=typeof p.print.input?.bank==='string'?p.print.input.bank:null;
+   const liveBankKey=bankKey===null?null:(typeof selectedBank==='string'?selectedBank:null);
+   basis=basisFor(product,{salary:x[1]?.salary,settlement:x[1]?.settlement,customer_type:x[1]?.customerType,salary_bank:x[1]?.bankName||(typeof selectedBankName==='string'?selectedBankName:'')},liveBankKey);
+   expected=basisFor(product,p.native.p_input,bankKey);
+  }else{
+   product=x?.product;if(!['quote','transfer'].includes(product)||p.native?.p_product!==product||!x.R||!Array.isArray(x.R.results)||x.trial===true||(product==='transfer'?x.trScn:x.scn)!==selection.scenario)choiceFail('DISPLAY_PRODUCT');
+   ranked_keys=x.R.results.map(r=>String(r.id||''));selected=selection.bank_key==='__comparison__'?null:x.only?.[0];
+   if(selected&&(x.rank!==selection.rank-1||canonical(x.R.results[selection.rank-1])!==canonical(selected)))choiceFail('DISPLAY_SELECTION');
+   if(selection.bank_key==='__comparison__'&&(selection.rank!==1||x.only))choiceFail('DISPLAY_SELECTION');
+   basis=basisFor(product,x.data||{});expected=basisFor(product,p.native.p_data?.input||{});
+  }
+  if(!ranked_keys.length||ranked_keys.length>4096||new Set(ranked_keys).size!==ranked_keys.length||canonical(basis)!==canonical(expected))choiceFail('FREE_BASIS_BINDING');
+  if(selection.bank_key!=='__comparison__'&&(!selected||ranked_keys[selection.rank-1]!==selection.bank_key||String(selected[product==='buyout'?'key':'id'])!==selection.bank_key))choiceFail('DISPLAY_SELECTION');
+  return copy({version:'FINO99-R106-DISPLAY-V1',product,basis,selected,ranked_keys,context_sha256:await hash(selection.context)});
+ }
+ async function saveChoice(selection,originalCapture){
+  if(!ENABLED)choiceFail('BUILD_DISABLED');
+  if(choiceLock)choiceFail('BUSY');choiceLock={};
+  try{
+   const e=current(),id=identity(e),sessionHash=await hash(id),anchor=anchors.get(sessionHash);
+   if(!e.entryToken||!anchor||jobs.has(id))choiceFail('ACCEPTED_RECEIPT_REQUIRED');
+   if(!selection?.bank_key||!Number.isInteger(selection.rank)||selection.rank<1||typeof selection.scenario!=='string'||typeof selection.context!=='string')choiceFail('SELECTION');
+   const contextHash=await hash(selection.context),scope={bank_key:String(selection.bank_key),rank:selection.rank,scenario:selection.scenario};
+   const scopeHash=await hash(scopeIdentity(scope)),key=JSON.stringify([sessionHash,anchor.receipt,anchor.requestId,scopeHash,contextHash]);
+   let meta=choiceRows.find(x=>x.sessionHash===sessionHash&&x.receipt===anchor.receipt&&x.requestId===anchor.requestId&&x.scopeHash===scopeHash&&x.contextHash===contextHash);
+   // Any previous attempt, including lost acknowledgement, has ONLY authenticated NULL replay.
+   if(meta){const value=await replayChoice(meta),original=choices.get(key)?.artifact;
+    if(original&&bundleIdentity(value.artifact)!==bundleIdentity(original))choiceFail('BYTES_MISMATCH');
+    choiceRows=choiceRows.filter(x=>x!==meta);choiceRows.push(meta);persistChoices();return value;
+   }
+   const auth=await raw.call(w,'f99calc_commit',{p_entry_token:e.entryToken,p_device_id:e.deviceId||finoCentralDeviceId(),p_receipt:anchor.receipt,p_request_id:anchor.requestId,p_payload:null},20000);
+   if(!resultOK(auth)||auth.data.state!=='committed'||auth.data.receipt!==anchor.receipt||auth.data.request_id!==anchor.requestId)choiceFail('RECEIPT_NOT_ACCEPTED');
+   if(id!==identity(current()))choiceFail('SESSION_CHANGED');
+   const display=await displayContext(selection,auth.data),displayHash=await hash(canonical(display));
+   const artifact=await withOriginalRenderer(originalCapture);
+   if(id!==identity(current()))choiceFail('SESSION_CHANGED');
+   if(canonical(await displayContext(selection,auth.data))!==canonical(display))choiceFail('SELECTION_CHANGED');
+   const checked=await w.F99MaintenancePrint.validate(artifact);
+   meta={sessionHash,receipt:anchor.receipt,requestId:anchor.requestId,choiceId:f99v7CreateRequestId(),scopeHash,contextHash,displayHash};
+   choiceRows.push(meta);if(!persistChoices()){choiceRows.pop();choiceFail('OPAQUE_RETRY_STORAGE_REQUIRED');}
+   choices.set(key,{artifact:checked});
+   const r=await raw.call(w,'f99calc_choice',{p_entry_token:e.entryToken,p_device_id:e.deviceId||finoCentralDeviceId(),p_receipt:anchor.receipt,p_request_id:anchor.requestId,p_choice_id:meta.choiceId,p_choice:{scope,artifact:checked,display}},20000);
+   if(id!==identity(current()))choiceFail('SESSION_CHANGED');return await choiceAck(r,meta,scope,checked);
+  }finally{choiceLock=null}
+ }
+ async function recoverChoice(choiceId=null){const sessionHash=await hash(identity(current())),meta=choiceId?choiceRows.find(x=>x.sessionHash===sessionHash&&x.choiceId===choiceId):[...choiceRows].reverse().find(x=>x.sessionHash===sessionHash);
+  if(!meta)choiceFail('OPAQUE_ID_REQUIRED');return replayChoice(meta);
+ }
+ async function verifyExport(blob){if(!ENABLED)return blob;const binding=immutableChoices.get(blob);if(!binding)choiceFail('UNBOUND_BROWSER_IMAGE');
+  const saved=await recoverChoice(binding.choiceId),a=saved.artifact.artifacts.find(x=>x.kind===binding.kind);
+  if(!a||a.sha256!==binding.sha256)choiceFail('BYTES_MISMATCH');return selectionBlob(saved.artifact,binding.kind,saved);
+ }
+ async function artifactBlob(kind,expectedResult=null){
+  if(!ENABLED||capturing)return null;
+  if(['smart-compact','smart-detailed','client-rate-report'].includes(kind)){
+   const record=specialAccepted.get(kind==='smart-detailed'?'smart-compact':kind);
+   if(!record||record.scope!==identity(current())||!record.artifact.artifacts.some(a=>a.kind===kind))return null;
+   if(!w.F99NativeSpecialPrint?.matchesStored(kind,record.response.payload.print.result,expectedResult))return null;
+   return selectionBlob(record.artifact,kind);
+  }
+  const selected=typeof w.F99CalcPersonalChoiceState==='function'?w.F99CalcPersonalChoiceState():null;
+  // A reload with no live result uses only authenticated opaque choice replay, never the first preview.
+  const saved=selected?await saveChoice(selected,async()=>{
+   if(w.F99CalcPersonalChoiceState()?.context!==selected.context)choiceFail('SELECTION_CHANGED');
+   const b=await w.F99MaintenancePrint.capturePersonal(w.getSelectedResult());
+   if(w.F99CalcPersonalChoiceState()?.context!==selected.context)choiceFail('SELECTION_CHANGED');return b;
+  }):await recoverChoice();
+  if(selected&&w.F99CalcPersonalChoiceState()?.context!==selected.context)choiceFail('SELECTION_CHANGED');
+  return selectionBlob(saved.artifact,kind,saved);
+ }
+ // This hook sits BELOW the original identity rewrite; it receives exactly its final native save args.
+ w.finoRpc=function(fn,args,...rest){
+  if(fn==='fino_client_save_case'&&staged){const stage=staged;staged=null;
+   const j=jobs.get(identity({entryToken:args.p_entry_token,deviceId:args.p_device_id}));
+   if(!j)return Promise.resolve({ok:false,data:{ok:false,reason:'F99CALC_RECEIPT_REQUIRED'}});
+   const native={p_input:args.p_input,p_result:args.p_result,p_event:args.p_event??null,p_compact_card:args.p_compact_card??null,p_detailed_card:args.p_detailed_card??null};
+   return commit(j,{native,print:stage});
+  }
+  return raw.call(this,fn,args,...rest);
+ };
+ async function finishCase(event,result,print,override=null){
+  const k=identity(current()),j=jobs.get(k);if(!j)return {ok:false,data:{ok:false,reason:'F99CALC_ADMISSION_REQUIRED'}};
+  staged=copy(print);let r;try{r=await w.finoCentralSaveCase(event,result,override);}finally{staged=null;}
+  if(resultOK(r)&&r.data.state==='committed'){jobs.delete(k);persist();showPending();return r;}
+  showPending();return r||{ok:false,quotaUnknown:true};
+ }
+ async function finishArchive(args,print){
+  const k=identity({entryToken:args.p_entry_token,deviceId:args.p_device_id}),j=jobs.get(k);
+  if(!j)return {ok:false,data:{ok:false,reason:'F99CALC_ADMISSION_REQUIRED'}};
+  const r=await commit(j,{native:{p_request_id:args.p_request_id,p_product:args.p_product,p_data:args.p_data},print});
+  if(resultOK(r)&&r.data.state==='committed'){jobs.delete(k);persist();showPending();}else showPending();return r;
+ }
+ async function recover(){const activated=await activate(current()),j=activated.j||jobs.get(activated.k);if(!j?.receipt)return {ok:false};
+  const r=await raw.call(w,'f99calc_commit',{p_entry_token:j.token,p_device_id:j.device,p_receipt:j.receipt,p_request_id:j.requestId,p_payload:null},16000);
+  if(resultOK(r)&&r.data.state==='committed'){await acceptResponse(r.data);updateUsage(r.data.meter);}return r;
+ }
+ async function recoverExact(e,receipt,requestId){return raw.call(w,'f99calc_commit',{p_entry_token:e.entryToken,p_device_id:e.deviceId||finoCentralDeviceId(),p_receipt:receipt,p_request_id:requestId,p_payload:null},16000);}
+ async function originalSafe(e){const a=await activate(e);return !a.j&&!jobs.has(a.k);}
+ function archiveId(e){const j=jobs.get(identity(e));if(!j)return f99v7CreateRequestId();if(!j.archiveId){j.archiveId=f99v7CreateRequestId();persist();}return j.archiveId;}
+ function hasPending(e=current()){return ENABLED&&jobs.has(identity(e));}
+ w.F99CalcCommit=Object.freeze({enabled:ENABLED,admit,finishCase,finishArchive,recover,recoverExact,originalSafe,archiveId,hasPending,needsArtifact,withOriginalRenderer,artifactBlob,saveChoice,recoverChoice,selectionBlob,verifyExport,isImmutableArtifact:blob=>immutableBlobs.has(blob),showPending});
+ const init=()=>{void activate(current()).then(showPending).catch(()=>{});};
+ if(w.document.readyState==='loading')w.document.addEventListener('DOMContentLoaded',init,{once:true});else init();
+})(window);

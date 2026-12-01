@@ -328,11 +328,24 @@
       go.onclick = async () => {
         out.replaceChildren(el('p', 'f99ma-note', 'جاري الحساب...')); go.disabled = true;
         try {
+          if (detail.client && win.F99CombinedReceipt?.enabled) {const saved = await win.F99CombinedReceipt.resume('advanced-transfer');if (saved) {applyTransfer(saved);return;}}
           const banks = Array.isArray(detail.banks) ? detail.banks : [];
           if (!banks.length) throw Error('أعد تشغيل الحسبة أولًا لتحديد جهات التمويل');
           const input = {balance: bal.value, settlementFees: fees.value, currentInstallment: cur.value, remainingMonths: rem.value, newMonths: nm.value || rem.value};
           const T = transfer(core(), banks, detail.o, detail.cfg, input, adv);
-          if (detail.client) await meter(detail, {months: T.newMonths, supported: false, requestedFinance: T.request, bankKeys: banks.map(b => b.key)});
+          if (detail.client && win.F99CalcCommitBuildEnabled === true && !win.F99CombinedReceipt) throw Error('F99COMBINED_WRAPPER_REQUIRED');
+          if (detail.client && win.F99CombinedReceipt?.enabled) {
+            const root = d.createElement('section'); drawTransfer(root, T);
+            const entry = win.finoCentralRestoreEntry(), service = detail.compare ? 'mortgage_compare' : 'mortgage_quote';
+            const committed = await win.F99CombinedReceipt.run(entry, {native: {p_service: service, p_mode: null, p_request: {months: T.newMonths, supported: false, requestedFinance: T.request, bankKeys: banks.map(b => b.key)}}, print: {kind: 'advanced-transfer', result: T, selection: {detail, input, adv}, artifact: win.F99CombinedReceipt.artifact(root)}}, win.f99v7CreateRequestId());
+            applyTransfer(committed); return;
+          }
+          if (detail.client) {if (win.F99CombinedReceipt && !await win.F99CombinedReceipt.originalSafe()) throw Error('F99COMBINED_UNRESOLVED_OPERATION');await meter(detail, {months: T.newMonths, supported: false, requestedFinance: T.request, bankKeys: banks.map(b => b.key)});}
+          drawTransfer(out, T);
+        } catch (e) { out.replaceChildren(el('p', 'f99ma-warn', e.message)); }
+        finally { go.disabled = false; }
+      };
+      function drawTransfer(out, T) {
           out.replaceChildren();
           const s = el('div', 'f99ma-grid'); out.append(s);
           stat(s, 'مبلغ النقل (الرصيد + الرسوم)', money(T.request)); stat(s, 'المتبقي عليك لو بقيت', money(T.oldRemaining));
@@ -350,9 +363,14 @@
           });
           const bad = T.results.filter(r => r.error);
           if (bad.length) { const ex = el('details', 'f99ma-ex'); ex.append(el('summary', '', 'جهات تمويل لا تناسب النقل (' + bad.length + ')')); bad.forEach(x => ex.append(el('p', '', x.bank + ': ' + x.error))); out.append(ex); }
-        } catch (e) { out.replaceChildren(el('p', 'f99ma-warn', e.message)); }
-        finally { go.disabled = false; }
-      };
+      }
+      function applyTransfer(saved) {
+        const p = saved.payload.print, s = p.selection;
+        detail = structuredClone(s.detail); adv = structuredClone(s.adv);
+        [bal, fees, cur, rem, nm].forEach((node, i) => {node.value = String(s.input[['balance', 'settlementFees', 'currentInstallment', 'remainingMonths', 'newMonths'][i]] ?? '');});
+        drawTransfer(out, p.result);
+      }
+      if (detail.client && win.F99CombinedReceipt?.enabled) win.F99CombinedReceipt.reopen('advanced-transfer').then(saved => {if (saved) applyTransfer(saved);}).catch(e => out.replaceChildren(el('p', 'f99ma-warn', e.message)));
     }
 
     function renderTimeline(host, detail) {

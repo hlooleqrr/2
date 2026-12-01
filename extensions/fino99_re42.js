@@ -248,7 +248,7 @@
   }
   function imgSheet(r, title) { const s2 = sheet(title || 'صورة النتيجة', 're42-img'); const im = el('img'); im.alt = 'صورة نتيجة الحسبة'; im.src = r.url; im.dataset.h = String(r.H); s2.body.append(im);
     const row = el('div', 're42-actions'); const a = el('a', 're42-btn', 'حفظ الصورة'); a.href = r.url; a.download = 'FINO99-mortgage.png'; row.append(a);
-    if (navigator.canShare) btn(row, 'مشاركة الصورة', () => { r.cv.toBlob(bl => { const f = new File([bl], 'FINO99-mortgage.png', { type: 'image/png' }); if (navigator.canShare({ files: [f] })) navigator.share({ files: [f], text: 'https://www.fino99.com' }).catch(() => {}); else a.click(); }); });
+    if (navigator.canShare) btn(row, 'مشاركة الصورة', () => { const send = bl => { const f = new File([bl], 'FINO99-mortgage.png', { type: 'image/png' }); if (navigator.canShare({ files: [f] })) navigator.share({ files: [f], text: 'https://www.fino99.com' }).catch(() => {}); else a.click(); }; if (r.savedBlob) send(r.savedBlob); else r.cv.toBlob(send); });
     s2.body.append(row); return s2; }
   function sampleCase(c) { const RK = (c.military || {}).ranks || []; const rk = RK.find(r => r.name === 'عريف') || RK[0] || {}; const sb = (c.banks || [])[0];
     const data = { name: 'عميل تجريبي', sector: 'military', rank: rk.key, mil_entity: 'وزارة الدفاع', birth: { y: 1990, m: 3, d: 10 }, appoint: { y: 2011, m: 6, d: 1 }, basic: 6215, net: 9500, salary_bank: sb ? sb.id : null, supported: true, supportType: 'upfront', property: 'ready', obligations: [] };
@@ -729,24 +729,54 @@
         try {
           const le = await liveEntry(); if (!le.e) { bot(meterMsg(le.reason), 'warn'); return false; }
           const e = le.e; const dev = e.deviceId || (typeof finoCentralDeviceId === 'function' ? finoCentralDeviceId() : ''); let r = null;
-          for (let k = 0; k < 2; k++) { r = await finoRpc(PROD === 'transfer' ? 'f99r54_client_meter' : 'f99r65_client_meter', PROD === 'transfer' ? { p_entry_token: e.entryToken, p_device_id: dev, p_request_id: rid } : { p_entry_token: e.entryToken, p_device_id: dev, p_request_id: rid, p_kind: kind }, 15000); if (!(r && r.network)) break; }
+          if (W.F99CalcCommit?.enabled===true) {
+            r = await W.F99CalcCommit.admit(PROD === 'transfer' ? 'f99r54_client_meter' : 'f99r65_client_meter', e, kind, sig, 15000, rid);
+          } else {
+            if (W.F99CalcCommit && !(await W.F99CalcCommit.originalSafe(e))) { bot('توجد محاولة اعتماد سابقة لم يُحسم ردها؛ لم ننتقل إلى خصم أصلي بمعرّف جديد.', 'warn'); return false; }
+            for (let k = 0; k < 2; k++) { r = await finoRpc(PROD === 'transfer' ? 'f99r54_client_meter' : 'f99r65_client_meter', PROD === 'transfer' ? { p_entry_token:e.entryToken,p_device_id:dev,p_request_id:rid } : { p_entry_token:e.entryToken,p_device_id:dev,p_request_id:rid,p_kind:kind },15000); if (!(r&&r.network)) break; }
+          }
           if (r && r.network) { bot(meterMsg('NETWORK'), 'warn'); return false; }
           if (!r || !r.ok || (r.data && r.data.ok === false)) { S.q65Reason = (r && r.data && r.data.reason) || ''; if (r && r.data && r.data.r65) { S.q65 = r.data.r65; q65Draw(); } bot(meterMsg((r && r.data && r.data.reason) || (r && (r.reason || r.error)) || 'REFUSED'), 'warn'); return false; }
-          S.metered[sig] = true; S.foNew = 1; try { if (RK) { MM[HK] = rid; const ks = Object.keys(MM); while (ks.length > 40) delete MM[ks.shift()]; W.localStorage.setItem(RK, JSON.stringify(MM)); } } catch (x) {} if (r.data && r.data.r65) { S.q65 = r.data.r65; q65Draw(); } setTimeout(stRefresh, 1700); return true; // r59: refresh the bar after a counted calculation
+          if (W.F99CalcCommit?.enabled===true) { S.atomicSig = sig; S.foNew = 0; } else { S.metered[sig] = true; S.atomicSig = null; } // Fixed local build gate; no runtime uncertain-result fallback.
+          S.foNew = 1; try { if (RK) { MM[HK] = rid; const ks = Object.keys(MM); while (ks.length > 40) delete MM[ks.shift()]; W.localStorage.setItem(RK, JSON.stringify(MM)); } } catch (x) {} if (r.data && r.data.r65) { S.q65 = r.data.r65; q65Draw(); } setTimeout(stRefresh, 1700); return true; // r59: refresh the bar after a counted calculation
         } catch (x) { bot(meterMsg('NETWORK'), 'warn'); return false; } finally { delete S.meterP[sig]; }
       })(); S.meterP[sig] = pr; return pr;
     }
     // r54: owner archive of client calculations (inputs, results, recommendations, chat). Phone is kept only if the owner enabled it. Best effort; never blocks the client.
-    function archivePut(R) { try {
-      if (opt.mode !== 'client' || typeof finoRpc !== 'function' || (cfg.archive || {}).enabled === false) return;
+    async function archivePut(R) { try {
+      if (opt.mode !== 'client' || typeof finoRpc !== 'function') return true;
+      // ARCHIVE_OFF must reject an uncharged admitted paid operation, never charge without a saved native print.
       let e = null; try { e = typeof finoCentralRestoreEntry === 'function' ? finoCentralRestoreEntry() : null; } catch (x) {} e = (e && e.entryToken) ? e : ENT0; if (!e || !e.entryToken) return;
+      if (W.F99CalcCommit?.enabled!==true && (cfg.archive||{}).enabled===false) return true;
+      const exactSig = JSON.stringify([inp(), S.months, S.extend, S.custom || null]);
+      if (W.F99CalcCommit?.enabled===true && !W.F99CalcCommit.hasPending(e) && S.atomicReceipts?.[exactSig]) {
+        const earned = S.atomicReceipts[exactSig];
+        const recovered = await W.F99CalcCommit.recoverExact(e, earned.receipt, earned.requestId);
+        return recovered?.ok && recovered.data?.state === 'committed' ? recovered : false;
+      }
       const d = clone(S.data); if ((cfg.phone || {}).archive !== true) delete d.phone; delete d.birth_src; delete d.appoint_src;
       const res = (R.results || []).slice(0, 15).map((b, i) => ({ rank: i + 1, id: b.id, name: b.name, rate: b.rate, plan: b.plan, amount: Math.round(b.amount), first: b.firstInstallment, months: b.months, profit: Math.round(b.profit), extra: b.transfer ? Math.round(b.transfer.extra) : null }));
       const chat = Array.from(log.querySelectorAll('.re42-msg')).slice(-150).map(m => (m.classList.contains('me') ? 'C: ' : 'B: ') + String(m.textContent || '').slice(0, 300));
-      const rid = typeof f99v7CreateRequestId === 'function' ? f99v7CreateRequestId() : (crypto.randomUUID ? crypto.randomUUID() : null); if (!rid) return;
-      Promise.resolve(finoRpc('f99r54_archive_put', { p_entry_token: e.entryToken, p_device_id: e.deviceId || (typeof finoCentralDeviceId === 'function' ? finoCentralDeviceId() : ''), p_request_id: rid, p_product: PROD,
-        p_data: { input: d, months: S.months, extend: !!S.extend, plan: S.plan, scn: PROD === 'transfer' ? S.trScn : S.scn, results: res, excluded: (R.excluded || []).map(x => [x.id, x.reason]), chat } }, 12000)).catch(() => {});
-    } catch (x) {} }
+      if (W.F99CalcCommit?.enabled!==true) {
+        const originalId=typeof f99v7CreateRequestId==='function'?f99v7CreateRequestId():crypto.randomUUID();
+        Promise.resolve(finoRpc('f99r54_archive_put',{p_entry_token:e.entryToken,p_device_id:e.deviceId||(typeof finoCentralDeviceId==='function'?finoCentralDeviceId():''),p_request_id:originalId,p_product:PROD,p_data:{input:d,months:S.months,extend:!!S.extend,plan:S.plan,scn:PROD==='transfer'?S.trScn:S.scn,results:res,excluded:(R.excluded||[]).map(x=>[x.id,x.reason]),chat}},12000)).catch(()=>{});
+        return true;
+      }
+      const rid = W.F99CalcCommit ? W.F99CalcCommit.archiveId(e) : (typeof f99v7CreateRequestId === 'function' ? f99v7CreateRequestId() : null); if (!rid) return false;
+      let artifact = null;
+      if (W.F99CalcCommit.needsArtifact()) {
+        if (!W.F99MaintenancePrint) throw Error('F99CALC_PRINT_HELPER_REQUIRED');
+        const X = { R, data:S.data, months:S.months, extend:S.extend, plan:S.plan, cfg, T, trial, why:R&&!R.results.length?whyNone(R):'', scn:S.scn, product:PROD, trScn:S.trScn, custom:S.custom };
+        artifact = await W.F99MaintenancePrint.captureMortgage(X, () => drawResult(X));
+      }
+      const reply = await W.F99CalcCommit.finishArchive( { p_entry_token: e.entryToken, p_device_id: e.deviceId || (typeof finoCentralDeviceId === 'function' ? finoCentralDeviceId() : ''), p_request_id: rid, p_product: PROD,
+        p_data: { input: d, months: S.months, extend: !!S.extend, plan: S.plan, scn: PROD === 'transfer' ? S.trScn : S.scn, results: res, excluded: (R.excluded || []).map(x => [x.id, x.reason]), chat } },
+        {kind:PROD, input:d, result:R, months:S.months, extend:!!S.extend, plan:S.plan, chat,artifact,
+         choice_context:{version:'FINO99-R106-CHOICE-CONTEXT-V1',continuation:true,phone_archive:(cfg.phone||{}).archive===true,phone_show:(cfg.phone||{}).show===true}});
+      if (!reply || !reply.ok || reply.data?.state !== 'committed') { bot('لم يؤكد الخادم حفظ الحسبة مع الخصم؛ أعد نفس المحاولة دون معرّف جديد. الربط بالأرشيف والقيم الأصلية محفوظان إذا اكتمل الاعتماد.', 'warn'); return false; }
+      if (S.atomicSig) { S.metered[S.atomicSig] = true; S.atomicReceipts = S.atomicReceipts || {}; S.atomicReceipts[S.atomicSig] = {receipt:reply.data.receipt,requestId:reply.data.request_id}; if (reply.data?.meter?.r65) { S.q65 = reply.data.meter.r65; q65Draw(); } }
+      return reply;
+    } catch (x) { bot('تعذر تأكيد الحفظ الذري؛ لم نعرض نتيجة مدفوعة غير موثقة.', 'warn'); return false; } }
     // r47: short client note only when the client's case differs from the reference case of the owner-provided rates.
     function refNote(R) {
       const rf = cfg.rate_ref; if (!rf || trial || PROD === 'transfer') return '';
@@ -767,7 +797,8 @@
         else if (MG && why === 'R65_REF_DONE' && !S.custom && customOn() && custLeft() > 0) { const w = el('div', 're42-choices'); btn(w, 'احسب بنسبة من عندك', () => last87('custom', customStart), 're42-chip'); dock.append(w); scroll(); }
         if (MG && foLeft() === 0) renewAsk(); /* r85 */ return; }
       let R; try { R = compute(); } catch (e) { bot(ERR[e.message] || 'تعذر الحساب: ' + e.message, 'warn'); return; }
-      S.last = R; if (fresh) archivePut(R); clearDock(); if (resEl) resEl.remove(); resEl = el('div', 're42-card re42-res'); log.append(resEl);
+      if (fresh) { const committed = await archivePut(R); if (!committed) return; if (committed.data?.payload?.print?.result) R = committed.data.payload.print.result; }
+      S.last = R; clearDock(); if (resEl) resEl.remove(); resEl = el('div', 're42-card re42-res'); log.append(resEl);
       resEl.append(el('h3', '', tpl(T.results_title || 'نتائج التمويل العقاري لك يا {name}', S.data)));
       if (MG && S.custom) customHead(); // r65
       if (trial) resEl.append(el('p', 're42-trialnote', T.trial_note || 'وضع تجربة المالك: بنوك ونسب اختبار داخلية.'));
@@ -1082,7 +1113,19 @@
       const i = el('input', 're65-ph'); i.type = 'tel'; i.inputMode = 'tel'; i.autocomplete = 'tel'; i.placeholder = '05xxxxxxxx'; i.value = S.data.phone || ''; const er = el('div', 're42-err'); s2.body.append(i, er);
       btn(s2.body, 'إرسال لرقمي على واتساب', () => { const n = waNum(i.value); if (!n) { er.textContent = 'اكتب رقم جوال سعودي صحيح مثل 05xxxxxxxx'; return; } S.data.phone = i.value.trim(); s2.ov.remove(); shareGo(txt, n); }, 're42-go wide re42-wa');
       btn(s2.body, 'اختيار جهة الإرسال بنفسي', () => { s2.ov.remove(); shareGo(txt); }, 're42-go wide alt'); }
-    const imgOf = (b, i, ex) => drawResult(Object.assign({ R: S.last, only: [b], rank: i, product: PROD, data: S.data, months: b.months, extend: S.extend, plan: b.plan, cfg, T, trial, scn: S.scn, trScn: S.trScn, custom: S.custom }, ex || {})); // r65
+    const imgOf = async (b, i, ex) => {
+      const X = Object.assign({ R: S.last, only: [b], rank: i, product: PROD, data: S.data, months: b.months, extend: S.extend, plan: b.plan, cfg, T, trial, scn: S.scn, trScn: S.trScn, custom: S.custom }, ex || {});
+      if (opt.mode !== 'client' || W.F99CalcCommit?.enabled !== true) return drawResult(X); // Original OFF outcome unchanged.
+      if ((S.last?.results || [])[i] !== b) throw Error('F99CALC_CHOICE_SELECTION_CHANGED');
+      const context = JSON.stringify(X), selection = {bank_key:String(b.id || ''),rank:i+1,scenario:PROD==='transfer'?S.trScn:S.scn,context};
+      const saved = await W.F99CalcCommit.saveChoice(selection, async () => {
+        if (context !== JSON.stringify(X) || (S.last?.results || [])[i] !== b || X.scn !== S.scn || X.trScn !== S.trScn) throw Error('F99CALC_CHOICE_SELECTION_CHANGED');
+        return W.F99MaintenancePrint.captureMortgage(X, () => drawResult(X));
+      });
+      if (context !== JSON.stringify(X) || (S.last?.results || [])[i] !== b || X.scn !== S.scn || X.trScn !== S.trScn) throw Error('F99CALC_CHOICE_SELECTION_CHANGED');
+      const a = saved.artifact.artifacts[0];
+      return {url:'data:image/png;base64,'+a.base64,H:a.height,savedBlob:W.F99CalcCommit.selectionBlob(saved.artifact,a.kind)};
+    }; // r65 original drawResult bytes only; no new design or calculation.
     async function bankImage(b, i) { try { imgSheet(await imgOf(b, i), 'صورة النتيجة — ' + b.name); } catch (e) { toast('تعذر إنشاء الصورة', true); } }
     async function saveImg(b, i) { let r; try { r = await imgOf(b, i); } catch (e) { toast('تعذر إنشاء الصورة', true); return; } // r55: direct download of this bank's image only
       try { const a = el('a'); a.href = r.url; a.download = 'FINO99-' + String(b.id || 'bank').replace(/[^A-Za-z0-9_-]/g, '') + '.png'; a.rel = 'noopener'; D.body.append(a); a.click(); a.remove(); toast('تم حفظ صورة ' + b.name); } catch (e) { imgSheet(r, 'صورة النتيجة — ' + b.name); } }
@@ -1148,7 +1191,19 @@
       shareTxt(summary()); // r65: same mobile choice as the bank share
     }
     async function image() { // r50: shared renderer (same R as the screen)
-      const R = S.last; try { imgSheet(await drawResult({ R, data: S.data, months: S.months, extend: S.extend, plan: S.plan, cfg, T, trial, why: R && !R.results.length ? whyNone(R) : '', scn: S.scn, product: PROD, trScn: S.trScn, custom: S.custom })); } catch (e) { toast('تعذر إنشاء الصورة', true); }
+      const R = S.last; try {
+        if (opt.mode === 'client' && W.F99CalcCommit?.enabled===true) {
+          const X = { R, data:S.data, months:S.months, extend:S.extend, plan:S.plan, cfg, T, trial, why:R&&!R.results.length?whyNone(R):'',scn:S.scn,product:PROD,trScn:S.trScn,custom:S.custom };
+          const context = JSON.stringify(X), selection = {bank_key:'__comparison__',rank:1,scenario:PROD==='transfer'?S.trScn:S.scn,context};
+          const saved = await W.F99CalcCommit.saveChoice(selection, async () => {
+            if (S.last !== R || context !== JSON.stringify(X) || X.scn !== S.scn || X.trScn !== S.trScn || X.plan !== S.plan) throw Error('F99CALC_CHOICE_SELECTION_CHANGED');
+            return W.F99MaintenancePrint.captureMortgage(X, () => drawResult(X));
+          });
+          if (S.last !== R || context !== JSON.stringify(X) || X.scn !== S.scn || X.trScn !== S.trScn || X.plan !== S.plan) throw Error('F99CALC_CHOICE_SELECTION_CHANGED');
+          const a = saved.artifact.artifacts[0];imgSheet({url:'data:image/png;base64,'+a.base64,H:a.height,savedBlob:W.F99CalcCommit.selectionBlob(saved.artifact,a.kind)});return;
+        }
+        imgSheet(await drawResult({ R, data: S.data, months: S.months, extend: S.extend, plan: S.plan, cfg, T, trial, why: R && !R.results.length ? whyNone(R) : '', scn: S.scn, product: PROD, trScn: S.trScn, custom: S.custom }));
+      } catch (e) { toast(W.F99CalcCommit?.enabled===true?'تعذر استرداد الصورة الأصلية المعتمدة؛ لم نعد الحساب أو الخصم.':'تعذر إنشاء الصورة', true); }
     }
     // start
     // r59: the introduction is a separate card shown before any chat message (like «اختصر مشاويرك»); the full compound name is kept as typed
