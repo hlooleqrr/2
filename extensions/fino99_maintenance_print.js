@@ -49,7 +49,7 @@
     const sig = [137, 80, 78, 71, 13, 10, 26, 10];
     if (sig.some((b, i) => bytes[i] !== b)) fail('PNG_SIGNATURE');
     const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-    let p = 8, width = 0, height = 0, idat = false, ended = false, srgb = false, sbit = false, channels = 0;
+    let p = 8, width = 0, height = 0, idat = false, ended = false, srgb = false, sbit = false, exif = false, channels = 0;
     while (p < bytes.length) {
       if (p + 12 > bytes.length) fail('PNG_STRUCTURE');
       const len = dv.getUint32(p), end = p + 12 + len;
@@ -69,10 +69,17 @@
         if (srgb || idat || len !== 1 || bytes[p + 8] > 3) fail('PNG_SRGB'); srgb = true;
       } else if (kind === 'sBIT') {
         if (sbit || idat || len !== channels || bytes.subarray(p + 8, p + 8 + len).some(n => n !== 8)) fail('PNG_SBIT'); sbit = true;
+      } else if (kind === 'eXIf') {
+        if (exif || !srgb || idat || len !== 68) fail('PNG_EXIF');
+        // Only the exact big-endian Apple canvas geometry payload; no general EXIF.
+        const expected = '4d4d002a00000008000187690004000000010000001a000000000003a00100030000000100010000a002000400000001' +
+          width.toString(16).padStart(8, '0') + 'a003000400000001' + height.toString(16).padStart(8, '0') + '00000000';
+        if (Array.from(bytes.subarray(p + 8, p + 8 + len), b => b.toString(16).padStart(2, '0')).join('') !== expected) fail('PNG_EXIF');
+        exif = true;
       } else if (kind === 'IEND') {
         if (len || !idat || end !== bytes.length) fail('PNG_TRAILING'); ended = true;
       } else {
-        // No text/EXIF/profile/link metadata, APNG animation or HTML/polyglot tail.
+        // No other EXIF, text/profile/link metadata, APNG animation or HTML/polyglot tail.
         // Other platform encodings are unsupported and rejected, NEVER stripped.
         fail('PNG_CHUNK_' + kind);
       }
