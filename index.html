@@ -8591,7 +8591,12 @@ async function finoRpc(fn,args={},timeoutMs=12000){
         'apikey':FINO_SUPABASE_PUBLISHABLE_KEY,
         'Content-Type':'application/json',
         'Accept':'application/json',
-        ...(window.F99Maintenance?.ownerHeaders()||{})
+        ...(window.F99Maintenance?.ownerHeaders()||{}),
+        // Only these existing owner APIs bind the body token to this device on the server.
+        ...((fn==='f99r107_owner_online'||fn==='f99r107_owner_push'||fn==='f99r107_native_personal_cas'||fn==='f99legacy_owner')&&
+          window.F99S12Runtime?.owner?.()===true&&!!finoCentralAdminToken&&
+          (fn==='f99r107_owner_online'||fn==='f99r107_owner_push'?args?.p_admin_token:args?.p_token)===finoCentralAdminToken
+          ?{'x-f99maint-device-id':finoCentralDeviceId()}:{})
       },
       body:JSON.stringify(args||{}),
       signal:controller.signal
@@ -24878,7 +24883,7 @@ function rectangle(c,x,y,w,h,fill='#fff',stroke='#dae7ed',rad=18){c.beginPath();
 const lineValue=(label,v)=>[label,String(v)];
 async function buildCard(raw,opts={}){
  const model=opts.personalModel||null;if(model)window.F99PersonalRenderModel.assert(model);
- const cardScenario=model?model.scenario:cardScenario;
+ const cardScenario=model?model.scenario:requestedScenario;
  const r=model?model.result:(raw||{}),d=model?model.data:(opts.demoData||finoPortal?.data||{}),custom=opts.custom===true,person=model?model.person:(opts.demoPerson||who());
  const packageKey=model?model.packageKey:opts.packageKey||(window.F99V32MainAccess?.()?.packageKey||window.fino99ActivePackage?.()?.key||'');
  const design=model?model.design:opts.design||(await window.F99V54GetCardDesign?.(packageKey))||{};
