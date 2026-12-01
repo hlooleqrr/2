@@ -171,7 +171,7 @@
    const put=async wire=>{checkLive();
     const r=await raw.call(w,'f99calc_choice',{p_entry_token:e.entryToken,p_device_id:e.deviceId||finoCentralDeviceId(),p_receipt:anchor.receipt,p_request_id:anchor.requestId,p_choice_id:meta.choiceId,p_choice:JSON.parse(wire)},20000);
     checkLive();const cache=choices.get(key);
-    if(cache&&(pgCancel(r)||(r?.ok===false&&r.network===true&&r.httpStatus==null)))cache.pendingWire={choiceId:meta.choiceId,wire};return r;};
+    if(cache&&(pgCancel(r)||(r?.ok===false&&r.network===true&&r.httpStatus==null)||w.F99SessionSecurity?.isLocalPreSendRefusal?.(r)===true))cache.pendingWire={choiceId:meta.choiceId,wire};return r;};
    if(meta){const cache=choices.get(key),original=cache?.artifact,failed=cache?.pendingWire;
     const retry=stillSelected&&original&&failed?.choiceId===meta.choiceId?async()=>{
      checkLive();if(cache!==choices.get(key)||cache.pendingWire!==failed||!choiceRows.includes(meta))choiceFail('STALE_RETRY');
@@ -223,17 +223,35 @@
    const id=identity(current()),sh=await hash(id),anchor=anchors.get(sh);
    if(!anchor||jobs.has(id)||id!==identity(current()))choiceFail('ACCEPTED_RECEIPT_REQUIRED');
    const key=JSON.stringify([sh,anchor.receipt,anchor.requestId,selected.bank_key,selected.rank,selected.scenario,selected.context]);
-   let f=personalFlight;
+   const liveSelected=()=>{const l=w.F99CalcPersonalChoiceState?.();return !!l&&l.context===selected.context&&l.bank_key===selected.bank_key&&l.rank===selected.rank&&l.scenario===selected.scenario;};
+   const checkContext=()=>{const a=anchors.get(sh);
+    if(id!==identity(current())||jobs.has(id)||a?.receipt!==anchor.receipt||a?.requestId!==anchor.requestId)choiceFail('SESSION_CHANGED');
+    if(!liveSelected())choiceFail('SELECTION_CHANGED');};
+   const capture=async()=>{checkContext();const b=await w.F99MaintenancePrint.capturePersonal(w.getSelectedResult());checkContext();return b;};
+   let f=personalFlight;const joining=!!f;
    if(f && f.key!==key)choiceFail('BUSY');
    if(!f){
-    f={key,promise:null};personalFlight=f;
-    f.promise=saveChoice(selected,async()=>{
-     if(w.F99CalcPersonalChoiceState()?.context!==selected.context)choiceFail('SELECTION_CHANGED');
-     const b=await w.F99MaintenancePrint.capturePersonal(w.getSelectedResult());
-     if(w.F99CalcPersonalChoiceState()?.context!==selected.context)choiceFail('SELECTION_CHANGED');return b;
-    },manualPreview===true?()=>{const l=w.F99CalcPersonalChoiceState?.();return !!l&&l.context===selected.context&&l.bank_key===selected.bank_key&&l.rank===selected.rank&&l.scenario===selected.scenario;}:null).finally(()=>{if(personalFlight===f)personalFlight=null;});
+    f={key,promise:null,manualPreview:manualPreview===true,manualRecovery:null};personalFlight=f;
+    f.promise=saveChoice(selected,capture,manualPreview===true?liveSelected:null).finally(()=>{if(personalFlight===f)personalFlight=null;});
    }
-   saved=await f.promise;
+   try{saved=await f.promise;}catch(error){
+    // A joining explicit preview does not upgrade an automatic flight into a retry loop.
+    // After its failure, share at most one separate manual, authenticated read-first recovery.
+    if(!joining||manualPreview!==true||f.manualPreview||error?.message!=='F99CALC_CHOICE_NOT_ACKNOWLEDGED')throw error;
+    if(!f.manualRecovery){
+     if(personalFlight&&personalFlight!==f)throw error;
+     personalFlight=f;
+     f.manualRecovery=(async()=>{
+      checkContext();
+      const contextHash=await hash(selected.context),scopeHash=await hash(scopeIdentity(selected));checkContext();
+      const meta=choiceRows.find(x=>x.sessionHash===sh&&x.receipt===anchor.receipt&&x.requestId===anchor.requestId&&x.scopeHash===scopeHash&&x.contextHash===contextHash);
+      const cache=choices.get(JSON.stringify([sh,anchor.receipt,anchor.requestId,scopeHash,contextHash]));
+      if(!meta||!cache?.artifact||cache.pendingWire?.choiceId!==meta.choiceId)throw error;
+      return saveChoice(selected,capture,liveSelected);
+     })().finally(()=>{if(personalFlight===f)personalFlight=null;});
+    }
+    saved=await f.manualRecovery;
+   }
    const live=w.F99CalcPersonalChoiceState?.(),latest=anchors.get(sh);
    if(id!==identity(current())||jobs.has(id)||latest?.receipt!==anchor.receipt||latest?.requestId!==anchor.requestId)choiceFail('SESSION_CHANGED');
    if(!live||live.context!==selected.context||live.bank_key!==selected.bank_key||live.rank!==selected.rank||live.scenario!==selected.scenario)choiceFail('SELECTION_CHANGED');

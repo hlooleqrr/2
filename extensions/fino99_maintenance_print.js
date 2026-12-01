@@ -34,7 +34,8 @@
     if (typeof text !== 'string' || !text || text.length > Math.ceil(MAX_PNG / 3) * 4 ||
         text.length % 4 || !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(text)) fail('BASE64');
     let s; try { s = w.atob(text); } catch (_) { fail('BASE64'); }
-    const bytes = Uint8Array.from(s, c => c.charCodeAt(0));
+    const bytes = new Uint8Array(s.length);
+    for (let i = 0; i < s.length; i++) bytes[i] = s.charCodeAt(i);
     if (base64(bytes) !== text) fail('BASE64');
     return bytes;
   }
@@ -104,15 +105,18 @@
   function bundle(artifacts) {
     const b = {format: FORMAT, artifacts}; assertTransportBound(b); return freeze(b);
   }
-  function assertTransportBound(payload) {
+  function checkedTransport(payload) {
     let text; try { text = JSON.stringify(payload); } catch (_) { fail('TRANSPORT'); }
-    if (!text || utf8(text).length > MAX_TRANSPORT) fail('TRANSPORT_SIZE');
-    return utf8(text).length;
+    if (!text) fail('TRANSPORT_SIZE');
+    const size = utf8(text).length;
+    if (size > MAX_TRANSPORT) fail('TRANSPORT_SIZE');
+    return {text, size};
   }
+  function assertTransportBound(payload) { return checkedTransport(payload).size; }
   async function validate(input) {
-    // Snapshot before async work so mutation cannot switch the checked/replayed bytes.
-    assertTransportBound(input);
-    let b; try { b = JSON.parse(JSON.stringify(input)); } catch (_) { fail('SHAPE'); }
+    // Check the wire size and validate the very same immutable serialization.
+    const wire = checkedTransport(input);
+    let b; try { b = JSON.parse(wire.text); } catch (_) { fail('SHAPE'); }
     exactKeys(b, ['format', 'artifacts']);
     if (b.format !== FORMAT || !Array.isArray(b.artifacts)) fail('FORMAT');
     const kinds = b.artifacts.map(a => a && a.kind).join('|');

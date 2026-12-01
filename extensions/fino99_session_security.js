@@ -9,6 +9,16 @@
 })(typeof window === 'undefined' ? null : window, function () {
   'use strict';
   const VERSION = '20261115-s12-2';
+  // Local pre-send evidence only: neither JSON nor a wire response can supply this identity.
+  const LOCAL_PRE_SEND = Symbol('F99S12_LOCAL_PRE_SEND'), localRefusals = new WeakSet();
+  function localPreSendRefusal() {
+    const r = {ok: false, data: {ok: false, reason: 'S12_SESSION_NOT_VERIFIED'}};
+    Object.defineProperty(r, LOCAL_PRE_SEND, {value: true}); localRefusals.add(r); return r;
+  }
+  function isLocalPreSendRefusal(r) {
+    return !!r && localRefusals.has(r) && r[LOCAL_PRE_SEND] === true && r.ok === false &&
+      r.data?.ok === false && r.data.reason === 'S12_SESSION_NOT_VERIFIED' && !r.network && r.httpStatus == null;
+  }
   const NS = 'FINO99_NEW_SEPARATE_V2:';
   const MARKER = NS + 'S12_ENDED_LOCAL';
   const RECEIPTS = 'FINO99_APPOINTMENT_RECEIPTS_09';
@@ -101,7 +111,7 @@
       if (!same(snap)) return false;
       if (!activeState(r)) { verified = false; o.invalidate?.(); return false; }
       if (state && Date.parse(r.server_now) < Date.parse(state.server_now)) return true;
-      const server = Date.parse(r.server_now); offset = server - (o.now || Date.now)(); state = r; verified = true; o.conceal?.(false); return true;
+      const server = Date.parse(r.server_now); offset = server - (o.now || Date.now)(); state = r; verified = true; if (verification?.resuming) o.checkVisibleScope?.(); o.conceal?.(false); return true;
     }
     function active() { return verified && activeState(state) && (selected?.owner === true || now() < Math.min(Date.parse(state.idle_expires_at), Date.parse(state.expires_at) || Infinity)); }
     async function call(action, payload = {}, snap = context()) {
@@ -115,13 +125,13 @@
     function verificationPending() {
       return !verified && !!verification && same(verification.snap) && clock() < verification.deadline;
     }
-    function retryPending() { return verification?.retrying === true && verificationPending(); }
+    function retryPending() { return (verification?.retrying === true || verification?.resuming === true) && verificationPending(); }
     function verify() {
       const snap = context();
       if (!snap.token) return Promise.resolve(false);
       // Polling shares this request: it cannot keep extending initial verification.
       if (verification && same(verification.snap)) return verification.promise;
-      const pending = {snap, deadline: clock() + 20000, promise: null};
+      const pending = {snap, deadline: clock() + 20000, promise: null, resuming: !verified && snap.scope === 'entry' && !snap.owner && activeState(state) && now() < Math.min(Date.parse(state.idle_expires_at), Date.parse(state.expires_at) || Infinity)};
       verification = pending;
       pending.promise = (async () => {
         try {
@@ -179,6 +189,7 @@
       w.showPage?.('page1'); conceal(false);
     }
     const ctrl = createController({rpc: (fn, args) => originalRpc(fn, args, 20000), conceal,
+      checkVisibleScope: () => { const page = d.querySelector('.page.active'); if (page && !allowPage(page.id, browserContext())) w.showPage?.('page1'); },
       invalidate: () => { ctrl.replace(null); clearLocal(true); },
       ended: () => { clearLocal(true); w.location.reload(); }});
     const browserContext = () => ({...ctrl.context(), verified: ctrl.active(), owner: runtime?.owner?.() === true, renewalOnlyVerified: w.F99Renewal22?.authorized?.() === true});
@@ -339,7 +350,7 @@
         const snap = ctrl.context(), protectedEntry = !!args.p_entry_token, protectedReceipt = !!args.p_receipt_token;
         if (!LOGIN.has(fn) && fn !== 'f99s12_client_session' && (protectedEntry || protectedReceipt)) {
           const token = args.p_entry_token || args.p_receipt_token, scope = protectedReceipt ? 'receipt' : 'entry';
-          if (!ctrl.active() || snap.scope !== scope || snap.token !== token || snap.device !== String(args.p_device_id)) return {ok: false, data: {ok: false, reason: 'S12_SESSION_NOT_VERIFIED'}};
+          if (!ctrl.active() || snap.scope !== scope || snap.token !== token || snap.device !== String(args.p_device_id)) return localPreSendRefusal();
         }
         const r = await originalRpc.apply(this, arguments);
         if (LOGIN.has(fn)) {
@@ -584,6 +595,6 @@
     if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', boot, {once:true}); else boot();
     return true;
   }
-  const api = {version: VERSION, install, statementTimeout, trustedLogin, createLoginGate, createActivityGate, clearStorage, safeHttps, validOffers, activeState, allowPagePure: allowPage, createFlow, createController, LOGIN, MARKER, RECEIPTS};
+  const api = {version: VERSION, install, isLocalPreSendRefusal, statementTimeout, trustedLogin, createLoginGate, createActivityGate, clearStorage, safeHttps, validOffers, activeState, allowPagePure: allowPage, createFlow, createController, LOGIN, MARKER, RECEIPTS};
   return api;
 });
