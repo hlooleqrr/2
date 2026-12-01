@@ -147,7 +147,7 @@
         s.hidden = !(hold && state?.enabled);
         const text = s.querySelector('[data-maint-message]'); if (text && state?.enabled) text.textContent = state.message;
         const date = s.querySelector('[data-maint-expected]');
-        if (date) date.textContent = state?.expected_return ? new Intl.DateTimeFormat('ar-SA', {timeZone: 'Asia/Riyadh', dateStyle: 'medium', timeStyle: 'short', calendar: 'gregory'}).format(new Date(state.expected_return)) + ' (توقيت السعودية)' : 'يحددها المالك';
+        if (date) date.textContent = state?.expected_return ? new Intl.DateTimeFormat('ar-SA', {timeZone: 'Asia/Riyadh', dateStyle: 'medium', timeStyle: 'short', calendar: 'gregory'}).format(new Date(state.expected_return)) + ' (توقيت السعودية)' : 'سنعود قريبًا';
         const info = s.querySelector('[data-maint-error]'); if (info) { info.textContent = error; info.hidden = !error; }
       }
       const bootError = d.getElementById('f99maint-boot-error');
@@ -195,7 +195,7 @@
       const utc = node('p', '', 'f99maint-utc');
       function field(label, n) { const l = node('label', null, 'f99maint-field'); l.append(node('span', label), n); panel.append(l); }
       field('النص الذي يظهر للعميل', message); field('العودة المتوقعة بتوقيت السعودية (UTC+03:00) — اختياري', expected);
-      const explain = () => { try { utc.textContent = expected.value ? 'يُرسل للخادم UTC: ' + saudiToUTC(expected.value) : 'عند ترك الوقت فارغًا يظهر: يحددها المالك'; } catch (_) { utc.textContent = 'الوقت غير صالح؛ لم يُحفظ.'; } };
+      const explain = () => { try { utc.textContent = expected.value ? 'يُرسل للخادم UTC: ' + saudiToUTC(expected.value) : 'عند ترك الوقت فارغًا يظهر: سنعود قريبًا'; } catch (_) { utc.textContent = 'الوقت غير صالح؛ لم يُحفظ.'; } };
       expected.addEventListener('input', explain); explain(); panel.append(utc);
       const actions = node('div', null, 'f99maint-actions'); panel.append(actions, status);
       function show() {
@@ -354,7 +354,6 @@
       if (started) return; started = true;
       const retryStatus = () => { circuit = false; return publicStatus(true); };
       d.getElementById('f99maint-boot-retry')?.addEventListener('click', retryStatus);
-      button(surface()?.querySelector('[data-maint-actions]') || surface(), 'التحقق من الحالة', retryStatus);
       // Same discrete original admin entry at first/last surfaces only; never an admin panel.
       for (const position of ['first', 'last']) { const b = button(surface(), '', openOwnerLogin, 'admin-secret-trigger f99maint-secret'); b.setAttribute('aria-label', 'دخول المالك'); b.dataset.position = position; }
       wrapStore(); reconcile(); if (!firstCheck || (state && !fresh())) void publicStatus(false); void verifyOwner();
