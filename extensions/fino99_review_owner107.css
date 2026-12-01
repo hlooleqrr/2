@@ -1,0 +1,33 @@
+/* R107 owner review only. Existing theme and share-card CSS are untouched. */
+#f99-review-owner107{position:fixed;inset:0;z-index:2147483646;overflow:auto;background:#00172bcc;padding:14px;direction:rtl;color:#17394b;font:500 14px/1.85 Cairo,Tajawal,Tahoma,sans-serif}
+#f99-review-owner107 *{box-sizing:border-box}
+#f99-review-owner107 [hidden]{display:none!important}
+#f99-review-owner107 .f99ro107-sheet{max-width:1050px;margin:10px auto;background:#fff;border:1px solid #d7e4eb;border-radius:16px;box-shadow:0 18px 60px #00172b44;overflow:hidden}
+#f99-review-owner107 .f99ro107-head{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:15px 20px;border-bottom:1px solid #d7e4eb;background:#f3f9fc}
+#f99-review-owner107 h2{font-size:21px;line-height:1.6;margin:0}
+#f99-review-owner107 h3{font-size:17px;line-height:1.7;margin:0 0 12px}
+#f99-review-owner107 .f99ro107-body{padding:16px 20px 24px}
+#f99-review-owner107 .f99ro107-note{color:#557181;font-size:12px;line-height:1.85;overflow-wrap:anywhere}
+#f99-review-owner107 .f99ro107-sheet>nav,#f99-review-owner107 .f99ro107-sheet>.f99ro107-note,#f99-review-owner107 .f99ro107-status{margin:12px 20px}
+#f99-review-owner107 .f99ro107-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:10px 0}
+#f99-review-owner107 .f99ro107-button{font-family:inherit;font-size:13px;font-weight:700;line-height:1.7;color:#174b69;background:#fff;border:1px solid #afcedf;border-radius:10px;padding:9px 13px;min-height:42px;cursor:pointer;margin:0}
+#f99-review-owner107 .f99ro107-button:disabled{opacity:.55;cursor:wait}
+#f99-review-owner107 .f99ro107-button.f99ro107-primary,#f99-review-owner107 .f99ro107-button[aria-current=page]{background:#155979;color:white;border-color:#155979}
+#f99-review-owner107 .f99ro107-button.f99ro107-danger{color:#972d37;border-color:#dcb4b9;background:#fff6f6}
+#f99-review-owner107 :is(button,input,select,summary):focus-visible{outline:3px solid #2380a0;outline-offset:2px}
+#f99-review-owner107 .f99ro107-filters{display:flex;flex-wrap:wrap;align-items:end;gap:12px;margin:10px 0 16px}
+#f99-review-owner107 .f99ro107-field{display:flex;flex-direction:column;gap:5px;flex:1 1 220px;font-size:12px;color:#28556d}
+#f99-review-owner107 .f99ro107-field input,#f99-review-owner107 .f99ro107-field select{max-width:100%;width:100%;min-height:42px;border:1px solid #bad0dd;border-radius:9px;background:#fff;color:#17394b;font:inherit;padding:8px 10px}
+#f99-review-owner107 .f99ro107-field:has(input[type=checkbox]){flex-direction:row;align-items:start;justify-content:start;margin:12px 0;gap:10px}
+#f99-review-owner107 .f99ro107-field input[type=checkbox]{width:19px;min-height:19px;height:19px;order:-1;flex:none;margin:3px 0}
+#f99-review-owner107 input[type=date],#f99-review-owner107 input[type=datetime-local],#f99-review-owner107 input[type=number]{direction:ltr;text-align:right}
+#f99-review-owner107 .f99ro107-card{padding:16px;border:1px solid #d8e5ec;border-radius:13px;background:#fbfdff;margin:12px 0;overflow-wrap:anywhere}
+#f99-review-owner107 .f99ro107-kv{display:grid;grid-template-columns:minmax(140px,210px) 1fr;gap:5px 14px;margin:0 0 14px;font-size:13px}
+#f99-review-owner107 dt{color:#557181}#f99-review-owner107 dd{margin:0;font-weight:700;white-space:pre-wrap;overflow-wrap:anywhere}
+#f99-review-owner107 details{margin:10px 0;border-top:1px solid #d8e5ec;padding-top:10px}
+#f99-review-owner107 summary{cursor:pointer;font-weight:700;color:#215469;padding:4px 0}
+#f99-review-owner107 pre{direction:ltr;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;max-height:440px;overflow:auto;font:12px/1.8 monospace;background:#f2f7fa;border:1px solid #d8e5ec;border-radius:9px;padding:10px}
+#f99-review-owner107 .f99ro107-status{padding:10px 12px;border:1px solid #c7d9e6;border-radius:10px;background:#edf6fb;font-size:13px}
+#f99-review-owner107 .f99ro107-status[data-error=true]{background:#fff4f4;border-color:#dcb4b9;color:#972d37}
+iframe.f99ro107-print-frame{position:fixed;width:1px;height:1px;inset:0 auto auto 0;border:0;opacity:0;pointer-events:none}
+@media(max-width:620px){#f99-review-owner107{padding:5px}#f99-review-owner107 .f99ro107-sheet{margin:3px auto}#f99-review-owner107 .f99ro107-body{padding:12px}#f99-review-owner107 .f99ro107-head{padding:12px}#f99-review-owner107 h2{font-size:17px}#f99-review-owner107 .f99ro107-kv{grid-template-columns:1fr;gap:2px}#f99-review-owner107 dd{margin-bottom:8px}#f99-review-owner107 .f99ro107-actions>button{flex:1 1 150px}#f99-review-owner107 .f99ro107-field{flex-basis:100%}}

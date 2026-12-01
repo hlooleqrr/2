@@ -5821,6 +5821,7 @@ body:has(#page1.active)>.app>.ambient { display:none !important; }
 #f99s-modal .o3-partners{border:1px solid #dbe5ed;background:#f7fafc;padding:10px 14px;border-radius:12px;margin-top:12px;color:#31536b;line-height:1.7}
 
 </style>
+<link rel="stylesheet" href="extensions/fino99_review_owner107.css?v=r107-c2b43bab0679688f">
 </head>
 <body>
 <div id="f99maint-boot">
@@ -6396,6 +6397,8 @@ body:has(#page1.active)>.app>.ambient { display:none !important; }
 <script src="./extensions/bank_followup17_bootstrap.js?v=20261117r34a"></script>
 <script src="./extensions/fino99_session_security.js?v=r106c-9684d4e738951bad"></script>
 <script src="./extensions/fino99_performance.js?v=20261123r93"></script>
+<script src="./extensions/fino99_review107_calendar.js?v=r107-a334dc17f0492fe6"></script>
+<script src="./extensions/fino99_review107.js?v=r107-4b1849cf953a4d42"></script>
 <script>
 window.F99Performance && window.F99Performance.install(window);
 
@@ -6752,6 +6755,7 @@ let fino99CentralSyncBusy=false;
 window.F99ApplyConfirmedFinanceConfig=function(raw,context){
  if(context?.setting_key==='f99m_mortgage')return window.F99ApplyConfirmedMortgageConfig?.(raw)||{ok:false,reason:'MORTGAGE_HOOK_MISSING'};
  if(context?.setting_key!=='fino99_finance_config'||!raw?.banks)return {ok:false,reason:'INVALID_CONFIRMED_CONFIG'};
+ window.F99BuyoutReview107?.rememberSource(raw);
  finoAdminConfig=normalizeFINOAdminConfig(raw);fino99CentralRevision=JSON.stringify(raw);
  try{f99LocalStorage.setItem(FINO_ADMIN_STORAGE_KEY,JSON.stringify(finoAdminConfig))}catch(e){}
  applyFINOAdminConfig();if(typeof fino99EmployerAnswers!=='undefined')fino99EmployerAnswers.clear();
@@ -6781,6 +6785,7 @@ async function fino99ReadCentral(){
     const settings=r.data?.settings||{};
     const cfg=settings.fino99_finance_config;
     if(cfg&&cfg.banks&&typeof cfg==='object'){
+      window.F99BuyoutReview107?.rememberSource(cfg);
       const revision=JSON.stringify(cfg);
       if(revision!==fino99CentralRevision){
         fino99CentralRevision=revision;
@@ -6886,6 +6891,7 @@ function applyFINOAdminConfig(){
     };
   });
 
+  window.F99BuyoutReview107?.registerConfig(cfg);
   try{renderBanks();}catch(e){}
   try{renderSmartBanks();}catch(e){}
 }
@@ -6947,6 +6953,7 @@ function getExpiredAdminCandidateEntries(salary){
   return result;
 }
 function buildExpiredAdminResults(salary,earlySettlement,externalObligations){
+  if(window.F99BuyoutReview107?.scoped())return []; // Review rows are in the real ranking, not a misleading separate expired panel.
   const rows=getExpiredAdminCandidateEntries(salary);
   const results=rows.map(bank=>{
     const finance=buildFinance(bank,salary,earlySettlement,externalObligations);
@@ -6978,6 +6985,7 @@ function adminBankAllows(id,type){
   const entry=cfg?.banks?.[id];
   if(!entry)return true;
   if(!adminBankBaseAllows(id,type))return false;
+  if(window.F99BuyoutReview107?.scoped())return window.F99BuyoutReview107.allowBank(entry);
   return adminOfferStatus(entry).active;
 }
 function adminRateForBank(id,salary,type){
@@ -7046,7 +7054,7 @@ function applyAdminCandidateOverrides(candidates,salary){
     seen.add(x.key);
     unique.push(x);
   });
-  return unique;
+  return window.F99BuyoutReview107?.candidates ? window.F99BuyoutReview107.candidates(unique,salary,customerType) : unique;
 }
 
 /* ---------- Hidden login ---------- */
@@ -10161,13 +10169,13 @@ async function runFINOPortalBuyout(){
   return true;
 }
 function renderFINOPortalRankings(out){
-  return `<div class="portal-result">
+  return `<div class="portal-result">${window.F99BuyoutReview107?.status(out)||''}
     <div class="portal-result-head"><b>اختر إحدى جهات التمويل المرشحة</b><span>${out.length} عروض متاحة</span></div>
     <div class="portal-rank-title">اضغط على أي بنك لفتح تفاصيل عرضه</div>
     <div class="portal-rank-list">${out.map((r,i)=>`
-      <button type="button" class="portal-rank" onclick="showFINOPortalRank(${i})">
+      <button type="button" class="portal-rank" onclick="F99BuyoutReview107.armDetails(event,${i});showFINOPortalRank(${i})">
         <span class="num">${i+1}</span>
-        <span><b>${portalEsc(r.name)}</b><small>صافي الكاش ${money(r.cashAfterDebt)} • القسط ${money(r.installment)}</small></span>
+        <span><b>${portalEsc(r.name)}</b><small>صافي الكاش ${money(r.cashAfterDebt)} • القسط ${money(r.installment)}</small>${window.F99BuyoutReview107?.notice(r)||''}</span>
         <strong>${fmt(r.rate)}%</strong>
       </button>`).join('')}</div>
   </div>`;
@@ -10175,11 +10183,13 @@ function renderFINOPortalRankings(out){
 function showFINOPortalRank(index){
   const r=(latestResults||[])[index];
   if(!r)return;
+  window.F99BuyoutReview107?.nextDetail(index);
   selectedResultIndex=index;
   window.F99V38OnRank?.(index);
   portalUser(r.name);
   portalAssistant(`<div class="portal-result">
     <div class="portal-result-head"><b>${portalEsc(r.name)}</b><span>تفاصيل العرض</span></div>
+    ${window.F99BuyoutReview107?.notice(r)||''}${window.F99BuyoutReview107?.status(r)||''}
 
     <div class="portal-cash-hero">
       <small>صافي الكاش المتوقع بعد سداد المديونية</small>
@@ -10221,6 +10231,7 @@ function showFINOPortalRank(index){
     <div class="f85-finish">${window.F99V86UsageText?.()||''}<button type="button" class="portal-option" onclick="F99V82FinishReview()">انتهيت من مراجعة هذه الحسبة — وش الخيارات بعدها؟</button></div>
   </div>`);
 
+  void window.F99BuyoutReview107?.detailShown(index,r);
   if(activeAccess?.record?.central){
     finoCentralSaveCase({type:'open-result',rank:index+1,bank:r.name},r);
   }
@@ -14445,6 +14456,7 @@ async function fino99BronzeAcceptCalculation(intent=''){
 let f85PaidBasis=null; // Ephemeral per-page proof of an accepted original calculation; never persisted to the client.
 async function calculate(v32Options={}){
   const quotaContext=f99QuotaCapture();
+  try{const a=window.F99V32MainAccess?.();if(a?.central===true&&!a.owner&&a.packageKey==='fino99-bronze-buyout-20261107'&&!window.F99BuyoutReview107?.prepare)throw Error('REVIEW_ADAPTER_REQUIRED');await window.F99BuyoutReview107?.prepare();}catch(_){alert('تعذر قراءة سياسة مراجعة النسب من المركزية. لم تُعتمد حسبة من بيانات قديمة؛ حاول بعد عودة الاتصال.');return false;}
   if(typeof window.F99V32BeforeFinance==='function' && !(await window.F99V32BeforeFinance('buyout',{recalculate:v32Options?.recalculate===true})))return false;
   if(!f99QuotaIsCurrent(quotaContext))return false;
   const salary=Number(document.getElementById('salary').value);
@@ -14535,6 +14547,12 @@ async function calculate(v32Options={}){
     ['buyout_result','f37_installment','f37_cash','f37_principal'].includes(finoPortal?.step);
   const quotaIntent=JSON.stringify({basis:f85Basis,externalObligations,term:freeBuyoutTermMonths,signature:v32Signature||'',
     results:out.map(r=>({key:r.key,rate:r.rate,cash:r.cashAfterDebt,installment:r.installment,months:r.actualPayments,principal:r.principalBeforeFees}))});
+  let reviewGroup=null;
+  try{
+    reviewGroup=await window.F99BuyoutReview107?.capture(out,{salary,earlySettlement,externalObligations},quotaContext,f85Basis,f85Adjust,quotaIntent);
+    if(out.length && window.F99BuyoutReview107?.scoped() && (!reviewGroup || !window.F99CalcCommit?.enabled))throw Error('REVIEW_COMMIT_REQUIRED');
+  }catch(_){alert('تعذر تجهيز سجل سياسة النسب للاعتماد. لم تُعتمد حسبة أو يُخصم استخدام إضافي.');return false;}
+  if(!f99QuotaIsCurrent(quotaContext))return false;
   if(out.length && !f85Adjust && !(await fino99BronzeAcceptCalculation(quotaIntent)))return false;
   if(!f99QuotaIsCurrent(quotaContext))return false;
   if(out.length && !f85Adjust && window.F99CalcCommit?.hasPending(f85Entry)){
@@ -14550,13 +14568,17 @@ async function calculate(v32Options={}){
       {kind:'buyout',scope:'original-first-ranked-preview',input:{salary,earlySettlement,externalObligations,bank:selectedBank,customerType},results:out,
        obligations:typeof finoPortal==='undefined'?null:finoPortal.data?.f104||null,artifact,
        choice_context:{version:'FINO99-R106-CHOICE-CONTEXT-V1',continuation:true}},
-      {input:{client_name:cleanClientName(clientName)||'',customer_type:customerType||'',salary,salary_bank:selectedBankName||'',settlement:earlySettlement,external:externalObligations}});
+      {input:{client_name:cleanClientName(clientName)||'',customer_type:customerType||'',salary,salary_bank:selectedBankName||'',settlement:earlySettlement,external:externalObligations}},
+      window.F99BuyoutReview107?.commitPayload(reviewGroup)||null);
     if(!committed?.ok||committed.data?.state!=='committed'||!f99QuotaIsCurrent(quotaContext)){f99QuotaUnknownMessage();return false;}
     // Use acknowledged saved original values, never recompute an exact lost-response replay.
     if(Array.isArray(committed.data.payload?.print?.results))out.splice(0,out.length,...committed.data.payload.print.results);
+    try{await window.F99BuyoutReview107?.committed(reviewGroup,committed.data,out);}catch(_){f99QuotaUnknownMessage();return false;}
   }
+  if(reviewGroup && !reviewGroup.adjustment && !reviewGroup.committed){f99QuotaUnknownMessage();return false;}
   if(out.length && !f85Adjust)f85PaidBasis=f85Basis;
   if(out.length && v32Signature)window.F99V32LastAcceptedSignature=v32Signature;
+  if(!f99QuotaIsCurrent(quotaContext))return false;
   latestResults=out;
   selectedResultIndex=0;
   window.__FINO_LAST_REJECTIONS=evaluated.filter(bank=>!bank.policyEligible);
@@ -14813,6 +14835,7 @@ function selectResultBank(index){
   const externalObligations=Number(document.getElementById('externalObligations').value||0);
 
   renderResults(salary,earlySettlement,externalObligations,latestResults);
+  void window.F99BuyoutReview107?.detailShown(idx,latestResults[idx]);
   restoreResultEditorState(editorState);
 
   const page=document.getElementById('page3');
@@ -14933,7 +14956,7 @@ function renderResults(salary,earlySettlement,externalObligations,out){
 
   const c=document.getElementById('results');
   const resultName=cleanClientName(clientName);
-  const resultGreeting=resultName?`<div class="personal-greeting">${personalizedGreeting().replace(/[☀️🌤️🌙✨]/g,'').trim()} • هذه نتيجة ترشيحك الآن</div>`:'';
+  const resultGreeting=(window.F99BuyoutReview107?.status(out)||'')+(resultName?`<div class="personal-greeting">${personalizedGreeting().replace(/[☀️🌤️🌙✨]/g,'').trim()} • هذه نتيجة ترشيحك الآن</div>`:'');
   const lowDebtNotice=fino99LowDebtNoticeText(earlySettlement);
   const lowDebtNoticeHtml=lowDebtNotice?`<div class="bank-policy-warning">${escapeFINOAdminHtml(lowDebtNotice)}</div>`:'';
 
@@ -15011,6 +15034,7 @@ function renderResults(salary,earlySettlement,externalObligations,out){
 
     ${best.offerExpiry?`<div class="offer-expiry-notice">⏳ هذا العرض محدد حتى تاريخ <b>${best.offerExpiry}</b> • تطبق الشروط والأحكام.</div>`:''}
 
+    ${window.F99BuyoutReview107?.notice(best)||''}
     ${best.policyWarning?`<div class="bank-policy-warning">${best.policyWarning}</div>`:''}
     ${lowDebtNoticeHtml}
 
@@ -15197,13 +15221,14 @@ function renderResults(salary,earlySettlement,externalObligations,out){
 
     h+=`
       <div class="result-bank selectable-result ${idx===0 && selectedResultIndex!==0?'rank-one-alt':''}" role="button" tabindex="0"
-           onclick="selectResultBank(${idx})"
-           onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();selectResultBank(${idx});}">
+           onclick="F99BuyoutReview107.armDetails(event,${idx});selectResultBank(${idx})"
+           onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();F99BuyoutReview107.armDetails(event,${idx});selectResultBank(${idx});}">
         <div class="result-logo">${logo(b.key)}</div>
         <div>
           <div class="rank-chip">${idx===0?'الترشيح رقم 1 • الأفضل':`الترشيح رقم ${idx+1}`}</div>
           <div class="result-name">${b.name}</div>
           <div class="result-order">هامش الربح: ${fmt(b.rate)}%</div>
+          ${window.F99BuyoutReview107?.notice(b)||''}
           ${b.offerExpiry?`<div class="result-order" style="color:#8a5b00;font-weight:900">⏳ العرض حتى ${b.offerExpiry}</div>`:''}
           <div class="alt-cash">صافي الكاش المتوقع: <b>${money(b.cashAfterDebt)}</b></div>
           <div class="result-select-hint">اضغط لعرض تفاصيل هذا الترشيح ومشاركته</div>
@@ -22578,6 +22603,7 @@ async function refresh(force=false){
  loading=(async()=>{const key=sourceKey();const r=await window.finoRpc('f99v32_live_snapshot',{p_package_key:key},12000);
  if(!r?.ok||r?.data?.ok!==true||!r.data.finance?.banks)throw Error('تعذر الوصول للنسب المباشرة في المركزية. لا يمكن اعتماد حسبة من بيانات قديمة.');
  const data=r.data, cfg=data.finance,revision=s(data.finance_revision||'')+'|'+JSON.stringify(cfg);
+ window.F99BuyoutReview107?.rememberSource(cfg);
  if(revision!==lastRef){
    // Keep the ORIGINAL finance core the only source of bank formulas / rate bands.
    const normalized=normalizeFINOAdminConfig(cfg);finoAdminConfig=normalized;applyFINOAdminConfig();fino99CentralRevision=revision;
@@ -23374,7 +23400,7 @@ function details(r,type){const title=type==='installment'?'تم تخفيض ال�
  const newAmount=type==='installment'?r.installment:type==='principal'?r.principalBeforeFees:r.cashAfterDebt;
  const beforeLine=old!==null&&old!==undefined?`<div class="f38-change"><div><small>قبل التخفيض</small><s>${m(old)} ريال</s></div><div><small>بعد التخفيض</small><b>${m(newAmount)} ريال</b></div></div>`:'';
  const l=[['الجهة المرشحة',r.name],['أصل التمويل قبل الرسوم',m(r.principalBeforeFees)+' ريال'],['الرسوم الإدارية',m(r.adminFee)+' ريال'],['الضريبة على الرسوم الإدارية',m(r.adminVat)+' ريال'],['رسوم السلعة',m(r.commodityFee)+' ريال'],['رسوم بنكية إضافية',m(r.additionalFee)+' ريال'],['الصافي قبل سداد المديونية',m(r.netBeforeDebt)+' ريال'],['السداد المبكر',m(finoPortal?.data?.settlement)+' ريال'],['صافي الكاش بعد السداد',m(r.cashAfterDebt)+' ريال'],['القسط الشهري',m(r.installment)+' ريال'],['مدة التمويل',String(r.actualPayments)+' شهر'],['هامش الربح السنوي',m(r.rate)+'%'],['إجمالي الأرباح',m(r.totalProfit)+' ريال'],['إجمالي الأقساط مع الأرباح',m(r.grossWithProfit)+' ريال']];
- return `<div class="portal-result f38-full"><div class="portal-result-head"><b>${esc(title)} — ${esc(nm())}</b><span>حسبة مبدئية</span></div>${beforeLine}<div class="portal-detail-lines">${l.map(([a,b])=>`<div class="portal-detail-line"><span>${esc(a)}</span><b>${esc(b)}</b></div>`).join('')}</div><small>التاريخ والوقت (الرياض): ${time()} • الأرقام تقريبية وخاضعة لشروط جهة التمويل.</small><div class="portal-chat-actions">${window.F99V38BotStepsHtml?.(Number(selectedResultIndex)||0)||''}</div></div>`;
+ return `<div class="portal-result f38-full"><div class="portal-result-head"><b>${esc(title)} — ${esc(nm())}</b><span>حسبة مبدئية</span></div>${beforeLine}${window.F99BuyoutReview107?.notice(r)||''}${window.F99BuyoutReview107?.status(r)||''}<div class="portal-detail-lines">${l.map(([a,b])=>`<div class="portal-detail-line"><span>${esc(a)}</span><b>${esc(b)}</b></div>`).join('')}</div><small>التاريخ والوقت (الرياض): ${time()} • الأرقام تقريبية وخاضعة لشروط جهة التمويل.</small><div class="portal-chat-actions">${window.F99V38BotStepsHtml?.(Number(selectedResultIndex)||0)||''}</div></div>`;
 }
 window.F99V38FullResultHtml=details;
 window.F99V38BeforeAdjustment=(kind,r)=>{adjustment={kind,before:kind==='installment'?Number(r.installment):kind==='principal'?Number(r.principalBeforeFees):Number(r.cashAfterDebt)};};
@@ -23400,13 +23426,13 @@ window.F99V38DecorateBlob=async blob=>{if(window.F99CalcCommit?.isImmutableArtif
  return await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error('PNG_UNAVAILABLE')),'image/png'));
  }catch{return blob}
 };
-window.F99V38ShowSummary=async i=>{if(!inBot())return;const r=results()[i];if(r)tell(details(r,null));};
+window.F99V38ShowSummary=async i=>{if(!inBot())return;const r=results()[i];if(r){tell(details(r,null));void window.F99BuyoutReview107?.detailShown(i,r);}};
 window.F99V38ComparePicker=()=>{if(!inBot()||!canCompare())return note('المقارنة غير مشمولة في هذا الكود أو الباقة.');
  const opts=results().slice(0,4);tell(`<div class="f38-picker"><b>اختر من عرضين إلى أربعة عروض للمقارنة:</b>${opts.map((r,i)=>`<label><input type="checkbox" class="f38-cmp" value="${i}" ${i<2?'checked':''}> ${esc(r.name)}</label>`).join('')}${smallButtons([['قارن العروض المختارة','F99V38CompareNow()']])}</div>`);
 };
 window.F99V38CompareNow=()=>{if(!inBot()||!canCompare())return;const lastPicker=[...($('finoBotChat')?.querySelectorAll('.f38-picker')||[])].at(-1);const xs=[...(lastPicker?.querySelectorAll('.f38-cmp:checked')||[])].map(x=>Number(x.value));const sel=[...new Set(xs)];if(sel.length<2||sel.length>4)return note('حدد عرضين على الأقل وأربعة عروض كحد أقصى.');
  const arr=sel.map(i=>results()[i]).filter(Boolean);if(arr.length!==sel.length)return;const lines=[['القسط','installment'],['الصافي','cashAfterDebt'],['هامش الربح','rate'],['الأرباح','totalProfit'],['الإدارية','adminFee'],['الضريبة','adminVat'],['رسوم السلعة','commodityFee']];
- tell(`<div class="f38-table-scroll"><table class="f38-table"><thead><tr><th>البند</th>${arr.map(r=>`<th>${esc(r.name)}</th>`).join('')}</tr></thead><tbody>${lines.map(([name,key])=>`<tr><th>${name}</th>${arr.map(r=>`<td>${m(r[key])}${key==='rate'?'%':' ر.س'}</td>`).join('')}</tr>`).join('')}</tbody></table><small>مقارنة تقديرية من نفس نتائج الحسبة وبنسب المالك الحالية. لا تعني عروضًا ملزمة.</small></div>`);
+ tell(`<div class="f38-table-scroll"><table class="f38-table"><thead><tr><th>البند</th>${arr.map(r=>`<th>${esc(r.name)}${window.F99BuyoutReview107?.notice(r)||''}</th>`).join('')}</tr></thead><tbody>${lines.map(([name,key])=>`<tr><th>${name}</th>${arr.map(r=>`<td>${m(r[key])}${key==='rate'?'%':' ر.س'}</td>`).join('')}</tr>`).join('')}</tbody></table><small>مقارنة تقديرية من نفس نتائج الحسبة وبنسب المالك الحالية. لا تعني عروضًا ملزمة.</small></div>`);
 };
 // Owner controls: code-specific options, without forging a new package or bypassing paid services.
 function element(tag,txt){const n=document.createElement(tag);if(txt!==undefined)n.textContent=txt;return n}
@@ -29198,6 +29224,8 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 <script src="./extensions/fino99_contracts_center.js?v=r53a"></script>
 <link rel="stylesheet" href="./extensions/fino99_exec_chat.css?v=20261115r18">
 <script src="./extensions/fino99_calc_policy.js?v=20261117r25"></script>
+<!-- R107 PERSONAL buyout review integration: scoped, source-backed, no meter changes. -->
+<script src="./extensions/fino99_review_buyout107.js?v=r107-a7ebea3c52530481"></script>
 <script src="./extensions/fino99_rate_manager.js?v=20261116r22J"></script>
 <script src="./extensions/fino99_lazy22.js?v=20261117r25"></script>
 
@@ -29324,7 +29352,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 <!-- Calculation atomic interceptor loads below the ORIGINAL identity RPC rewrite. -->
 <script id="f99calc-local-build-gate">window.F99CalcCommitBuildEnabled=true; /* LOCAL CANDIDATE ROUTING ONLY; never server authorization. */</script>
 <script src="./extensions/fino99_maintenance_print.js?v=r106c-7cf8f6a34aa86ad0"></script>
-<script src="./extensions/fino99_calc_commit.js?v=r106c-7289018c893afca3"></script>
+<script src="./extensions/fino99_calc_commit.js?v=r107-61c5ef487f3cb489"></script>
 <script src="./extensions/fino99_identity22.js?v=20261118r36a"></script>
 <script src="./extensions/fino99_package_options22.js?v=20261117r34a"></script>
 <!-- r38: owner desk, appointments board, contracts & payments, client contract gate (additive). -->
@@ -29333,8 +29361,9 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 <link rel="stylesheet" href="./extensions/fino99_r52k.css?v=r52a">
 <script src="./extensions/fino99_r52k.js?v=r53c" defer></script>
 <link rel="stylesheet" href="./extensions/fino99_re42.css?v=20261122r88">
-<script src="./extensions/fino99_re42_engine.js?v=20261122r85"></script>
-<script src="./extensions/fino99_re42.js?v=r106c-8f60701fe2c01aed"></script>
+<script src="./extensions/fino99_review_mortgage107.js?v=r107-e67cab7b435aefc0"></script>
+<script src="./extensions/fino99_re42_engine.js?v=r107-024e704003943ea1"></script>
+<script src="./extensions/fino99_re42.js?v=r107-7565649e7e318132"></script>
 <script src="./extensions/fino99_r65.js?v=20261121r80"></script>
 <script src="./extensions/fino99_r67.js?v=20261121r81"></script>
 <style id="f99r104-style">
@@ -29895,5 +29924,6 @@ w.F99R104={version:'R106',start,submit,answer,notices,noticesHtml,noticesText,ca
 })(window);
 </script>
  <!-- R23 presentation-only enhancement: no calculator, inventory, or session modifications. -->
+<script src="extensions/fino99_review_owner107.js?v=r107-92d7a48133d26d80"></script>
 </body>
 </html>

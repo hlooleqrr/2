@@ -83,13 +83,16 @@
     return { pays: pays.map(p => Math.min(p, lo)), adjusted: true, level: lo };
   }
   // r49: pricing is separate from instalment distribution — the approved margin does not change with the instalment shape unless the bank has its own step rate.
-  function pickRate(bank, inp, cfg, plan, trial) {
+  function pickRate(bank, inp, cfg, plan, trial, review107) {
     const RT = bank.rates || {}; const IN = cfg.installments || {}; const sk = supportKey(inp);
-    const get = p => { let r = num((RT[p] || {})[sk], NaN); if (!(r > 0) && sk === 'etizaz') r = num((RT[p] || {}).upfront, NaN); return r; };
-    let r = get(plan); if (r > 0) return { rate: r, source: 'own' };
+    const get = (p, source) => { let slot = sk, r = num((RT[p] || {})[slot], NaN); if (!(r > 0) && sk === 'etizaz') { slot = 'upfront'; r = num((RT[p] || {})[slot], NaN); }
+      if (!(r > 0)) return null;
+      let review = null; if (review107 && !bank.test) { const A = root.F99ReviewMortgage107; if (!A) throw Error('MORTGAGE_REVIEW107_UNAVAILABLE'); review = A.evaluate(A.base(bank, cfg, p, slot, r), bank); }
+      return { rate: review && review.state === 'stopped' ? NaN : r, source, review107: review, reason: review && review.state === 'stopped' ? 'RATE_STOPPED' : undefined }; };
+    let r = get(plan, 'own'); if (r) return r;
     const sim = trial && nv(IN.sim_rate, 0) > 0 ? { rate: nv(IN.sim_rate, 0), source: 'owner_sim' } : null;
     if (plan === 'step' && bank.plan_pricing === 'separate') return sim || { rate: NaN, reason: 'NO_STEP_RATE' };
-    if (IN.same_margin !== false) { r = get(plan === 'step' ? 'fixed' : 'step'); if (r > 0) return { rate: r, source: 'same_margin' }; }
+    if (IN.same_margin !== false) { r = get(plan === 'step' ? 'fixed' : 'step', 'same_margin'); if (r) return r; }
     return sim || { rate: NaN, reason: 'NO_RATE' };
   }
   // r49: client-level capacity (no bank specifics): stage caps, highest fixed instalment (= lowest cap over the whole term), months before/after retirement.
@@ -255,7 +258,7 @@
   }
   // r50: «مصفوفة المنتجات والدعم العقاري» — owner rows keyed by bank x sector/entity x product x support x plan x term (+ salary band, age, amount limits).
   // A matching row prices the bank; with no matching row the bank's base rates are used exactly as before (never another bank's or product's rate).
-  function matrixRow(bank, inp, cfg, plan, N, pr) {
+  function matrixRow(bank, inp, cfg, plan, N, pr, review107) {
     const any = v => v == null || v === '' || v === 'any'; const sk = supportKey(inp);
     const cand = (cfg.product_matrix || []).filter(r => r && r.active !== false && r.bank === bank.id && num(r.rate) > 0
       && (any(r.sector) || r.sector === inp.sector) && (any(r.entity) || r.entity === inp.entity) && (any(r.property) || r.property === inp.property)
@@ -265,7 +268,8 @@
       if (num(r.min_salary) > 0 && pr.pre < num(r.min_salary)) { why = why || 'MIN_SALARY'; continue; }
       if (num(r.max_salary) > 0 && pr.pre > num(r.max_salary)) { why = why || 'MAX_SALARY'; continue; }
       if (num(r.max_age_end) > 0 && pr.birth && mbH(pr.today, addYears(pr.birth, num(r.max_age_end), CAL)) < N) { why = why || 'AGE'; continue; }
-      return { row: r };
+      let review = null; if (review107 && !bank.test) { const A = root.F99ReviewMortgage107; if (!A) throw Error('MORTGAGE_REVIEW107_UNAVAILABLE'); review = A.evaluate(A.matrix(bank, r, cfg), r); if (review.state === 'stopped') { why = why || 'RATE_STOPPED'; continue; } }
+      return { row: r, review107: review };
     }
     return { blocked: why || 'NO_RATE' };
   }
@@ -330,10 +334,16 @@
     { const FT = num(opt.fixedTerm); if (FT > 0 && N < FT) { const gc = termCap(pr, cfg, opt.extend, null); // r55: fixed package term — never shortened automatically
       return Object.assign(res, { reason: gc < FT ? (pr.monthsToMaxAge < FT ? 'AGE' : 'TERM') : (num(bank.max_term) > 0 && num(bank.max_term) < FT ? 'BANK_TERM' : 'BANK_AGE') }); } }
     const CU = opt.custom && num(opt.custom.rate) > 0 ? opt.custom : null; // r65: client-entered rate — this calculation only, never stored in the bank rates
-    const mx = CU ? null : matrixRow(bank, inp, cfg, plan, N, pr); if (mx && mx.blocked) return Object.assign(res, { reason: mx.blocked });
-    const pk = CU ? { rate: num(CU.rate), source: 'client' } : mx ? { rate: num(mx.row.rate), source: 'matrix' } : pickRate(bank, inp, cfg, plan, !!opt.trial); if (mx) res.matrixRow = mx.row.id || null; let rate = pk.rate; res.rateSource = pk.source || null;
+    const tracked = opt.review107 && !CU && !bank.test, A107 = tracked ? root.F99ReviewMortgage107 : null;
+    if (tracked && !A107) throw Error('MORTGAGE_REVIEW107_UNAVAILABLE');
+    if (tracked && (!A107.enabled(bank) || A107.future(bank))) return Object.assign(res, { reason: 'INACTIVE' });
+    // A selected offer has independent pricing/expiry; retain the original matrix amount/eligibility limits.
+    const mx = CU ? null : matrixRow(bank, inp, cfg, plan, N, pr, tracked && !opt.offerId); if (mx && mx.blocked) return Object.assign(res, { reason: mx.blocked });
+    const pk = CU ? { rate: num(CU.rate), source: 'client' } : opt.offerId ? { rate: NaN } : mx ? { rate: num(mx.row.rate), source: 'matrix', review107: mx.review107 } : pickRate(bank, inp, cfg, plan, !!opt.trial, tracked); if (mx) res.matrixRow = mx.row.id || null; let rate = pk.rate; res.rateSource = pk.source || null;
+    if (pk.review107) res.review107 = pk.review107;
     let offer = null;
-    if (opt.offerId) { offer = (bank.offers || []).find(o => o.id === opt.offerId) || null; if (!offerMatches(offer, inp, plan, N, opt.entity)) return Object.assign(res, { reason: 'OFFER_NOT_ELIGIBLE' }); rate = num(offer.rate); res.rateSource = 'offer'; }
+    if (opt.offerId) { offer = (bank.offers || []).find(o => o.id === opt.offerId) || null; if (!offerMatches(offer, inp, plan, N, opt.entity)) return Object.assign(res, { reason: 'OFFER_NOT_ELIGIBLE' }); rate = num(offer.rate); res.rateSource = 'offer';
+      if (tracked) { res.review107 = A107.evaluate(A107.offer(bank, offer, cfg), offer); if (res.review107.state === 'stopped') return Object.assign(res, { reason: 'RATE_STOPPED' }); } }
     if (!mx && !offer && num(opt.rateTerm) > 0 && N !== num(opt.rateTerm) && res.rateSource !== 'owner_sim' && res.rateSource !== 'client') return Object.assign(res, { reason: 'NO_TERM_RATE' }); // r55: a 240-month rate is never reused for another term
     if (!(rate > 0)) return Object.assign(res, { reason: pk.reason || 'NO_RATE' });
     const rows = schedule(pr, inp, cfg, N, bank, !!opt.trial); let pays;
@@ -364,7 +374,7 @@
     const FE = feeCalc(P, bank, cfg); const fee = FE.fee, vat = FE.vat;
     const totalPays = bankPays.reduce((a, b) => a + b, 0); const profit = totalPays - P;
     const st = stages(pays, rows); const pre = st.filter(s => !s.post), post = st.filter(s => s.post);
-    const offersAvail = (bank.offers || []).filter(o => o.active !== false && num(o.rate) > 0).map(o => ({ id: o.id, title: o.title, kind: (o.entities && o.entities.length) ? 'entity' : (o.plan === 'fixed' ? 'fixed' : 'general'), entities: o.entities || [], plan: o.plan || 'any',
+    const offersAvail = (bank.offers || []).filter(o => o.active !== false && num(o.rate) > 0 && (!tracked || A107.evaluate(A107.offer(bank, o, cfg), o).state !== 'stopped')).map(o => ({ id: o.id, title: o.title, kind: (o.entities && o.entities.length) ? 'entity' : (o.plan === 'fixed' ? 'fixed' : 'general'), entities: o.entities || [], plan: o.plan || 'any',
       eligibleNow: offerMatches(o, inp, o.plan && o.plan !== 'any' ? o.plan : plan, N, opt.entity) }));
     return Object.assign(res, { eligible: true, rate, method, offer: offer ? { id: offer.id, title: offer.title } : null, amount: P, amountR: r1(P), pays, clientPays: pays, monthlySupport: ms,
       stages: st, preStages: pre, postStages: post, firstInstallment: r1(pays[0]), maxInstallment: r1(Math.max.apply(null, pays)),
@@ -379,7 +389,7 @@
   function compare(inp, cfg, opt) {
     opt = opt || {}; const pr = profile(inp, cfg, opt.now); pr.birth = inp.birth;
     const plan = opt.plan || cfg.default_plan || 'fixed';
-    const all = (cfg.banks || []).map(b => quoteBank(b, inp, cfg, pr, { plan: (opt.plans || {})[b.id] || plan, months: opt.months, extend: opt.extend, trial: !!opt.trial, offerId: (opt.offers || {})[b.id], entity: opt.entity, cut: opt.cut, fixedTerm: opt.fixedTerm, rateTerm: opt.rateTerm, custom: opt.custom, consumerWarn: !!opt.consumerWarn }));
+    const all = (cfg.banks || []).map(b => quoteBank(b, inp, cfg, pr, { plan: (opt.plans || {})[b.id] || plan, months: opt.months, extend: opt.extend, trial: !!opt.trial, offerId: (opt.offers || {})[b.id], entity: opt.entity, cut: opt.cut, fixedTerm: opt.fixedTerm, rateTerm: opt.rateTerm, custom: opt.custom, consumerWarn: !!opt.consumerWarn, review107: !!opt.review107 }));
     const ok = rank(all.filter(x => x.eligible), cfg); const top = Math.max(1, num(cfg.top_n, 3));
     return { profile: pr, plan, months: opt.months, extend: !!opt.extend, capacity: capInfo(pr, inp, cfg, opt.months, !!opt.extend, !!opt.trial), results: ok, top: ok.slice(0, top), rest: ok.slice(top), excluded: all.filter(x => !x.eligible).map(x => ({ id: x.id, name: x.name, reason: x.reason, zeroFrom: x.zeroFrom, zeroTo: x.zeroTo, zeroPost: x.zeroPost })), etizaz: etizazPlan(inp, cfg), support: supportAmounts(inp, cfg) };
   }

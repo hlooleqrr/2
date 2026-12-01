@@ -268,8 +268,10 @@
     const cfg = opt.cfg; const PROD = opt.product === 'transfer' ? 'transfer' : 'quote'; const TRC = cfg.transfer || {}; // r54
     const T = PROD === 'transfer' ? Object.assign({}, cfg.texts || {}, TRT, TRC.texts || {}) : (cfg.texts || {}); const trial = !!opt.trial;
     const S = { data: { obligations: [] }, months: null, extend: null, plan: cfg.default_plan || 'step', offers: {}, plans: {}, entity: null, history: [], showRest: false, metered: {}, cut: null, busy: false, meterP: {}, scn: 'now' };
+    const REVIEW_CARDS107 = new WeakMap(); // each DOM recommendation owns its originating immutable audit handle/rank
+    if (PROD === 'quote' && W.F99ReviewMortgage107) W.F99ReviewMortgage107.registerRe42(cfg);
     if (PROD === 'transfer') { S.plan = TRC.default_plan === 'step' ? 'step' : 'fixed'; S.trScn = 'only'; } // r54
-    // r51: the entry captured when the bot opened (the platform heartbeat may clear it on a transient network failure while this overlay is open)
+    // r51: the entry captured when the bot opened (the platform heartbeat may clear it on a transient network failure while the overlay is open)
     const ENT0 = (() => { try { const e = typeof finoCentralRestoreEntry === 'function' ? finoCentralRestoreEntry() : null; return e && e.entryToken ? clone(e) : null; } catch (x) { return null; } })();
     // r48: an instalment type is offered only when enabled by the owner AND it has its own approved rates (no reuse of fixed rates for step)
     const IN = cfg.installments || {}; const anyRate = (b, p) => Object.values(((b.rates || {})[p]) || {}).some(v => Number(v) > 0); // r49: same approved margin unless the bank prices step separately
@@ -617,7 +619,7 @@
         sup: d.tr_keep ? { keep: true, monthly: d.tr_sm, paid: d.tr_sp, left: d.tr_sl || d.tr_left } : null, personalBase }); } // r54
       if (S.custom) return customCompare(); // r65: client-entered rate (never written to the bank rates)
       return E().compare(inpScn(), cfg, cmpOpt()); }
-    function cmpOpt() { return { plan: S.plan, months: S.months, extend: !!S.extend, trial, offers: S.offers, plans: S.plans, entity: S.entity || inp().entity, cut: S.cut, fixedTerm: FIX || undefined, rateTerm: Number((cfg.rate_ref || {}).months) || 240, consumerWarn: MG && (cfg.package || {}).consumer_warn_only !== false }; // r55; r65: consumer >45% = warning only
+    function cmpOpt() { return { plan: S.plan, months: S.months, extend: !!S.extend, trial, offers: S.offers, plans: S.plans, entity: S.entity || inp().entity, cut: S.cut, fixedTerm: FIX || undefined, rateTerm: Number((cfg.rate_ref || {}).months) || 240, consumerWarn: MG && (cfg.package || {}).consumer_warn_only !== false, review107: MG && opt.mode === 'client' && !trial && !S.custom && S.reviewPaid107 === true }; // r55; r65: consumer >45% = warning only
     }
     function scnBest(sc) { const I = inp(); const C = CL(); if (sc === 'closed') I.obligations = I.obligations.filter((o, i) => !C.some(c => c.i === i)); // r55: capacity difference current vs after closing
       try { const R = E().compare(I, cfg, Object.assign(cmpOpt(), { offers: {}, plans: {}, cut: null })); const b = R.results[0]; return { n: R.results.length, amt: b ? b.amount + upOf(b) : 0, cap: R.capacity ? R.capacity.first : null }; } catch (e) { return null; } }
@@ -681,6 +683,7 @@
         return 'لا توجد حاليًا نسب معتمدة لنوع الدعم في حالتك (' + (sk === 'none' ? 'تمويل غير مدعوم' : sk === 'monthly' ? 'دعم شهري' : 'دعم ' + sk) + ')؛ النسب المعتمدة الحالية للتمويل المدعوم بدعم مقدم. لم نعرض أي بنك حتى لا نعطيك نسبة غير صحيحة.';
       }
       const has = r => rs.includes(r);
+      if (has('RATE_STOPPED')) out.push('النسب المطابقة لحالتك موقوفة أو غير مؤكدة في سياسة المراجعة المركزية، ويلزم مراجعتها أو تحديثها قبل استخدامها');
       if (has('CONSUMER_OVER')) out.push('التزاماتك غير العقارية الحالية مرتفعة وتتجاوز الحد المسموح لشريحة دخلك' + (CL().length && S.scn !== 'closed' ? '؛ اختر «بعد الإقفال» لعرض الحسبة المشروطة' : '')); // r55: no percentage in the warning
       if (has('BANK_AGE')) out.push('عمرك عند نهاية مدة ' + S.months + ' شهرًا يتجاوز الحد الأعلى للعمر لدى الجهات المفعّلة'); if (has('BANK_TERM')) out.push('مدة الباقة أطول من الحد الأعلى للمدة لدى الجهات المفعّلة'); if (has('NO_TERM_RATE')) out.push('لا توجد نسب معتمدة لهذه المدة لدى الجهات المفعّلة');
       if (has('NO_CAPACITY')) out.push('بعد خصم التزاماتك لا يتبقى من نسبة الاستقطاع المسموحة قسط للتمويل العقاري' + (S.extend && pr && pr.R > 0 && pr.R < S.months ? ' (خصوصًا بعد التقاعد على المعاش التقديري ' + fmt2(pr.pension) + ' ريال)' : '') + '. تقدر تعدّل الالتزامات' + (S.extend ? ' أو توقف التمويل عند التقاعد' : ''));
@@ -743,7 +746,7 @@
       })(); S.meterP[sig] = pr; return pr;
     }
     // r54: owner archive of client calculations (inputs, results, recommendations, chat). Phone is kept only if the owner enabled it. Best effort; never blocks the client.
-    async function archivePut(R) { try {
+    async function archivePut(R, reviewPayload = null) { try {
       if (opt.mode !== 'client' || typeof finoRpc !== 'function') return true;
       // ARCHIVE_OFF must reject an uncharged admitted paid operation, never charge without a saved native print.
       let e = null; try { e = typeof finoCentralRestoreEntry === 'function' ? finoCentralRestoreEntry() : null; } catch (x) {} e = (e && e.entryToken) ? e : ENT0; if (!e || !e.entryToken) return;
@@ -772,7 +775,7 @@
       const reply = await W.F99CalcCommit.finishArchive( { p_entry_token: e.entryToken, p_device_id: e.deviceId || (typeof finoCentralDeviceId === 'function' ? finoCentralDeviceId() : ''), p_request_id: rid, p_product: PROD,
         p_data: { input: d, months: S.months, extend: !!S.extend, plan: S.plan, scn: PROD === 'transfer' ? S.trScn : S.scn, results: res, excluded: (R.excluded || []).map(x => [x.id, x.reason]), chat } },
         {kind:PROD, input:d, result:R, months:S.months, extend:!!S.extend, plan:S.plan, chat,artifact,
-         choice_context:{version:'FINO99-R106-CHOICE-CONTEXT-V1',continuation:true,phone_archive:(cfg.phone||{}).archive===true,phone_show:(cfg.phone||{}).show===true}});
+         choice_context:{version:'FINO99-R106-CHOICE-CONTEXT-V1',continuation:true,phone_archive:(cfg.phone||{}).archive===true,phone_show:(cfg.phone||{}).show===true}}, reviewPayload);
       if (!reply || !reply.ok || reply.data?.state !== 'committed') { bot('لم يؤكد الخادم حفظ الحسبة مع الخصم؛ أعد نفس المحاولة دون معرّف جديد. الربط بالأرشيف والقيم الأصلية محفوظان إذا اكتمل الاعتماد.', 'warn'); return false; }
       if (S.atomicSig) { S.metered[S.atomicSig] = true; S.atomicReceipts = S.atomicReceipts || {}; S.atomicReceipts[S.atomicSig] = {receipt:reply.data.receipt,requestId:reply.data.request_id}; if (reply.data?.meter?.r65) { S.q65 = reply.data.meter.r65; q65Draw(); } }
       return reply;
@@ -791,13 +794,102 @@
       if (!d.length) return '';
       return String(T.rate_ref_note || 'تنبيه: النسب الحالية مرجعية لحالة محددة، وحالتك تختلف في: {diff}. لذلك قد تختلف النسبة الفعلية لدى الجهة التمويلية.').replace(/\{diff\}/g, d.join('، '));
     }
-    async function results(fresh) {
-      S.foNew = 0; if (fresh && !(await meter())) { const why = S.q65Reason; // r65
+    function reviewOn107() { return MG && opt.mode === 'client' && !trial && !S.custom && S.reviewPaid107 === true; }
+    function reviewContext107(input) { return {mode:opt.mode,trial,paid:S.reviewPaid107===true,service:'mortgage_quote',requestId:S.reviewRequestId107,input_data:Object.assign({}, input || inpScn(), {months:S.months,extend:!!S.extend})}; }
+    // Recovery uses authenticated original native fields before consulting a changed policy catalog.
+    // It also clears the transport's pending job through its existing finishArchive acknowledgement path.
+    async function recoverQuote107() {
+      if (!MG || opt.mode !== 'client' || trial || S.custom || W.F99CalcCommit?.enabled !== true) return null;
+      const e = (typeof finoCentralRestoreEntry === 'function' && finoCentralRestoreEntry()) || ENT0;
+      if (!e) return null;
+      if (!W.F99CalcCommit.hasPending(e)) {
+        const sig=JSON.stringify([inp(),S.months,S.extend,S.custom||null]),earned=S.atomicReceipts?.[sig];
+        if (!earned || !S.reviewPaid107) return null;
+        const exact=await W.F99CalcCommit.recoverExact(e,earned.receipt,earned.requestId);
+        if (!exact?.ok || exact.data?.ok !== true || exact.data.state !== 'committed') throw Error('MORTGAGE_RECOVERY_UNCONFIRMED');
+        return exact;
+      }
+      const r = await W.F99CalcCommit.recover();
+      if (!r?.ok || r.data?.ok !== true) throw Error('MORTGAGE_RECOVERY_UNCONFIRMED');
+      if (r.data.state !== 'committed') return null;
+      const p = r.data.payload;
+      if (!p?.review107) return null; // Do not change unrelated custom/legacy accepted flows.
+      if (!p?.native || p.native.p_product !== PROD || !p.print?.result || !Array.isArray(p.print.result.results)) throw Error('MORTGAGE_RECOVERY_PRODUCT');
+      const n = p.native;
+      const finished = await W.F99CalcCommit.finishArchive({p_entry_token:e.entryToken,p_device_id:e.deviceId || (typeof finoCentralDeviceId === 'function' ? finoCentralDeviceId() : ''),p_request_id:n.p_request_id,p_product:n.p_product,p_data:n.p_data}, p.print, p.review107 || null);
+      if (!finished?.ok || finished.data?.ok !== true || finished.data.state !== 'committed') throw Error('MORTGAGE_RECOVERY_UNCONFIRMED');
+      return finished;
+    }
+    function restoreNative107(data) {
+      const p=data.payload, n=p.native.p_data || {}, v=p.print;
+      const oldName=S.data.name, oldPhone=S.data.phone;
+      S.data=clone(n.input || v.input || {}); if (!S.data.name && oldName) S.data.name=oldName; if (!S.data.phone && oldPhone) S.data.phone=oldPhone;
+      S.months=v.months; S.extend=!!v.extend; S.plan=v.plan;
+      S.scn=n.scn || 'now'; S.offers={}; S.plans={}; S.cut=null; S.history=[];
+      for (const b of v.result.results) { if (b.offer?.id != null) S.offers[b.id]=b.offer.id; if (b.plan && b.plan!==S.plan) S.plans[b.id]=b.plan; }
+      S.reviewPaid107=!!p.review107; S.reviewRequestId107=data.request_id;
+      const sig=JSON.stringify([inp(),S.months,S.extend,S.custom||null]);
+      S.metered[sig]=true; S.atomicReceipts=S.atomicReceipts||{};
+      S.atomicReceipts[sig]={receipt:data.receipt,requestId:data.request_id};
+      if (data.meter?.r65) { S.q65=data.meter.r65; q65Draw(); }
+    }
+    // Concurrent approvals share one calculation/commit/bind, not just an admission promise.
+    function results(fresh) {
+      if (S.resultsP107) return S.resultsP107;
+      const job=results107(fresh); S.resultsP107=job;
+      job.then(() => { if (S.resultsP107===job) S.resultsP107=null; }, () => { if (S.resultsP107===job) S.resultsP107=null; });
+      return job;
+    }
+    async function results107(fresh) {
+      let recovered107=null;
+      if (fresh) { try { recovered107=await recoverQuote107(); } catch (e) { bot('تعذر استرداد إقرار الحسبة السابقة؛ لم نعد الاحتساب أو نطلب خصمًا جديدًا. أعد نفس المحاولة.', 'warn'); return; } }
+      if (recovered107) restoreNative107(recovered107.data);
+      if (!recovered107 && MG && opt.mode === 'client' && !trial && !S.custom) {
+        // R65 status is a guarded read, not a charge. Owner-reserved trial/legacy codes return r65:null.
+        if (S.reviewPaid107 == null && S.q65P) await S.q65P;
+        if (S.reviewPaid107 == null) await q65Fetch();
+        if (S.reviewPaid107 == null) { bot('تعذر التحقق من استحقاق الباقة العقارية من المركزية. لم نعتمد حسبة جديدة ولم نطلب خصمًا؛ حاول مرة أخرى.', 'warn'); return; }
+        if (S.reviewPaid107) { try { if (!W.F99ReviewMortgage107) throw Error('MORTGAGE_REVIEW107_UNAVAILABLE'); await W.F99ReviewMortgage107.prepare(); } catch (e) { bot('تعذر تحديث سياسة مراجعة النسب من المركزية. لم نعتمد حسبة جديدة ولم نطلب خصمًا؛ حاول مرة أخرى.', 'warn'); return; } }
+      }
+      S.foNew = 0; if (fresh && !recovered107 && !(await meter())) { const why = S.q65Reason; // r65
         if (MG && S.custom && (why === 'R65_CUSTOM_DONE' || why === 'R65_CUSTOM_OFF')) { S.custom = null; const w = el('div', 're42-choices'); btn(w, 'الرجوع للحسبة بالنسب المرجعية', () => results(true), 're42-chip'); dock.append(w); scroll(); }
         else if (MG && why === 'R65_REF_DONE' && !S.custom && customOn() && custLeft() > 0) { const w = el('div', 're42-choices'); btn(w, 'احسب بنسبة من عندك', () => last87('custom', customStart), 're42-chip'); dock.append(w); scroll(); }
         if (MG && foLeft() === 0) renewAsk(); /* r85 */ return; }
-      let R; try { R = compute(); } catch (e) { bot(ERR[e.message] || 'تعذر الحساب: ' + e.message, 'warn'); return; }
-      if (fresh) { const committed = await archivePut(R); if (!committed) return; if (committed.data?.payload?.print?.result) R = committed.data.payload.print.result; }
+      let R, staged107=null, nextHandle107=null, committed107=recovered107;
+      try {
+        R = recovered107 ? recovered107.data.payload.print.result : compute();
+        if (reviewOn107() && fresh && !recovered107) {
+          if (W.F99CalcCommit?.enabled !== true) throw Error('MORTGAGE_NATIVE_COMMIT_REQUIRED');
+          staged107=W.F99ReviewMortgage107.stageRe42(R,cfg,reviewContext107());
+        }
+        if (fresh && !recovered107) {
+          committed107=await archivePut(R, staged107 ? W.F99ReviewMortgage107.commitPayload(staged107) : null);
+          if (!committed107) return;
+          if (committed107.data?.payload?.print?.result) R=committed107.data.payload.print.result;
+        }
+        if (reviewOn107()) {
+          if (fresh) {
+            const data=committed107?.data;
+            if (!data?.payload?.review107 || !data.payload.print?.result) throw Error('MORTGAGE_REVIEW107_COMMIT_ACK_REQUIRED');
+            S.reviewRequestId107=data.request_id;
+            // Rebuild only the handle from STORED original outputs; policy tickets are not refreshed for replay.
+            nextHandle107=W.F99ReviewMortgage107.stageRe42(R,cfg,reviewContext107(data.payload.native?.p_data?.input));
+            await W.F99ReviewMortgage107.bindRe42(nextHandle107,data);
+            S.reviewOriginal107=nextHandle107;
+          } else {
+            if (!S.reviewOriginal107) throw Error('MORTGAGE_REVIEW107_COMMIT_ACK_REQUIRED');
+            nextHandle107=W.F99ReviewMortgage107.recordRe42(R,cfg,reviewContext107(),S.reviewOriginal107);
+            if (nextHandle107?.ready) await nextHandle107.ready;
+          }
+        }
+      } catch (e) { bot(ERR[e.message] || 'تعذر تأكيد نتيجة مراجعة النسب: ' + e.message + '؛ لم نعرض نتيجة غير مربوطة بإقرارها ولم نطلب خصمًا إضافيًا.', 'warn'); return; }
+      S.reviewHandle107=nextHandle107;
+      // JSON native replay loses alias identity. Top/rest cards must own the exact accepted
+      // result objects checked by the unchanged selected-choice/PNG guard (no numeric/rank change).
+      if (committed107?.data?.payload?.print?.result && Array.isArray(R.results)) {
+        const topCount=Array.isArray(R.top) ? R.top.length : Math.max(1,Number(cfg.top_n)||3);
+        R.top=R.results.slice(0,topCount); R.rest=R.results.slice(topCount);
+      }
       S.last = R; clearDock(); if (resEl) resEl.remove(); resEl = el('div', 're42-card re42-res'); log.append(resEl);
       resEl.append(el('h3', '', tpl(T.results_title || 'نتائج التمويل العقاري لك يا {name}', S.data)));
       if (MG && S.custom) customHead(); // r65
@@ -866,6 +958,12 @@
       resEl.append(act); r65After(R); resEl.append(discEl()); scroll();
       if (MG && fresh && (opt.mode !== 'client' || S.foNew)) { S.foArm = true; foAfter(R); } // r73 (r85: a NEW counted result arms the follow offer once)
     }
+    function auditError107(host, handle, detailRank) {
+      if (!host || host.querySelector('.re107-audit-error')) return;
+      const p = el('div', 're42-note re107-audit-error'); p.setAttribute('role', 'status'); p.append(el('span', '', detailRank ? 'تعذر تأكيد تسجيل فتح التفاصيل. أعد محاولة تسجيل الفتح دون خصم حسبة.' : 'تعذر تأكيد حفظ سجل مراجعة النسب. الحسبة المعروضة لا تتغير؛ أعد محاولة حفظ السجل دون خصم حسبة.'));
+      if (handle && typeof handle.retry === 'function') btn(p, detailRank ? 'إعادة تسجيل فتح التفاصيل' : 'إعادة حفظ السجل', async ev => { ev.target.disabled = true; try { if (detailRank) await W.F99ReviewMortgage107.open(handle, detailRank); else await handle.retry(); p.remove(); } catch (e) { ev.target.disabled = false; } }, 're42-mini'); host.append(p);
+    }
+    function auditWatch107(handle, host) { if (handle && handle.ready) Promise.resolve(handle.ready).catch(() => auditError107(host, handle)); }
     // ---------- r65: package quotas, client-rate calculation, contact, disclaimer ----------
     function MO() { return S.custom ? S.custom.months : S.months; }
     function customOn() { return MG && (cfg.package || {}).custom_enabled !== false && !(S.q65 && S.q65.custom_enabled === false); }
@@ -875,7 +973,7 @@
     async function q65Fetch() { if (opt.mode !== 'client' || !MG || typeof finoRpc !== 'function') return;
       try { const le = await liveEntry(); if (!le.e) return; const e = le.e; const dev = e.deviceId || (typeof finoCentralDeviceId === 'function' ? finoCentralDeviceId() : '');
         const r = await finoRpc('f99r65_client_meter', { p_entry_token: e.entryToken, p_device_id: dev, p_request_id: null, p_kind: 'status' }, 12000);
-        if (r && r.ok && r.data && r.data.r65) { S.q65 = r.data.r65; q65Draw(); } } catch (x) {} }
+        if (r && r.ok && r.data && r.data.ok !== false && Object.prototype.hasOwnProperty.call(r.data, 'r65')) { S.reviewPaid107 = !!r.data.r65; if (r.data.r65) { S.q65 = r.data.r65; q65Draw(); } } } catch (x) {} }
     function q65Draw() { if (!S.q65 || !Q65) return; Q65.innerHTML = ''; Q65.hidden = true; draw85(); } // r85: the path balances are one short line under the single indicator; no renewal box while any balance is left
     function customBank(c) { // «بنك آخر»: a neutral, client-named bank used only for this calculation (never saved)
       return { id: '__client', name: c.bankName, active: true, approved: true, included: true, test: false, plans: ['fixed', 'step'], rates: {}, logo: '' }; }
@@ -939,12 +1037,14 @@
       return w; }
     function bankCard(b, i) { // r51: debt-transfer results style (white card, navy name, big blue amount, labelled metrics); details folded
       const c = el('div', 're42-bank' + (i === 0 ? ' top1' : '')); c.dataset.bank = b.id; c.tabIndex = 0; c.setAttribute('role', 'button'); // r54: tap → text / image
+      if (MG) REVIEW_CARDS107.set(c, {handle: S.reviewHandle107, rank: i + 1});
       c.addEventListener('click', ev => { if (ev.target.closest('button,a,summary,details,input,select')) return; if (MG) togDet(c); else pickBank(b, i); });
       c.addEventListener('keydown', ev => { if ((ev.key === 'Enter' || ev.key === ' ') && ev.target === c) { ev.preventDefault(); if (MG) togDet(c); else pickBank(b, i); } });
       const rk = el('div', 're42-rk'); rk.append(el('span', 're42-rkl', S.custom ? 'حسبة بنسبة مدخلة من العميل' : (ORD[i] || ('الترشيح ' + (i + 1))))); if (S.data.salary_bank && S.data.salary_bank === b.id) rk.append(el('span', 're42-tag salary', 'بنك نزول راتبك')); c.append(rk);
       const h = el('div', 're42-bh'); h.append(logoBox(b)); const nm = el('div', 're42-bn'); nm.append(el('b', '', b.name));
       const tg = el('div', 're42-tags'); if (!MG && b.rateSource === 'same_margin') tg.append(el('small', 're42-tag est', 'تقديري — المتزايد غير معتمد من البنك')); if (MG && b.rateSource !== 'owner_sim') tg.append(el('small', 're42-tag est', b.rateSource === 'client' ? 'نسبة مدخلة من العميل — ليست نسبة معلنة من FINO99' : 'نسبة مرجعية مبدئية')); /* r65 */ /* r59 */ if (b.rateSource === 'owner_sim') tg.append(el('small', 're42-tag test', 'محاكاة داخلية للمالك')); if (b.test) tg.append(el('small', 're42-tag test', 'بنك اختبار')); if (tg.childNodes.length) nm.append(tg);
       const rt = el('div', 're42-rate'); rt.append(el('b', '', pct(b.rate)), el('small', '', b.method === 'flat' ? 'هامش ربح ثابت' : 'هامش الربح السنوي')); h.append(nm, rt); c.append(h);
+      if (MG && W.F99ReviewMortgage107) W.F99ReviewMortgage107.notice(c, b.review107); // HTML only: never canvas, share text, export, or a sibling recommendation
       const tot84 = MG && (upOf(b) > 0 || !!(b.etz && b.etz.amount > 0)); /* r84 */ const amt = el('div', 're42-amt'); amt.append(el('small', '', PROD === 'transfer' ? 'مبلغ التمويل اللازم للتحويل' : (tot84 ? 'إجمالي المبلغ المتاح لشراء العقار' : (MG ? 'مبلغ التمويل العقاري من جهة التمويل' : (upOf(b) ? (T.total_with_support || 'إجمالي التمويل المتاح مع الدعم') : 'مبلغ التمويل العقاري من البنك')))), el('b', '', fmt(tot84 ? b.propertyValueR : b.amount + upOf(b)) + ' ريال')); c.append(amt); // r55
       { const tb = trBox(b); if (tb) c.append(tb); } // r54
       { const sv = sumRows(b); if (sv) c.append(sv); }
@@ -1079,7 +1179,7 @@
       btn(s2.body, 'خروج', () => { S.exitOk = true; s2.ov.remove(); sh.ov.remove(); }, 're42-go wide alt'); } // the calculation is not kept as a resumable session; the operational archive is unchanged
     function togDet(c) { const d0 = c.querySelector('.re55-det'); if (!d0) return; const open = d0.hidden; // r55: one bank's details at a time
       (resEl || c.parentNode).querySelectorAll('.re42-bank').forEach(x => { const y = x.querySelector('.re55-det'); if (y) y.hidden = true; x.classList.remove('open'); const t = x.querySelector('.re55-tg'); if (t) t.textContent = 'عرض التفاصيل'; });
-      if (open) { d0.hidden = false; c.classList.add('open'); const t = c.querySelector('.re55-tg'); if (t) t.textContent = 'إخفاء التفاصيل'; try { c.scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch (e) {} } }
+      if (open) { d0.hidden = false; c.classList.add('open'); const t = c.querySelector('.re55-tg'); if (t) t.textContent = 'إخفاء التفاصيل'; const h = REVIEW_CARDS107.get(c); if (h && h.handle && W.F99ReviewMortgage107) Promise.resolve(W.F99ReviewMortgage107.open(h.handle, h.rank)).catch(() => auditError107(c, h.handle, h.rank)); try { c.scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch (e) {} } }
     // r54: transfer details inside the bank card (amount = transfer need only; extra capacity and personal financing shown separately, never added)
     function chipsT(b) { return ['تحويل مديونية عقارية', S.data.tr_keep ? 'مع استمرار الدعم (مشروط)' : (S.data.tr_supported ? 'بدون الدعم' : null), b.months + ' شهرًا (' + durTxt(b.months) + ')', b.plan === 'fixed' ? 'قسط ثابت' : 'قسط متزايد', S.trScn === 'buy' ? 'مع شراء الشخصي' : null].filter(Boolean); }
     function trBox(b) { const X = b.transfer; if (!X) return null; const w = el('div', 're42-sum re54-trb');
@@ -1264,7 +1364,7 @@
       try { const r = await ownerCall('save', { config: Wc, note: note.value.trim(), expected_revision: S.revision }); toast('تم الحفظ (نسخة ' + r.revision + ')'); await reload(); }
       catch (e) { toast('لم يتم الحفظ: ' + reason(e.message), true); } finally { saveB.disabled = false; }
     }
-    async function reload(keepTab) { S = await ownerCall('get'); Wc = clone(S.config); dirty = false; dirtyL.textContent = 'لا توجد تغييرات'; dirtyL.classList.remove('dirty'); note.value = ''; show(cur); }
+    async function reload(keepTab) { S = await ownerCall('get'); Wc = clone(S.config); if (W.F99ReviewMortgage107) W.F99ReviewMortgage107.registerRe42(S.config); dirty = false; dirtyL.textContent = 'لا توجد تغييرات'; dirtyL.classList.remove('dirty'); note.value = ''; show(cur); }
     async function setFlag(d, msg) { try { const r = await ownerCall('set', Object.assign({ expected_revision: S.revision, note: msg }, d)); toast(msg); pubCache = null; if (dirty) { S.revision = r.revision; S.enabled = r.enabled; S.visible = r.visible; S.mode = r.mode; show(cur); } else await reload(); } catch (e) { toast(reason(e.message), true); } }
     const reason = c => ({ REVISION_CONFLICT: 'تم تعديل الإعدادات من جهاز آخر؛ أعد فتح المركز', ADMIN_UNAUTHORIZED: 'انتهت جلسة المالك', MAX_TERM_RANGE: 'المدة القصوى بين 12 و420 شهرًا', MAX_AGE_RANGE: 'عمر نهاية التمويل بين 50 و85',
       DTI_RANGE: 'نسبة الاستقطاع بين 1 و100', PENSION_DIVISOR_RANGE: 'قاسم المعاش غير منطقي', BANK_ID_INVALID: 'معرّف بنك مكرر أو فارغ' }[c] || (String(c).startsWith('REAL_RATE_NEEDS_DOCS') ? 'لا يمكن اعتماد نسبة بنك حقيقي دون المنتج والمصدر وتاريخ السريان' : String(c).startsWith('RATE_RANGE') || String(c).startsWith('OFFER_RATE_RANGE') ? 'نسبة خارج النطاق (0–30%)' : c));

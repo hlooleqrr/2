@@ -61,7 +61,7 @@
   if(!j.payload){
    if(!payload.print.artifact&&typeof w.F99CalcArtifactPrepare==='function'){
     const prepared=await w.F99CalcArtifactPrepare({service:j.service,native:copy(payload.native),originalPrint:copy(payload.print)});
-    if(prepared)payload={native:payload.native,print:{...payload.print,artifact:prepared}};
+    if(prepared)payload={...payload,print:{...payload.print,artifact:prepared}};
    }
    if(!w.F99MaintenancePrint||!payload.print.artifact)throw Error('F99CALC_APPROVED_ARTIFACT_REQUIRED');
    payload.print.artifact=await w.F99MaintenancePrint.validate(payload.print.artifact);
@@ -209,20 +209,20 @@
    const j=jobs.get(identity({entryToken:args.p_entry_token,deviceId:args.p_device_id}));
    if(!j)return Promise.resolve({ok:false,data:{ok:false,reason:'F99CALC_RECEIPT_REQUIRED'}});
    const native={p_input:args.p_input,p_result:args.p_result,p_event:args.p_event??null,p_compact_card:args.p_compact_card??null,p_detailed_card:args.p_detailed_card??null};
-   return commit(j,{native,print:stage});
+   return commit(j,{native,print:stage.print,...(stage.review107!=null?{review107:stage.review107}:{})});
   }
   return raw.call(this,fn,args,...rest);
  };
- async function finishCase(event,result,print,override=null){
+ async function finishCase(event,result,print,override=null,review107=null){
   const k=identity(current()),j=jobs.get(k);if(!j)return {ok:false,data:{ok:false,reason:'F99CALC_ADMISSION_REQUIRED'}};
-  staged=copy(print);let r;try{r=await w.finoCentralSaveCase(event,result,override);}finally{staged=null;}
+  staged=copy({print,review107});let r;try{r=await w.finoCentralSaveCase(event,result,override);}finally{staged=null;}
   if(resultOK(r)&&r.data.state==='committed'){jobs.delete(k);persist();showPending();return r;}
   showPending();return r||{ok:false,quotaUnknown:true};
  }
- async function finishArchive(args,print){
+ async function finishArchive(args,print,review107=null){
   const k=identity({entryToken:args.p_entry_token,deviceId:args.p_device_id}),j=jobs.get(k);
   if(!j)return {ok:false,data:{ok:false,reason:'F99CALC_ADMISSION_REQUIRED'}};
-  const r=await commit(j,{native:{p_request_id:args.p_request_id,p_product:args.p_product,p_data:args.p_data},print});
+  const r=await commit(j,{native:{p_request_id:args.p_request_id,p_product:args.p_product,p_data:args.p_data},print,...(review107!=null?{review107}:{})});
   if(resultOK(r)&&r.data.state==='committed'){jobs.delete(k);persist();showPending();}else showPending();return r;
  }
  async function recover(){const activated=await activate(current()),j=activated.j||jobs.get(activated.k);if(!j?.receipt)return {ok:false};
