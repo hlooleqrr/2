@@ -247,19 +247,22 @@
       show(); host.append(panel);
     }
     function closeLogin() { if (ownerLogin) { ownerLogin.querySelector('input').value = ''; ownerLogin.remove(); ownerLogin = null; } }
-    function openOwnerLogin() {
+    function openOwnerLogin(fromMaintenanceDot = false) {
+      const restrictedCopy = fromMaintenanceDot === true && state?.enabled === true;
       if (owner()) { w.openOwnerHub?.(); return; }
       if (ownerLogin) return;
-      ownerLogin = node('div', null, 'f99maint-login'); ownerLogin.id = 'f99maint-owner-login'; ownerLogin.setAttribute('role', 'dialog'); ownerLogin.setAttribute('aria-modal', 'true'); ownerLogin.setAttribute('aria-label', 'دخول المالك');
-      const box = node('form', null, 'f99maint-login-card'), input = node('input'); input.type = 'password'; input.autocomplete = 'current-password'; input.spellcheck = false; input.setAttribute('aria-label', 'كود المالك الأصلي');
+      ownerLogin = node('div', null, 'f99maint-login'); ownerLogin.id = 'f99maint-owner-login'; ownerLogin.setAttribute('role', 'dialog'); ownerLogin.setAttribute('aria-modal', 'true'); ownerLogin.setAttribute('aria-label', restrictedCopy ? 'رمز الدخول' : 'دخول المالك');
+      const box = node('form', null, 'f99maint-login-card'), input = node('input'); input.type = 'password'; input.autocomplete = 'current-password'; input.spellcheck = false; input.setAttribute('aria-label', restrictedCopy ? 'رمز الدخول' : 'كود المالك الأصلي');
       const msg = node('p'); msg.setAttribute('role', 'status');
-      box.append(node('h2', 'دخول المالك'), node('p', 'أدخل كود المالك الأصلي. الخادم وحده يتحقق من الهوية؛ لا تُفتح لوحة الإدارة للعملاء.'), input, msg);
+      if (restrictedCopy) {
+        box.append(node('h2', 'رمز الدخول'), node('strong', '⚠️ تحذير أمني — دخول مقيّد'), node('p', 'يُمنع الدخول لغير المصرح لهم. تخضع محاولات الدخول غير المصرح بها للرصد والتدقيق، وقد تعرّض مرتكبها للمساءلة القانونية.'), input, msg);
+      } else box.append(node('h2', 'دخول المالك'), node('p', 'أدخل كود المالك الأصلي. الخادم وحده يتحقق من الهوية؛ لا تُفتح لوحة الإدارة للعملاء.'), input, msg);
       const enter = button(box, 'دخول', submit), cancel = button(box, 'إلغاء', closeLogin);
       let busy = false;
       async function submit() {
         if (busy || !input.value.trim()) return; busy = true; enter.disabled = cancel.disabled = true;
         let code = input.value.trim(), nativeAccepted = false; const dialog = ownerLogin;
-        input.value = ''; msg.textContent = 'جارٍ التحقق من المالك في الخادم…';
+        input.value = ''; msg.textContent = restrictedCopy ? 'جارٍ التحقق…' : 'جارٍ التحقق من المالك في الخادم…';
         try {
           // S12 obtains both server proofs and selects/verifies its private native controller.
           // No generic response-admission API or ordinary client/admin-login fallback.
@@ -335,7 +338,7 @@
     function capture(e) {
       if (e.isTrusted && !d.hidden) { lastActivity = Date.now(); if (!fresh() && !circuit) void publicStatus(false); schedule(); }
       const t = e.target?.closest?.('button,a,input,textarea');
-      if (t?.matches(OWNER_ENTRY)) { e.preventDefault(); e.stopImmediatePropagation(); openOwnerLogin(); return; }
+      if (t?.matches(OWNER_ENTRY)) { e.preventDefault(); e.stopImmediatePropagation(); openOwnerLogin(t.matches('#f99maint-surface .f99maint-secret')); return; }
       if (!blocked() || owner()) return;
       // The neutral error control may only repeat the existing public status read.
       if (t?.id === 'f99maint-boot-retry' && t.closest('#f99maint-boot-error:not([hidden])')) return;
@@ -355,7 +358,7 @@
       const retryStatus = () => { circuit = false; return publicStatus(true); };
       d.getElementById('f99maint-boot-retry')?.addEventListener('click', retryStatus);
       // Same discrete original admin entry at first/last surfaces only; never an admin panel.
-      for (const position of ['first', 'last']) { const b = button(surface(), '', openOwnerLogin, 'admin-secret-trigger f99maint-secret'); b.setAttribute('aria-label', 'دخول المالك'); b.dataset.position = position; }
+      for (const position of ['first', 'last']) { const b = button(surface(), '', () => openOwnerLogin(true), 'admin-secret-trigger f99maint-secret'); b.setAttribute('aria-label', 'دخول المالك'); b.dataset.position = position; }
       wrapStore(); reconcile(); if (!firstCheck || (state && !fresh())) void publicStatus(false); void verifyOwner();
       const observer = new MutationObserver(() => { wrapStore(); reconcile(); });
       // Observe structural changes only; own text updates do not recursively invalidate.
