@@ -173,7 +173,7 @@
     const results = (banks || []).map(b => {
       if (adv?.banks?.[b.key]?.transfer?.enabled === false) return {bank: b.name, key: b.key, error: 'هذا البنك لا يقبل نقل المديونية العقارية حسب إعداد المالك'};
       try {
-        const r = core.calculateBank(b, sc, cfg);
+        const G=typeof window!=='undefined'&&window.F99SourceGate107;if(G)G.beginBank();const r = core.calculateBank(b, sc, cfg);if(G)G.endBank(r);
         if (!r.eligible) return {bank: b.name, key: b.key, error: 'القدرة التقديرية (' + Math.round(r.capacity) + ' ريال) أقل من مبلغ النقل'};
         const first = phaseFirst(r), total = r.bankTotalWithFees;
         return {bank: r.bank, key: r.key, rate: r.rate, months: r.months, finance: r.finance, firstInstallment: r2(first), maxInstallment: r2(phaseMax(r)),
@@ -332,12 +332,13 @@
           const banks = Array.isArray(detail.banks) ? detail.banks : [];
           if (!banks.length) throw Error('أعد تشغيل الحسبة أولًا لتحديد جهات التمويل');
           const input = {balance: bal.value, settlementFees: fees.value, currentInstallment: cur.value, remainingMonths: rem.value, newMonths: nm.value || rem.value};
-          const T = transfer(core(), banks, detail.o, detail.cfg, input, adv);
+          let sourceGate107=null,T;if(detail.client){if(!win.F99SourceGate107)throw Error('SOURCE_GATE_REQUIRED');win.F99SourceGate107.markBanks(banks);sourceGate107=await win.F99SourceGate107.prepare(()=>transfer(core(), banks, detail.o, detail.cfg, input, adv),detail.compare?'combined:mortgage_compare':'combined:mortgage_quote');T=sourceGate107.result;}else T=transfer(core(), banks, detail.o, detail.cfg, input, adv);
           if (detail.client && win.F99CalcCommitBuildEnabled === true && !win.F99CombinedReceipt) throw Error('F99COMBINED_WRAPPER_REQUIRED');
           if (detail.client && win.F99CombinedReceipt?.enabled) {
             const root = d.createElement('section'); drawTransfer(root, T);
             const entry = win.finoCentralRestoreEntry(), service = detail.compare ? 'mortgage_compare' : 'mortgage_quote';
-            const committed = await win.F99CombinedReceipt.run(entry, {native: {p_service: service, p_mode: null, p_request: {months: T.newMonths, supported: false, requestedFinance: T.request, bankKeys: banks.map(b => b.key)}}, print: {kind: 'advanced-transfer', result: T, selection: {detail, input, adv}, artifact: win.F99CombinedReceipt.artifact(root)}}, win.f99v7CreateRequestId());
+            const sourceRequest107=win.f99v7CreateRequestId();win.F99SourceGate107.armRequest(sourceGate107,sourceRequest107);
+            const committed = await win.F99CombinedReceipt.run(entry, {native: {p_service: service, p_mode: null, p_request: {months: T.newMonths, supported: false, requestedFinance: T.request, bankKeys: banks.map(b => b.key)}}, print: {kind: 'advanced-transfer', result: T, selection: {detail, input, adv}, artifact: win.F99CombinedReceipt.artifact(root)}}, sourceRequest107);
             applyTransfer(committed); return;
           }
           if (detail.client) {if (win.F99CombinedReceipt && !await win.F99CombinedReceipt.originalSafe()) throw Error('F99COMBINED_UNRESOLVED_OPERATION');await meter(detail, {months: T.newMonths, supported: false, requestedFinance: T.request, bankKeys: banks.map(b => b.key)});}

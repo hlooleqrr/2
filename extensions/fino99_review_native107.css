@@ -1,0 +1,13 @@
+/* Only the requested review-period icon and its compact pair with the original rate input. */
+button.f99rn107-icon{display:inline-flex!important;align-items:center;justify-content:center;vertical-align:middle;flex:0 0 30px;width:30px!important;min-width:30px!important;height:30px;min-height:30px;margin:0 4px;padding:4px!important;border:1px solid #b8c8cf!important;border-radius:6px;background:transparent!important;color:#687c85!important;cursor:pointer;box-shadow:none!important;line-height:1}
+.f99rn107-pair{display:flex;flex-wrap:nowrap;align-items:center;gap:4px;width:100%;min-width:0;max-width:100%;vertical-align:middle}
+.f99rn107-pair>input{flex:1 1 0;width:0!important;min-width:0!important;max-width:100%;margin:0;box-sizing:border-box}
+.f99rn107-pair>button.f99rn107-icon{flex:0 0 30px;margin:0}
+table.re42-rates:has(.f99rn107-pair){table-layout:fixed}
+button.f99rn107-icon svg{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;overflow:visible}
+button.f99rn107-icon .f99rn107-dot{fill:currentColor;stroke:none}
+button.f99rn107-icon[data-period-enabled="true"]{color:#147757!important;border-color:#86b9a6!important}
+button.f99rn107-icon:disabled{opacity:.5;cursor:not-allowed}
+button.f99rn107-icon:focus-visible{outline:2px solid #2b6f91;outline-offset:2px}
+@media(max-width:480px){.f99rn107-pair{gap:2px}.f99rn107-pair>input{font-size:14px!important;padding-inline:2px!important}.f99rn107-pair>button.f99rn107-icon{flex-basis:24px;width:24px!important;min-width:24px!important;height:28px;min-height:28px;padding:3px!important}.f99rn107-pair>button.f99rn107-icon svg{width:17px;height:17px}}
+@media print{button.f99rn107-icon{display:none!important}.f99rn107-pair{display:block}}

@@ -18,7 +18,15 @@
     STALE: 'تغير السجل؛ أعد قراءة النسب قبل الحفظ.',
     INVALID_DAYS: 'أدخل عدد أيام صحيحًا أكبر من الصفر.', INVALID_DATE: 'أدخل تاريخًا ووقتًا صحيحين بتوقيت السعودية.',
     INCOMPLETE_PAGE: 'توقف استخراج السجلات قبل اكتماله؛ لن تطبع قائمة ناقصة.',
-    INVALID_PAGE: 'استجابة السجلات غير مكتملة؛ أعد التحقق من المركزية.'
+    INVALID_PAGE: 'استجابة السجلات غير مكتملة؛ أعد التحقق من المركزية.',
+    REVIEW_OWNER_CATALOG_INVALID:'رد كتالوج المالك لا يطابق عقد SQL؛ لم تُستخدم بيانات بديلة.',
+    REVIEW_OWNER_CATALOG_INCOMPLETE:'كتالوج SQL غير مكتمل؛ لا تعرض قائمة ناقصة.',
+    REVIEW_OWNER_POLICY_INVALID:'بيانات سياسة المراجعة أو ساعة الخادم غير مكتملة؛ تعذر التحقق.',
+    SOURCE_CONFLICT:'تغير المصدر في المركزية؛ بقيت مسودتك ولم يُحفظ أي تعديل.',
+    REVIEW_SOURCE_IDENTITY_REQUIRED:'هوية المصدر المركزية غير مكتملة؛ منع الحفظ.',
+    REVISION_CONFLICT:'تغير المصدر الأصلي؛ لم يُحفظ هذا الإجراء. احتُفظ بالمسودة.',
+    USE_NATIVE_WRITE_AND_EXPLICIT_CONFIRM:'يجب حفظ بيانات المصدر ثم تأكيدها صراحة في إجراء مستقل.',
+    REVIEW_DRAFT_STALE:'تغير هذا السجل أثناء تحريره؛ راجع القيم الحالية وأعد التحقق الصريح قبل الحفظ.'
   };
   function digits(v) {
     return String(v ?? '').replace(/[٠-٩]/g, c => String('٠١٢٣٤٥٦٧٨٩'.indexOf(c)))
@@ -166,13 +174,130 @@
       offset = page.next;
     }
   }
+  const DAY = 86400000, NEAR = 3 * DAY;
+  function zoned(v) { return typeof v==='string' && /(?:Z|[+-]\d{2}:?\d{2})$/i.test(v) ? Date.parse(v) : NaN; }
+  function dayKey(n) { return Number.isFinite(n) ? new Date(n+10800000).toISOString().slice(0,10) : ''; }
+  function rateFacts(item, now) {
+    const start=zoned(item.review_start), end=zoned(item.grace_until);
+    const period=typeof item.periodEnabled==='boolean' ? item.periodEnabled : null;
+    const valid=Number.isFinite(now)&&Number.isFinite(start)&&Number.isFinite(end)&&end>=start&&period!==null&&typeof item.confirmed==='boolean'&&typeof item.enabled==='boolean'&&typeof item.stopped==='boolean'&&['active','future','review','stopped'].includes(item.status)&&(!item.confirmed||Number.isFinite(zoned(item.confirmedAt)));
+    const expiry=item.effectiveExpiry ?? item.expiry;
+    const expiryEnd=expiry==null ? NaN : /^\d{4}-\d{2}-\d{2}$/.test(String(expiry)) ? Date.parse(expiry+'T00:00:00+03:00')+DAY : NaN;
+    const pending=valid && (!item.confirmed || (now>=start && zoned(item.confirmedAt)<start));
+    let state=valid?item.status:'unverified';
+    if(valid&&item.enabled&&!item.stopped&&state!=='stopped'){
+      const future=state==='future'&&(!item.starts_on||now<Date.parse(item.starts_on+'T00:00:00+03:00'));
+      if(!future)state=item.verificationRequired&&now<start?'stopped':now<start?'active':(!period||Date.parse(item.periodClosedCycle)===start||now>=end)?'stopped':'review';
+    }
+    const review=valid&&period&&pending&&state==='review';
+    const expired=valid&&period&&pending&&now>=end&&item.enabled!==false&&!item.stopped;
+    const offerNear=valid&&Number.isFinite(expiryEnd)&&expiryEnd>now&&expiryEnd-now<=NEAR;
+    const graceNear=review&&end>now&&end-now<=NEAR;
+    const local=dayKey(now), last=dayKey(end-1);
+    const tomorrow=review&&local.slice(8)==='09'&&last===dayKey(Date.parse(local+'T00:00:00+03:00')+DAY)&&last.slice(8)==='10';
+    const special=valid&&Number.isFinite(expiryEnd)&&expiryEnd>now&&dayKey(expiryEnd-1).slice(0,7)===local.slice(0,7)&&new Date(expiryEnd+10800000).getUTCDate()!==1;
+    return {valid,state,pending,review,expired,offerNear,graceNear,tomorrow,special,undated:expiry==null,updated:valid&&item.confirmed&&!pending,start,end,expiryEnd};
+  }
+  function rateMatches(item, facts, filters={}) {
+    const q=normalize(filters.query||'');
+    if(filters.keys?.length&&!filters.keys.includes(item.key))return false;
+    if(filters.bank&&String(item.bank)!==filters.bank)return false;
+    if(filters.pkg&&String(item.packageKey)!==filters.pkg)return false;
+    if(filters.product&&item.product!==filters.product)return false;
+    if(q&&!normalize([item.key,item.label,item.bank,item.packageKey,item.segment,item.product].join(' ')).includes(q))return false;
+    return !filters.state || ({updated:facts.updated,review:facts.review,near:facts.offerNear,offerNear:facts.offerNear,undated:facts.undated,pending:facts.review&&facts.pending,graceNear:facts.graceNear,expired:facts.expired,special:facts.special,tomorrow:facts.tomorrow})[filters.state]===true;
+  }
+  function rateAlerts(catalog, now) {
+    if(!Number.isFinite(now)||catalog.some(x=>!rateFacts(x,now).valid))throw Error('REVIEW_OWNER_POLICY_INVALID');
+    const out=[];
+    const types=[['offerNear','عروض نسب اقترب انتهاء صلاحيتها'],['review','نسب دخلت فترة المراجعة ولم تؤكد بعد'],['graceNear','نسب اقترب انتهاء فترة مراجعتها'],['expired','نسب انتهت فترة مراجعتها دون اعتماد — متوقفة للحسبات الجديدة'],['special','نسب ذات تواريخ انتهاء خاصة خلال هذا الشهر'],['tomorrow','تنبيه للمالك: نسب غير مؤكدة تنتهي فترة مراجعتها غداً (اليوم العاشر)']];
+    for(const [kind,label] of types){const rows=catalog.filter(x=>rateFacts(x,now)[kind]);if(rows.length)out.push({kind,label,keys:rows.map(x=>x.key),banks:new Set(rows.map(x=>x.bankId||x.bank)).size});}
+    return out;
+  }
+
   function install(w) {
     const d = w.document;
     let layer = null, panel = null, status = null, view = '', mountedToken = '', generation = 0, oldFocus = null;
     let prepared = null, preparedToken = '', registeredDesktop = null, bellCount = null, bellBusy = false, bellAt = 0, started = false;
     let rows = [], selected = new Map(), filters = {}, nextOffset = null, resultSerial = 0, rateSerial = 0, alertSerial = 0;
     let printFrame = null, busyWrite = false, controls = {}, resultHost, summary, nextButton, selectedCount;
-    const entryNodes = new Set();
+    const entryNodes = new Set(), rateDrafts = new Map();
+    let rateFilters={}, rateRender=null, onlineTimer=null, onlineBusy=false, onlineToken='', pulsePending=false, syncTimer=null, syncBusy=false, syncAgain=false;
+    let lastCatalog=[], noticesHost=null, failedRead=false, ownerChannel=null, channelToken='', seenNonces=new Set();
+    function closeChannel(){ownerChannel?.close();ownerChannel=null;channelToken='';seenNonces.clear();}
+    function channel(){
+      if(!owner()){closeChannel();return;}const t=token();if(ownerChannel&&channelToken===t)return;closeChannel();
+      if(typeof w.BroadcastChannel!=='function'||typeof w.crypto?.randomUUID!=='function')return;
+      channelToken=t;ownerChannel=new w.BroadcastChannel('f99r107-owner-invalidate');
+      ownerChannel.onmessage=ev=>{if(!owner()||token()!==t){closeChannel();return;}const v=ev.data;
+       if(!v||v.type!=='invalidate'||typeof v.nonce!=='string'||!/^[0-9a-f-]{36}$/i.test(v.nonce)||Object.keys(v).length!==2||seenNonces.has(v.nonce))return;
+       if(seenNonces.size>200)seenNonces.clear();seenNonces.add(v.nonce);core().invalidate();w.dispatchEvent(new w.CustomEvent('f99r107:rates-changed',{detail:{origin:'broadcast'}}));
+      };
+    }
+    function broadcast(ev){channel();if(!ownerChannel||ev?.detail?.origin==='broadcast')return;const nonce=w.crypto.randomUUID();seenNonces.add(nonce);ownerChannel.postMessage({type:'invalidate',nonce});}
+
+    function fingerprint(item){return JSON.stringify([item.source?.revision,item.source?.hash,item.source?.config_hash,item.scope,item.periodEnabled,item.confirmedAt,item.review_start,item.grace_until,item.stopped]);}
+    function captureDrafts(){
+      if(view!=='rates'||!panel)return;
+      for(const card of panel.querySelectorAll('[data-rate-key]')){
+        const key=card.dataset.rateKey;
+        if(card.dataset.dirty==='1')rateDrafts.set(key,{fingerprint:card.dataset.fingerprint,fields:Array.from(card.querySelectorAll('input,select'),n=>({value:n.value,checked:n.checked})),details:Array.from(card.querySelectorAll('details'),n=>n.open)});
+      }
+    }
+    function restoreDraft(card,item){
+      card.dataset.fingerprint=fingerprint(item);
+      const draft=rateDrafts.get(item.key);
+      if(draft){Array.from(card.querySelectorAll('input,select')).forEach((n,i)=>{if(draft.fields[i]){n.value=draft.fields[i].value;n.checked=draft.fields[i].checked;}});Array.from(card.querySelectorAll('details')).forEach((n,i)=>{n.open=!!draft.details[i];});card.querySelector('select')?.dispatchEvent(new w.Event('change'));card.dataset.dirty='1';
+       if(draft.fingerprint!==fingerprint(item)){
+        card.dataset.stale='1';card.dataset.fingerprint=draft.fingerprint;card.append(node('p','تغير السجل مركزيًا. احتُفظ بمدخلاتك غير المحفوظة؛ لا تحفظ قبل مراجعة القيم الحالية.','f99ro107-note'));
+        button(card,'راجعت القيم الحالية — إعادة تحقق مع الاحتفاظ بالمدخلات',()=>{card.dataset.stale='0';card.dataset.fingerprint=fingerprint(item);draft.fingerprint=fingerprint(item);message('أعد التحقق من مدخلات المسودة والإجراء المطلوب قبل الحفظ.');});
+       }
+      }
+      const dirty=()=>{card.dataset.dirty='1';captureDrafts();};card.addEventListener('input',dirty);card.addEventListener('change',dirty);
+    }
+    function isDashboard(){return owner()&&!d.hidden&&d.getElementById('ownerHub')?.classList.contains('active');}
+    function stopOnline(){if(onlineTimer!=null)w.clearTimeout(onlineTimer);onlineTimer=null;onlineToken='';if(syncTimer!=null)w.clearTimeout(syncTimer);syncTimer=null;}
+    async function pollOnline(){
+      onlineTimer=null;if(!isDashboard()){stopOnline();return;}const t=token();if(onlineBusy)return;
+      onlineBusy=true;onlineToken=t;
+      try{
+        const c=core();if(!Number.isFinite(c.now()))await c.prepare();check(t);
+        const previous=c.revision(),version=await c.owner('version',{});check(t);
+        if(version.revision!==previous){c.invalidate();w.dispatchEvent(new w.CustomEvent('f99r107:rates-changed',{detail:{origin:'realtime',revision:version.revision}}));}
+        else {lastCatalog=c.catalog();paintNotices();if(view==='rates'&&!busyWrite)rateRender?.();}
+        if(version.revision===previous&&(!noticesHost||failedRead)){lastCatalog=c.catalog();paintNotices();}
+      }catch(e){if(owner()&&token()===t){failedRead=true;paintNoticeError(e);}}
+      finally{onlineBusy=false;if(isDashboard()&&token()===t){const delay=pulsePending?0:5000;pulsePending=false;onlineTimer=w.setTimeout(pollOnline,delay);}}
+    }
+    function startOnline(){if(!isDashboard()||onlineBusy||onlineTimer!=null)return;void pollOnline();}
+    function noticeMount(){
+      // Reuse the ORIGINAL top dashboard alert area; do not move it into another section.
+      const anchor=d.getElementById('f78-owner-alert-bell');
+      const host=d.querySelector('#f99od13-desktop .f99od13-head')||anchor?.parentElement||d.querySelector('#ownerHub .owner-hero');
+      if(!host)return null;
+      let n=host.querySelector('[data-review107-notices]');if(!n){n=node('div',null,'f99ro107-dashboard-notices');n.dataset.review107Notices='1';n.setAttribute('aria-label','تنبيهات النسب للمالك');host.append(n);}
+      noticesHost=n;return n;
+    }
+    function paintNoticeError(e){const host=noticeMount();if(!host)return;host.replaceChildren();const b=button(host,'تنبيهات النسب — تعذر التحقق: '+String(e?.message||e),()=>open('rates'));b.dataset.error='true';}
+    function paintNotices(){
+      if(!owner())return;const host=noticeMount();if(!host)return;
+      try{const alerts=rateAlerts(lastCatalog,core().now());failedRead=false;host.replaceChildren();
+       for(const a of alerts){const b=button(host,a.label+' — '+a.keys.length+' نسبة لدى '+a.banks+' جهة',()=>open('rates',{keys:a.keys,state:a.kind==='review'?'pending':a.kind}));b.dataset.rateAlert=a.kind;b.dataset.rateKeys=JSON.stringify(a.keys);}
+       if(!alerts.length)host.append(node('span','لا توجد تنبيهات نسب معلقة وفق ساعة المركزية.','f99ro107-note'));
+      }catch(e){failedRead=true;paintNoticeError(e);}
+    }
+    async function syncRates(){
+      syncTimer=null;if(!owner())return;if(syncBusy||busyWrite){syncAgain=true;return;}
+      syncBusy=true;const t=token();
+      try{prepared=null;await ready(t);check(t);lastCatalog=core().catalog();paintNotices();
+       if(view==='rates')await buildRates(false);
+       if(view==='alerts')await loadAlerts(true);
+       void refreshBell(true);
+      }catch(e){if(owner()&&token()===t){failedRead=true;paintNoticeError(e);if(view==='rates'){for(const b of panel?.querySelectorAll('[data-rate-key] button')||[])b.disabled=true;}error(e);}}
+      finally{syncBusy=false;if(syncAgain&&!busyWrite){syncAgain=false;queueSync();}}
+    }
+    function queueSync(){if(!owner())return;captureDrafts();prepared=null;if(syncTimer==null)syncTimer=w.setTimeout(syncRates,60);}
+
     function owner() {
       try {
         if (typeof w.F99OwnerDesktop?.isOwner === 'function') return w.F99OwnerDesktop.isOwner() === true;
@@ -184,7 +309,7 @@
     function check(t) { if (!owner() || token() !== t) { resetSession(); throw Error('OWNER_SESSION_CHANGED'); } }
     function core() {
       const c = w.F99Review107;
-      if (!c || !['prepare','catalog','evaluate','owner'].every(k => typeof c[k] === 'function')) throw Error('CORE_NOT_READY');
+      if (!c || !['now','revision','invalidate','refreshCatalog','prepare','catalog','evaluate','owner'].every(k => typeof c[k] === 'function')) throw Error('CORE_NOT_READY');
       return c;
     }
     async function ready(t) {
@@ -231,13 +356,13 @@
     }
     function evidence(host, title, value) { const details = node('details'); details.append(node('summary', title), node('pre', text(value))); host.append(details); }
     function close() {
-      generation++; resultSerial++; rateSerial++; alertSerial++;
+      captureDrafts();rateRender=null;generation++; resultSerial++; rateSerial++; alertSerial++;
       layer?.remove(); layer = panel = status = null; view = ''; mountedToken = ''; rows = []; selected.clear(); filters = {}; controls = {};
       printFrame?.remove(); printFrame = null;
       if (owner() && oldFocus?.isConnected) oldFocus.focus?.({preventScroll:true}); oldFocus = null;
     }
     function resetSession() {
-      close(); prepared = null; preparedToken = ''; bellCount = null; bellAt = 0;
+      stopOnline();closeChannel();rateDrafts.clear();lastCatalog=[];noticesHost?.remove();noticesHost=null;close();rateDrafts.clear(); prepared = null; preparedToken = ''; bellCount = null; bellAt = 0;
       for (const entry of entryNodes) entry.remove(); entryNodes.clear();
     }
     function trap(ev) {
@@ -274,58 +399,64 @@
         if (which !== 'alerts') void refreshBell(true);
         if (which === 'snapshots') { buildSnapshots(preset); await loadSnapshots(true); }
         else if (which === 'alerts') await loadAlerts(true);
-        else await buildRates();
+        else {rateFilters={...(preset||{})};await buildRates(false);}
       } catch (e) { if (seq === generation) error(e); }
     }
-    async function readCatalog() {
-      const t = fence(), c = await ready(t);
-      if (typeof c.refreshCatalog === 'function') await c.refreshCatalog(); check(t);
-      await c.prepare(); check(t);
-      const catalog = await c.catalog(); check(t);
-      if (!Array.isArray(catalog) || catalog.some(x => !x?.key)) throw Error('INVALID_PAGE');
-      return {c, catalog, t};
+    async function readCatalog(force=false) {
+      const t=fence(),c=core();
+      if(force){prepared=null;await c.refreshCatalog();prepared=Promise.resolve(c);preparedToken=t;}
+      else await ready(t);check(t);
+      const catalog=c.catalog();check(t);
+      if(!Array.isArray(catalog)||catalog.some(x=>!x?.key))throw Error('INVALID_PAGE');
+      lastCatalog=catalog;paintNotices();return {c,catalog,t};
     }
-    async function buildRates() {
-      const serial = ++rateSerial, seq = generation;
-      const {c, catalog, t} = await readCatalog();
-      if (serial !== rateSerial || seq !== generation) return;
-      panel.replaceChildren();
-      const tools = node('div',null,'f99ro107-filters'); panel.append(tools);
-      const query = field(tools,'بحث في السجل / البنك / المنتج / الشريحة','search');
-      const bank = field(tools,'البنك / جهة التمويل','select'), pkg = field(tools,'الباقة / المنتج','select');
-      options(bank,[...new Set(catalog.map(x => String(x.bank || '')).filter(Boolean))].map(x=>[x,x]),'كل الجهات');
-      options(pkg,[...new Set(catalog.map(x => String(x.packageKey || '')).filter(Boolean))].map(x=>[x,x]),'كل المنتجات');
-      button(tools,'إعادة قراءة الكتالوج',buildRates);
-      const count = node('p',null,'f99ro107-note'), host = node('section',null,'f99ro107-rates'); panel.append(count,host);
-      const states = new Map();
-      // Bounded concurrent evaluation; every catalog record is retained, not a hard-coded shortlist.
-      let cursor = 0;
-      await Promise.all(Array.from({length: Math.min(4,catalog.length)},async () => {
-        while (cursor < catalog.length) {
-          const item = catalog[cursor++]; check(t);
-          const value = await c.evaluate(item); check(t); states.set(item.key,value);
-        }
-      }));
-      if (serial !== rateSerial || seq !== generation) return;
-      const render = () => {
-        if (!owner()) return resetSession(); host.replaceChildren(); const q = normalize(query.value);
-        const matching = catalog.filter(x => (!bank.value || String(x.bank) === bank.value) && (!pkg.value || String(x.packageKey) === pkg.value) && (!q || normalize([x.key,x.label,x.bank,x.packageKey].join(' ')).includes(q)));
-        count.textContent = matching.length + ' من ' + catalog.length + ' سجل نسبة — جميع السجلات الحالية والمضافة مستقبلًا.';
-        for (const item of matching) renderRate(host,item,states.get(item.key));
-        if (!matching.length) host.append(node('p','لا توجد سجلات مطابقة.'));
+    async function buildRates(force=true) {
+      captureDrafts();const serial=++rateSerial,seq=generation;
+      let {c,catalog,t}=await readCatalog(force);
+      if(serial!==rateSerial||seq!==generation)return;
+      if(rateRender){rateRender(catalog);return;}
+      panel.replaceChildren();const tools=node('div',null,'f99ro107-filters');panel.append(tools);
+      const query=field(tools,'بحث في السجل / البنك / المنتج / الشريحة','search',rateFilters.query||'');
+      const bank=field(tools,'البنك / جهة التمويل','select'),pkg=field(tools,'المنتج','select'),product=field(tools,'نوع التمويل','select'),state=field(tools,'حالة النسبة','select');
+      options(bank,[...new Set(catalog.map(x=>String(x.bank||'')).filter(Boolean))].map(x=>[x,x]),'كل الجهات');
+      options(pkg,[...new Set(catalog.map(x=>String(x.packageKey||'')).filter(Boolean))].map(x=>[x,x]),'كل المنتجات');
+      options(product,[['personal','التمويل الشخصي'],['mortgage','التمويل العقاري']],'كل أنواع التمويل');
+      options(state,[['updated','المحدثة والمؤكدة'],['review','تحت المراجعة'],['near','اقترب انتهاء العرض'],['undated','غير مرتبطة بتاريخ انتهاء'],['pending','تحت المراجعة وغير مؤكدة'],['graceNear','اقترب انتهاء فترة المراجعة'],['expired','انتهت فترة المراجعة دون اعتماد'],['special','انتهاء خاص خلال الشهر'],['tomorrow','تنتهي فترة المراجعة غداً — اليوم العاشر']],'كل الحالات');
+      bank.value=rateFilters.bank||'';pkg.value=rateFilters.pkg||'';product.value=rateFilters.product||'';state.value=rateFilters.state||'';
+      button(tools,'إعادة قراءة الكتالوج',()=>buildRates(true));
+      if(rateFilters.keys?.length)button(tools,'إلغاء حصر مفاتيح التنبيه',()=>{delete rateFilters.keys;state.value='';return render();});
+      const count=node('p',null,'f99ro107-note'),host=node('section',null,'f99ro107-rates');panel.append(count,host);
+      const render=(incoming=null)=>{
+       if(Array.isArray(incoming)){catalog=incoming;options(bank,[...new Set(catalog.map(x=>String(x.bank||'')).filter(Boolean))].map(x=>[x,x]),'كل الجهات');options(pkg,[...new Set(catalog.map(x=>String(x.packageKey||'')).filter(Boolean))].map(x=>[x,x]),'كل المنتجات');}
+       if(!owner())return resetSession();check(t);captureDrafts();
+       rateFilters={...rateFilters,query:query.value,bank:bank.value,pkg:pkg.value,product:product.value,state:state.value};
+       const now=c.now(),matching=catalog.filter(x=>rateMatches(x,rateFacts(x,now),rateFilters));
+       if(!Number.isFinite(now))throw Error('REVIEW_OWNER_POLICY_INVALID');
+       const existing=new Map(Array.from(host.querySelectorAll('[data-rate-key]'),n=>[n.dataset.rateKey,n]));
+       const focus=d.activeElement, focusCard=focus?.closest?.('[data-rate-key]'),focusIndex=focusCard?Array.from(focusCard.querySelectorAll('input,select,button')).indexOf(focus):-1;
+       const selection=focus?.selectionStart,selectionEnd=focus?.selectionEnd,scroll=layer.scrollTop;
+       const wanted=new Set(matching.map(x=>x.key));for(const n of Array.from(host.children))if(!wanted.has(n.dataset.rateKey))n.remove();
+       count.textContent=matching.length+' من '+catalog.length+' سجل نسبة — البيانات المركزية الكاملة؛ وقت الخادم: '+when(new Date(now).toISOString());
+       for(const item of matching){const old=existing.get(item.key);
+        if(old&&old.dataset.fingerprint===fingerprint(item)&&old.dataset.rateState===rateFacts(item,now).state&&old.dataset.uncertain!=='1'){continue;}
+        renderRate(host,item,{...item,state:rateFacts(item,now).state});const next=host.lastElementChild;restoreDraft(next,item);
+        if(old){old.before(next);old.remove();}
+        if(focusCard?.dataset.rateKey===item.key&&focusIndex>=0){const target=Array.from(next.querySelectorAll('input,select,button'))[focusIndex];target?.focus({preventScroll:true});try{target?.setSelectionRange(selection,selectionEnd);}catch(_){} }
+       }
+       layer.scrollTop=scroll;
+       if(!matching.length)host.append(node('p','لا توجد سجلات مطابقة.'));message('قراءة مركزية مباشرة تحفظ المسودات. علامات التبويب تتبادل تلميح إبطال فورياً بلا بيانات؛ الجلسات البعيدة: 5 ثوانٍ + الشبكة ما لم يتوفر النقل الخاص.');
       };
-      query.addEventListener('input',render); bank.addEventListener('change',render); pkg.addEventListener('change',render); render();
-      message('الكتالوج كامل. التغيير لكل سجل على حدة؛ لا تعديل رقمي للنسب من هذه الشاشة.');
+      query.addEventListener('input',()=>render());for(const n of [bank,pkg,product,state])n.addEventListener('change',()=>render());rateRender=render;render();
     }
     function renderRate(host, item, raw) {
       const state = raw && typeof raw === 'object' ? raw : {status:raw};
-      const deadline = state.until ?? state.grace_until ?? state.deadline ?? state.policy?.until;
+      const deadline = state.grace_until ? dayKey(zoned(state.grace_until)-1) : state.until ?? state.deadline ?? state.policy?.until;
       const expiry = state.effectiveExpiry ?? state.expiryOverride ?? state.noticeExpiry ?? state.expiry ?? item.expiry;
       const rawStatus = state.state ?? state.status ?? state.reason;
       const statusLabel = {active:'نشطة وفق السياسة',review:'تحت المراجعة — نتيجة إرشادية',stopped:'متوقفة عن الاحتساب'}[rawStatus] || rawStatus;
-      const card = node('article',null,'f99ro107-card'); card.dataset.rateKey = String(item.key); host.append(card);
+      const card = node('article',null,'f99ro107-card'); card.dataset.rateKey = String(item.key);card.dataset.rateState=rawStatus;host.append(card);
       card.append(node('h3',item.label || item.key));
-      kv(card,[['البنك',item.bank],['المنتج / الباقة',item.packageKey],['مفتاح السجل',item.key],['النسبة الحالية (قراءة فقط)',item.rate == null ? null : text(item.rate) + '%'],
+      kv(card,[['البنك',item.bank],['المنتج / الباقة',item.packageKey],['الشريحة',item.segment],['فترة مراجعة النسبة',item.periodEnabled===true?'مفعلة':item.periodEnabled===false?'معطلة':'غير موثقة'],['مفتاح السجل',item.key],['النسبة الحالية (قراءة فقط)',item.rate == null ? null : text(item.rate) + '%'],
         ['انتهاء المصدر المعلن',when(item.expiry)],['الصلاحية الفعلية وفق السياسة',when(expiry)],['حالة المراجعة',statusLabel],['بداية المراجعة',state.reviewStart ?? when(state.review_start)],['نهاية المهلة — حتى نهاية اليوم',when(deadline)],
         ['عدد أيام المهلة',state.days ?? state.grace_days ?? state.policy?.days],['موقوفة',state.stopped ?? state.policy?.stopped],['النسبة مؤكدة',state.confirmed ?? state.policy?.confirmed],
         ['آخر تأكيد',when(state.confirmedAt ?? state.confirmed_at ?? state.policy?.confirmedAt)],['آخر تحديث',when(state.updatedAt ?? state.updated_at ?? state.policy?.updated_at)]]);
@@ -337,25 +468,54 @@
       const until = field(grace,'حتى نهاية يوم — السعودية','date',String(deadline || '').slice(0,10)); until.parentElement.hidden = true;
       mode.addEventListener('change',() => { days.parentElement.hidden = mode.value !== 'days'; until.parentElement.hidden = mode.value !== 'until'; });
       const actions = node('div',null,'f99ro107-actions'); card.append(actions);
+      if(typeof item.periodEnabled==='boolean')button(actions,item.periodEnabled?'تعطيل فترة مراجعة هذه النسبة':'تفعيل فترة مراجعة هذه النسبة',()=>saveRate(card,{key:item.key,op:'period',periodEnabled:!item.periodEnabled}));
       button(actions,'حفظ / تقصير / تمديد المهلة فقط',() => saveRate(card,ratePayload(item.key,'grace',{mode:mode.value,days:days.value,until:until.value})), 'f99ro107-primary');
       button(actions,'إيقاف هذه النسبة فورًا',() => saveRate(card,ratePayload(item.key,'stop')), 'f99ro107-danger');
       const metadata = node('details'); metadata.append(node('summary','تأكيد أو تحديث صريح — بيانات النسبة')); card.append(metadata);
-      metadata.append(node('p','هذه إجراءات منفصلة عن المهلة. التأكيد يقر السجل الحالي؛ التحديث يسجل بيانات الصلاحية ويكشف الحالات المتأثرة حسب الخادم. لن تتغير مبالغ أو حقوق العروض المؤكدة.'));
-      const expiryInput = field(metadata,'صلاحية جديدة — حتى نهاية اليوم السعودي (اتركها فارغة للتأكيد دون تاريخ جديد)','date','');
+      metadata.append(node('p','حفظ النسبة أو صلاحيتها يكتب المصدر الأصلي مباشرة ولا يؤكدها تلقائيًا. التأكيد إجراء مستقل للسجل الحالي فقط؛ التاريخ الجديد لا يُحفظ ضمن التأكيد. لن تتغير مبالغ أو حقوق العروض المؤكدة السابقة.'));
+      const rateInput=field(metadata,'تعديل النسبة في المصدر الأصلي — حفظ مستقل لا يؤكد النسبة','number',item.rate==null?'':String(item.rate));rateInput.step='any';rateInput.min='0';rateInput.max='30';
+      const writable=Array.isArray(item.scope?.writable_fields)?item.scope.writable_fields:[];
+      rateInput.disabled=!writable.includes('rate');
+      const expiryInput = field(metadata,'صلاحية المصدر الجديدة — حتى نهاية اليوم السعودي، حفظ منفصل','date','');
+      let scopeAck=null;
+      if(item.scope?.expiry_scope==='bank'){scopeAck=field(metadata,'أوافق صراحة أن تاريخ العرض الأصلي مشترك وسيطبق على جميع مفاتيح النسب '+(item.expiry_keys?.length??'غير موثقة')+' في هذا النطاق فقط','checkbox');evidence(metadata,'المفاتيح الدقيقة المشتركة في تاريخ المصدر',item.expiry_keys);}
       const approval = field(metadata,'راجعت السجل الحالي وبيانات صلاحيته وأريد إجراء التأكيد / التحديث المحدد','checkbox');
       const metaActions = node('div',null,'f99ro107-actions'); metadata.append(metaActions);
       button(metaActions,'تأكيد هذا السجل صراحة',() => {
         if (!approval.checked) return message('راجع السجل وحدد الموافقة على التأكيد الصريح.',true);
-        return saveRate(card,ratePayload(item.key,'confirm',{expiry:expiryInput.value}));
+        if(expiryInput.value&&expiryInput.value!==String(item.expiry||''))return message('احفظ الصلاحية الجديدة في المصدر أولاً ثم أعد مراجعة السجل وتأكيده في إجراء منفصل.',true);
+        return saveRate(card,ratePayload(item.key,'confirm'));
       });
-      button(metaActions,'تحديث بيانات الصلاحية صراحة',() => {
+      button(metaActions,'حفظ صلاحية المصدر الأصلي دون تأكيد',() => {
         if (!approval.checked || !expiryInput.value) return message('حدد صلاحية النسبة ووافق على تحديث بياناتها صراحة.',true);
-        return saveRate(card,ratePayload(item.key,'update',{expiry:expiryInput.value}));
+        if(!writable.includes('expiry'))throw Error('NATIVE_FIELD_NOT_WRITABLE');
+        const payload={key:item.key,op:'write',fields:{expiry:saudiDay(expiryInput.value)}};
+        if(item.scope?.expiry_scope==='bank'){if(!scopeAck?.checked||!Array.isArray(item.expiry_keys)||!item.expiry_keys.length)throw Error('SHARED_DATE_EXACT_SCOPE_ACK_REQUIRED');payload.scope_keys=item.expiry_keys;}
+        return saveRate(card,payload);
       });
-      button(actions,'الحالات المتأثرة لهذه الجهة',() => open('snapshots',{bank:String(item.bank || '')}));
+      const writeButton=button(metaActions,'حفظ النسبة المحددة في المصدر الأصلي دون تأكيد',()=>{
+        if(!approval.checked)return message('راجع النسبة الجديدة ووافق صراحة قبل كتابة المصدر الأصلي.',true);
+        const raw=digits(rateInput.value).trim();if(!/^\d+(?:\.\d+)?$/.test(raw)||!Number.isFinite(Number(raw))||Number(raw)<0||Number(raw)>30)throw Error('INVALID_NATIVE_RATE');
+        if(!writable.includes('rate'))throw Error('NATIVE_FIELD_NOT_WRITABLE');
+        return saveRate(card,{key:item.key,op:'write',fields:{rate:Number(raw)}});
+      });writeButton.disabled=!writable.includes('rate');
+      button(actions,'الحالات المتأثرة لهذه النسبة',() => open('snapshots',{key:item.key}));
+      button(actions,'سجل إجراءات هذه النسبة',()=>loadHistory(card,item.key));
+      if(!rateFacts(item,core().now()).valid){card.append(node('p','سياسة هذا السجل غير مكتملة؛ جميع إجراءات الحفظ ممنوعة.','f99ro107-note'));for(const b of card.querySelectorAll('button'))b.disabled=true;}
       card.append(node('p','تمديد المهلة لا يؤكد النسبة. الإيقاف الفوري يمنع هذه النسبة وحدها من الحسبات الجديدة، ولا يغيّر أي حسبة سابقة أو نسبة جهة أخرى.','f99ro107-note'));
     }
+    async function loadHistory(card,key){
+      const t=fence();let offset=0;const events=[];
+      for(;;){const page=pageResult(await call('history',{key,offset,limit:PAGE}),offset,PAGE);check(t);events.push(...page.items);if(page.next==null)break;offset=page.next;}
+      if(card.isConnected){card.querySelector('[data-rate-history]')?.remove();const h=node('details');h.dataset.rateHistory='1';h.open=true;h.append(node('summary','سجل إجراءات النسبة — '+events.length));evidence(h,'الإجراءات الأصلية الموثقة من SQL',events);card.append(h);}
+    }
     async function saveRate(card, payload) {
+      if(card.dataset.stale==='1')throw Error('REVIEW_DRAFT_STALE');
+      if(card.dataset.uncertain==='1')throw Error('راجع النسب المركزية أولاً قبل إعادة أي إجراء ملتبس.');
+      const item=lastCatalog.find(x=>x.key===payload.key);if(!item?.source)throw Error('REVIEW_SOURCE_IDENTITY_REQUIRED');
+      if(!rateFacts(item,core().now()).valid)throw Error('REVIEW_OWNER_POLICY_INVALID');
+      payload={...payload,expected_revision:item.source.revision,expected_hash:item.source.hash};
+      if(payload.op==='write'){if(typeof item.source.config_hash!=='string'||!item.source.config_hash)throw Error('EXACT_NATIVE_CONFIG_HASH_REQUIRED');payload.expected_config_hash=item.source.config_hash;}
       if (busyWrite) return message('انتظر نتيجة الإجراء الحالي؛ لم يرسل إجراء ثانٍ.',true);
       busyWrite = true; const seq = generation;
       const buttons = Array.from(panel.querySelectorAll('button')); buttons.forEach(b=>{b.disabled=true;});
@@ -364,16 +524,16 @@
         const response = await call('set',payload), r = response?.data ?? response;
         if (r?.ok !== true) throw Error(r?.reason || 'لم تؤكد المركزية الحفظ؛ لا تفترض نجاحًا محليًا.');
         if (seq !== generation) return;
-        const labels = {grace:'حُفظت المهلة فقط — لم تؤكد النسبة.',stop:'أكد الخادم إيقاف هذه النسبة فورًا.',confirm:'أكد الخادم التأكيد الصريح.',update:'أكد الخادم تحديث بيانات الصلاحية.'};
+        const labels = {write:'أكد الخادم حفظ المصدر الأصلي. لم تؤكد النسبة تلقائياً؛ يلزم تأكيد مستقل بعد التحقق.',period:'أكد الخادم تغيير فترة المراجعة فقط — لم تتغير النسبة التمويلية.',grace:'حُفظت المهلة فقط — لم تؤكد النسبة.',stop:'أكد الخادم إيقاف هذه النسبة فورًا.',confirm:'أكد الخادم التأكيد الصريح.',update:'أكد الخادم تحديث بيانات الصلاحية.'};
         const resultText = labels[payload.op];
-        prepared = null; await buildRates(); await refreshBell(true);
+        card.dataset.dirty='0';rateDrafts.delete(payload.key);prepared = null; await buildRates(true); await refreshBell(true);
         if (seq === generation) message(resultText + ' لم تتغير الحسبات السابقة. تظهر الحالات المتأثرة في سجل التنبيهات.');
       } catch(e) {
         if (seq === generation) {
           if (/OWNER/.test(String(e?.message))) error(e);
-          else message('تعذر تأكيد نتيجة الإجراء؛ قد يكون حُفظ في المركزية. أعد قراءة النسب والتنبيهات فقط قبل أي حفظ آخر. ' + (REASONS[e?.message] || String(e?.message || e)),true);
+          else {card.dataset.uncertain='1';message('تعذر تأكيد نتيجة الإجراء؛ قد يكون حُفظ في المركزية. أعد قراءة النسب والتنبيهات فقط قبل أي حفظ آخر. ' + (REASONS[e?.message] || String(e?.message || e)),true);}
         }
-      } finally { busyWrite = false; if (seq === generation) buttons.filter(b=>b.isConnected).forEach(b=>{b.disabled=false;}); }
+      } finally { busyWrite = false; if (seq === generation) buttons.filter(b=>b.isConnected).forEach(b=>{b.disabled=false;});if(syncAgain){syncAgain=false;queueSync();} }
     }
     function buildSnapshots(preset) {
       panel.replaceChildren(); const form = node('form',null,'f99ro107-filters'); panel.append(form); controls = {};
@@ -382,6 +542,7 @@
       controls.bank = field(form,'البنك / الجهة (يشمل الجهات المؤرشفة)','search');
       controls.rank = field(form,'ترتيب الترشيح المحفوظ (اختياري)','number'); controls.rank.min='1'; controls.rank.step='1';
       if (preset?.bank) controls.bank.value = preset.bank;
+      if(preset?.key){const exact=node('input');exact.type='hidden';exact.value=preset.key;form.append(exact);controls.key=exact;form.append(node('span','محصور في مفتاح النسبة المحدد فقط.','f99ro107-note'));}
       if (preset?.event_id) {const event=node('input');event.type='hidden';event.value=String(preset.event_id);form.append(event);controls.event_id=event;form.append(node('span','النتائج محصورة في الحسبات المتأثرة بهذا الإشعار.','f99ro107-note'));}
       const submit = node('button','بحث في جميع اللقطات','f99od13-button f81-btn f99ro107-button f99ro107-primary'); submit.type='submit'; form.append(submit);
       form.addEventListener('submit',ev => { ev.preventDefault(); if (!owner()) return resetSession(); loadSnapshots(true).catch(error); });
@@ -403,7 +564,7 @@
     }
     function readFilters() {
       const f={}; for(const k of ['code','client','bank']) {const v=controls[k].value.trim();if(v)f[k]=digits(v);}
-      if(controls.event_id?.value)f.event_id=controls.event_id.value;
+      if(controls.event_id?.value)f.event_id=controls.event_id.value;if(controls.key?.value)f.key=controls.key.value;
       const from=saudiISO(controls.from.value), to=saudiISO(controls.to.value,true);if(from)f.from=from;if(to)f.to=to;
       if(from&&to&&Date.parse(from)>Date.parse(to))throw Error('تاريخ البداية بعد النهاية.');
       const rank=digits(controls.rank.value).trim();if(rank){if(!/^\d+$/.test(rank)||!Number.isSafeInteger(Number(rank))||Number(rank)<1)throw Error('أدخل ترتيبًا صحيحًا أكبر من الصفر.');f.rank=Number(rank);}
@@ -498,31 +659,32 @@
       }
       addEntry(d.querySelector('#f99od13-desktop .f99od13-head')||d.querySelector('#ownerHub .owner-hero'),'alerts107','تنبيهات الحالات المتأثرة','alerts');
       if(!desktop?.registerPortal){const grid=d.querySelector('#ownerHub .owner-grid');addEntry(grid,'rates107','مراجعة النسب ومهلها','rates','owner-tile');addEntry(grid,'snapshots107','الحسبات خلال فترة مراجعة النسب','snapshots','owner-tile');}
-      // Narrow mounts only inside original owner rate and print admins; no private handler cloning.
-      addEntry(d.querySelector('#adminPanel .admin-header')||d.querySelector('#adminPanel'),'rate-admin107','مراجعة ومهلة هذا الكتالوج','rates');
-      addEntry(d.querySelector('#f99m-admin .f99m-head'),'mortgage-admin107','مراجعة النسب والمُهل','rates');
-      addEntry(d.querySelector('#f99c-owner .f99c-shell > header'),'compare-admin107','مراجعة النسب والمُهل','rates');
       addEntry(d.querySelector('#f76-modal .f76-header'),'print-admin107','الحالات المتأثرة — بحث وبرنت','snapshots');
       for(const n of entryNodes)if(!n.isConnected)entryNodes.delete(n);
       updateBells();
     }
     function tick(){
       if(!owner()||(mountedToken&&mountedToken!==token())||(preparedToken&&preparedToken!==token())){if(layer||entryNodes.size||prepared)resetSession();return;}
-      if(!d.hidden)register();
+      if(!d.hidden){register();channel();startOnline();}else stopOnline();
     }
     function boot(){
-      if(started)return;started=true;register();
+      if(started)return;started=true;register();channel();startOnline();
       const hub=d.getElementById('ownerHub');
       if(hub&&typeof w.MutationObserver==='function')new w.MutationObserver(tick).observe(hub,{attributes:true,attributeFilter:['class','aria-hidden']});
-      // Event-driven DOM/auth checks only. No timer and no periodic network/notification polling.
+      // Auth/DOM are event-driven; authoritative owner version checks are private and visibility-scoped.
       d.addEventListener('click',()=>w.requestAnimationFrame(tick),true);
     }
-    w.F99OwnerReviewRates107=()=>open('rates');w.F99OwnerReviewSnapshots107=()=>open('snapshots');w.F99OwnerReviewAlerts107=()=>open('alerts');
-    w.addEventListener('f99owner:mounted',()=>{register();void refreshBell(true);});w.addEventListener('f99owner:destroyed',resetSession);
+    w.F99OwnerReviewRates107=(preset=null)=>open('rates',preset);w.F99OwnerReviewSnapshots107=()=>open('snapshots');w.F99OwnerReviewAlerts107=()=>open('alerts');
+    w.addEventListener('f99owner:mounted',()=>{register();channel();startOnline();void refreshBell(true);});w.addEventListener('f99owner:destroyed',resetSession);
+    w.addEventListener('f99r107:rates-changed',ev=>{if(!owner())return;broadcast(ev);queueSync();});w.addEventListener('focus',startOnline);
+    w.addEventListener('f99r107:online-pulse',()=>{
+      if(!isDashboard())return;if(onlineBusy){pulsePending=true;return;}
+      if(onlineTimer!=null)w.clearTimeout(onlineTimer);onlineTimer=null;void pollOnline();
+    });
     w.addEventListener('pagehide',resetSession);d.addEventListener('visibilitychange',tick);
     if(d.readyState==='loading')d.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
     Object.assign(api,{open,close,isOwner:owner,refresh:tick});
   }
-  const api={version:'107.1.0',install,normalize,saudiISO,saudiDay,saudiInput,when,ratePayload,pageResult,snapshot,resultRows,snapshotFields,printable,collectPages};
+  const api={version:'107.2.0',rateFacts,rateMatches,rateAlerts,install,normalize,saudiISO,saudiDay,saudiInput,when,ratePayload,pageResult,snapshot,resultRows,snapshotFields,printable,collectPages};
   return api;
 });

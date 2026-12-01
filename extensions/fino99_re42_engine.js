@@ -87,6 +87,7 @@
     const RT = bank.rates || {}; const IN = cfg.installments || {}; const sk = supportKey(inp);
     const get = (p, source) => { let slot = sk, r = num((RT[p] || {})[slot], NaN); if (!(r > 0) && sk === 'etizaz') { slot = 'upfront'; r = num((RT[p] || {})[slot], NaN); }
       if (!(r > 0)) return null;
+      if (root.F99SourceGate107 && !root.F99SourceGate107.allowMortgage(bank, cfg, p, slot, r)) return null;
       let review = null; if (review107 && !bank.test) { const A = root.F99ReviewMortgage107; if (!A) throw Error('MORTGAGE_REVIEW107_UNAVAILABLE'); review = A.evaluate(A.base(bank, cfg, p, slot, r), bank); }
       return { rate: review && review.state === 'stopped' ? NaN : r, source, review107: review, reason: review && review.state === 'stopped' ? 'RATE_STOPPED' : undefined }; };
     let r = get(plan, 'own'); if (r) return r;
@@ -407,9 +408,10 @@
   // personal rate: owner value per bank, else the bank's approved personal-transfer rate (opt.personalBase); new personal = base + add (default +1 point, assumed)
   function personalRate(cfg, bank, inp, kind, base) {
     const TB = trBank(cfg, bank.id), T = trCfg(cfg);
+    if(root.F99SourceGate107)root.F99SourceGate107.personalKind(kind,T.personal_new!==false);
     if (TB.personal === false) return null;
-    if (kind === 'new' && nv(TB.personal_new_rate, 0) > 0) return { rate: nv(TB.personal_new_rate, 0), source: 'owner' };
-    let b = nv(TB.personal_rate, 0) > 0 ? nv(TB.personal_rate, 0) : NaN, src = 'owner';
+    if (kind === 'new' && nv(TB.personal_new_rate, 0) > 0 && (!root.F99SourceGate107 || T.personal_new === false || root.F99SourceGate107.allowTransfer(bank, cfg, 'personal_new_rate', nv(TB.personal_new_rate, 0), 'personal_new'))) return { rate: nv(TB.personal_new_rate, 0), source: 'owner' };
+    let b = nv(TB.personal_rate, 0) > 0 && (!root.F99SourceGate107 || (kind === 'new' && T.personal_new === false) || root.F99SourceGate107.allowTransfer(bank, cfg, 'personal_rate', nv(TB.personal_rate, 0), kind === 'new' ? 'personal_new_base' : 'personal_buyout')) ? nv(TB.personal_rate, 0) : NaN, src = 'owner';
     if (!(b > 0) && typeof base === 'function') { b = num(base(bank.id, inp), NaN); src = 'personal_transfer'; }
     if (!(b > 0)) return null;
     return kind === 'new' ? { rate: b + nv(T.personal_new_add, 1), source: 'assumed' } : { rate: b, source: src };
@@ -429,10 +431,10 @@
     return { total, paid, remaining, months, monthly: Math.floor(monthly * 100) / 100 };
   }
   function transferRate(bank, cfg, inp, plan) { // own transfer rate > bank's approved mortgage rate for the case > (owner fallback) any approved mortgage rate of the bank (estimate)
-    const TB = trBank(cfg, bank.id), T = trCfg(cfg); if (nv(TB.rate, 0) > 0) return { rate: nv(TB.rate, 0), source: 'transfer' };
+    const TB = trBank(cfg, bank.id), T = trCfg(cfg); if (nv(TB.rate, 0) > 0 && (!root.F99SourceGate107 || root.F99SourceGate107.allowTransfer(bank, cfg, 'rate', nv(TB.rate, 0), 'mortgage'))) return { rate: nv(TB.rate, 0), source: 'transfer' };
     const pk = pickRate(bank, inp, cfg, plan, false); if (pk.rate > 0) return { rate: pk.rate, source: 'mortgage' };
     if (T.rate_fallback === 'none') return { rate: NaN, reason: 'NO_TRANSFER_RATE' };
-    const RT = bank.rates || {}; for (const p of [plan, plan === 'step' ? 'fixed' : 'step']) for (const k of ['upfront', 'none', 'monthly', 'etizaz']) { const r = num((RT[p] || {})[k], NaN); if (r > 0) return { rate: r, source: 'mortgage_est' }; }
+    const RT = bank.rates || {}; for (const p of [plan, plan === 'step' ? 'fixed' : 'step']) for (const k of ['upfront', 'none', 'monthly', 'etizaz']) { const r = num((RT[p] || {})[k], NaN); if (r > 0 && (!root.F99SourceGate107 || root.F99SourceGate107.allowMortgage(bank, cfg, p, k, r))) return { rate: r, source: 'mortgage_est' }; }
     return { rate: NaN, reason: 'NO_TRANSFER_RATE' };
   }
   function transferQuote(bank, inp, cfg, pr, opt) {
@@ -460,6 +462,7 @@
     if (pb && consAt(1) > incAt(1) * pp / 100 + 1e-9) return Object.assign(res, { reason: 'PERSONAL_DTI', personalPct: pp }); // personal limit inside the total limit
     const rk = transferRate(bank, cfg, inp2, plan); if (!(rk.rate > 0)) return Object.assign(res, { reason: rk.reason || 'NO_TRANSFER_RATE' });
     const sk = supportKey(inp2); const b2 = Object.assign({}, bank, { rates: { fixed: { [sk]: rk.rate }, step: { [sk]: rk.rate } }, offers: [], plan_pricing: null });
+    if (root.F99SourceGate107) root.F99SourceGate107.markSynthetic(b2);
     const cfg2 = Object.assign({}, cfg, { product_matrix: [] });
     const q = (N, cut) => { let s = keep ? supportRemain(cfg, opt.sup, N, need, null) : null;
       let o = { plan, months: N, extend: opt.extend, trial: opt.trial, cut: cut ? { type: 'amount', value: need } : null, ms: keep ? { amount: s ? s.monthly : 0, months: s ? s.months : 0 } : { amount: 0, months: 0 } };
@@ -487,7 +490,7 @@
   }
   function transferCompare(inp, cfg, opt) {
     opt = opt || {}; const pr = profile(inp, cfg, opt.now); pr.birth = inp.birth; const T = trCfg(cfg); const plan = opt.plan || cfg.default_plan || 'fixed';
-    const all = (cfg.banks || []).map(b => transferQuote(b, inp, cfg, pr, { plan: (opt.plans || {})[b.id] || plan, months: opt.months, extend: opt.extend, trial: !!opt.trial, scn: opt.scn || 'only', sup: opt.sup, personalBase: opt.personalBase }));
+    const all = (cfg.banks || []).map(b => { const G=root.F99SourceGate107; if(G)G.beginBank(); const result=transferQuote(b, inp, cfg, pr, { plan: (opt.plans || {})[b.id] || plan, months: opt.months, extend: opt.extend, trial: !!opt.trial, scn: opt.scn || 'only', sup: opt.sup, personalBase: opt.personalBase }); return G ? G.endBank(result) : result; });
     const by = T.ranking || 'amount';
     const key = { installment: (a, b) => a.firstInstallment - b.firstInstallment || a.profit - b.profit, profit: (a, b) => a.profit - b.profit || a.firstInstallment - b.firstInstallment,
       amount: (a, b) => b.transfer.maxAmount - a.transfer.maxAmount || a.profit - b.profit, rate: (a, b) => a.rate - b.rate || a.profit - b.profit }[by] || ((a, b) => a.firstInstallment - b.firstInstallment);

@@ -31,3 +31,10 @@
 #f99-review-owner107 .f99ro107-status[data-error=true]{background:#fff4f4;border-color:#dcb4b9;color:#972d37}
 iframe.f99ro107-print-frame{position:fixed;width:1px;height:1px;inset:0 auto auto 0;border:0;opacity:0;pointer-events:none}
 @media(max-width:620px){#f99-review-owner107{padding:5px}#f99-review-owner107 .f99ro107-sheet{margin:3px auto}#f99-review-owner107 .f99ro107-body{padding:12px}#f99-review-owner107 .f99ro107-head{padding:12px}#f99-review-owner107 h2{font-size:17px}#f99-review-owner107 .f99ro107-kv{grid-template-columns:1fr;gap:2px}#f99-review-owner107 dd{margin-bottom:8px}#f99-review-owner107 .f99ro107-actions>button{flex:1 1 150px}#f99-review-owner107 .f99ro107-field{flex-basis:100%}}
+
+/* ONLINE rate notices only, in the original dashboard alert host. */
+#ownerHub [data-review107-notices]{display:flex;flex-direction:column;gap:7px;margin:10px 0;direction:rtl}
+#ownerHub [data-review107-notices] button{font:inherit;text-align:right;cursor:pointer;border:1px solid #afcedf;border-radius:10px;padding:9px 13px;background:#fff8e8;color:#5b4417;line-height:1.8}
+#ownerHub [data-review107-notices] button[data-error=true]{background:#fff4f4;color:#972d37;border-color:#dcb4b9}
+#ownerHub [data-review107-notices] button:focus-visible{outline:3px solid #2380a0;outline-offset:2px}
+#f99-review-owner107 [data-stale="1"]{border-color:#dcaf6e}

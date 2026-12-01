@@ -1,12 +1,20 @@
-/* FINO99 R107: shared rate lifecycle boundary. No credentials persisted, no polling, no meter calls. */
+/* FINO99 R107: shared rate lifecycle boundary. No credentials persisted; owner-only authoritative catalog/version, no meter calls. */
 (function(w){'use strict';
  const CAL=w.F99ReviewCalendar107;if(!CAL||w.F99Review107)return;
  const groups=new Map(),providers=new Map(),handles=new WeakMap(), monotonic=()=>w.performance.now();
- let activeAudience=null,pendingAudience=null,rules=new Map(), reading=null,clock=NaN,startTick=0,epoch=0;
+ let activeAudience=null,pendingAudience=null,rules=new Map(), reading=null,clock=NaN,startTick=0,epoch=0,ownerRevision=null;
  const fail=code=>Object.assign(new Error(code),{code});
  const id=v=>typeof v==='string'&&/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(v);
  const clone=o=>JSON.parse(JSON.stringify(o));
- async function remote(fn,args){const r=await w.finoRpc(fn,args,15000);if(!r||r.ok!==true||r.data?.ok!==true)throw fail(String(r?.data?.reason||'REVIEW_NETWORK'));return r.data;}
+ async function remote(fn,args){
+  let r;try{r=await w.finoRpc(fn,args,15000);}catch(e){throw fail(String(e?.code||e?.message||'REVIEW_UPSTREAM_NETWORK'));}
+  if(!r||r.ok!==true||r.data?.ok!==true)throw fail(String(r?.data?.reason||r?.data?.message||r?.reason||r?.error?.code||'REVIEW_UPSTREAM_NETWORK'));return r.data;
+ }
+ function invalidate(){let a;try{a=audience();}catch(_){return;}if(a.kind!=='owner')return;epoch++;clock=NaN;reading=null;ownerRevision=null;}
+ function changed(keys,origin='owner'){if(typeof w.dispatchEvent!=='function'||typeof w.CustomEvent!=='function')return;
+  w.dispatchEvent(new w.CustomEvent('f99r107:rates-changed',{detail:{origin,keys:Array.isArray(keys)?keys.filter(x=>typeof x==='string'&&x.length<2048):[]}}));}
+ function revision(){try{return audience().kind==='owner'&&activeAudience===audience().key?ownerRevision:null;}catch(_){return null;}}
+
  function audience(){const rt=w.F99S12Runtime, owner=rt?.owner?.()===true;
   if(owner){const token=rt.ownerToken();if(!id(token))throw fail('OWNER_REQUIRED');return {key:'o:'+token,kind:'owner',token};}
   const a=client();if(a)return {key:'c:'+a.token+':'+a.device,kind:'client',...a};
@@ -17,14 +25,15 @@
   if(scope.key!==activeAudience){rules=new Map();clock=NaN;activeAudience=null;}
   pendingAudience=scope.key;const currentEpoch=++epoch;
   const work=async()=>{const map=new Map();let offset=0,time,tick,version;
-   for(;;){const page={p_offset:offset,p_limit:100};const data=scope.kind==='client'?await remote('f99r107_policy',{p_entry_token:scope.token,p_device_id:scope.device,...page}):scope.kind==='owner'?await remote('f99r107_owner',{p_token:scope.token,p_action:'catalog',p_data:{offset,limit:100}}):await remote('f99r107_public',page);
+   for(;;){const page={p_offset:offset,p_limit:100};const data=scope.kind==='client'?await remote('f99r107_policy',{p_entry_token:scope.token,p_device_id:scope.device,...page}):scope.kind==='owner'?await remote('f99r107_owner_online',{p_admin_token:scope.token,p_action:'catalog',p_data:{offset,limit:100}}):await remote('f99r107_public',page);
     if(!Array.isArray(data.items)||!Number.isFinite(Date.parse(data.server_time)))throw fail('REVIEW_POLICY_UNAVAILABLE');
+    if(scope.kind==='owner'&&(data.revision==null||!/(?:Z|[+-]\d{2}:?\d{2})$/i.test(data.server_time)||!Number.isSafeInteger(data.total)||data.total<0))throw fail('REVIEW_OWNER_CATALOG_INVALID');
     if(offset===0){time=Date.parse(data.server_time);tick=monotonic();version=data.revision;}
     if(version!=null&&version!==data.revision)throw fail('REVIEW_POLICY_CHANGED');
     for(const row of data.items){if(!row||typeof row.key!=='string'||map.has(row.key))throw fail('REVIEW_POLICY_CHANGED');map.set(row.key,Object.freeze({...row}));}
-    if(data.next_offset==null)break;const n=Number(data.next_offset);if(!Number.isSafeInteger(n)||n<=offset)throw fail('REVIEW_PAGE_INVALID');offset=n;
+    if(data.next_offset==null){if(scope.kind==='owner'&&map.size!==data.total)throw fail('REVIEW_OWNER_CATALOG_INCOMPLETE');break;}const n=Number(data.next_offset);if(!Number.isSafeInteger(n)||n<=offset)throw fail('REVIEW_PAGE_INVALID');offset=n;
    }
-   if(currentEpoch!==epoch||audience().key!==scope.key)throw fail('REVIEW_POLICY_CHANGED');rules=map;activeAudience=scope.key;clock=time;startTick=tick;return true;
+   if(currentEpoch!==epoch||audience().key!==scope.key)throw fail('REVIEW_POLICY_CHANGED');rules=map;activeAudience=scope.key;clock=time;startTick=tick;if(scope.kind==='owner')ownerRevision=version;return true;
   };
   const job=work().catch(e=>{if(currentEpoch===epoch)clock=NaN;throw e;});reading=job;
   job.then(()=>{if(reading===job)reading=null;},()=>{if(reading===job)reading=null;});return job;
@@ -35,7 +44,7 @@
   let sameAudience=false;try{sameAudience=activeAudience===audience().key;}catch(_){}if(!sameAudience||!r||!Number.isFinite(now)||item.rate==null||r.rate==null||Number(item.rate)!==Number(r.rate)||CAL.dateValue(item.expiry)!==CAL.dateValue(r.expiry))return closed('source_unverified');
   const begin=Date.parse(r.review_start),end=Date.parse(r.grace_until);
   if(!Number.isFinite(begin)||!Number.isFinite(end)||!['active','review','stopped'].includes(r.status))return closed('policy_invalid');
-  const state=r.stopped||r.status==='stopped'?'stopped':now<begin?'active':now<end?'review':'stopped';
+  const state=r.stopped||r.status==='stopped'||(now>=begin&&(r.periodEnabled===false||Date.parse(r.periodClosedCycle)===begin))?'stopped':now<begin?'active':now<end?'review':'stopped';
   let ticket=r.receipt;
   if(state==='review'&&r.status==='active'){
    const next=r.review_receipt,b=next?.body;
@@ -50,18 +59,36 @@
  function register(items,group){if(!Array.isArray(items))throw fail('REVIEW_BAD_CATALOG');let scope;try{scope=audience().key;}catch(_){return;}const name=group||'default',previous=groups.get(name),m=group||previous?.scope!==scope?new Map():new Map(previous.items);
   for(const x of items){if(!x||typeof x.key!=='string'||!x.key)continue;m.set(x.key,Object.freeze({...x}));}groups.set(name,{scope,items:m});}
  function provider(name,loader){if(typeof loader!=='function'||!name)throw fail('REVIEW_BAD_PROVIDER');providers.set(name,loader);}
- async function refreshCatalog(){await Promise.all(Array.from(providers,async([k,f])=>{const items=await f();if(Array.isArray(items))register(items,k);}));return catalog();}
- function catalog(){let a;try{a=audience();}catch(_){return [];}const merged=new Map();for(const g of groups.values())if(g.scope===a.key)for(const [k,i] of g.items)merged.set(k,i);
-  if(a.kind==='owner'&&activeAudience===a.key&&Number.isFinite(clock))for(const [key,r] of rules){const i=merged.get(key)||{};merged.set(key,{...i,key,rate:r.rate,expiry:r.expiry,bankId:r.bank,bank:i.bank||r.bank_name||r.bank,label:r.label||i.label,packageKey:i.packageKey||r.packageName||({personal:'اختصر مشاويرك',mortgage:'حسبة التمويل العقاري'}[r.product])||r.product});}
-  return Array.from(merged.values());}
+ async function refreshCatalog(){if(audience().kind==='owner'){invalidate();await prepare();return catalog();}await Promise.all(Array.from(providers,async([k,f])=>{const items=await f();if(Array.isArray(items))register(items,k);}));return catalog();}
+ function catalog(){let a;try{a=audience();}catch(_){return [];}
+  // The owner catalog is SQL-complete even when client providers are absent/broken.
+  if(a.kind==='owner')return activeAudience===a.key&&Number.isFinite(clock)?Array.from(rules.values(),r=>({...r,bankId:r.bank,bank:r.bank_name||r.bank,packageKey:r.packageName||r.product})):[];
+  const merged=new Map();for(const g of groups.values())if(g.scope===a.key)for(const [k,i] of g.items)merged.set(k,i);return Array.from(merged.values());}
  function client(){const rt=w.F99S12Runtime;const e=rt?.entry?.();if(!e||rt?.owner?.())return null;const token=e.entryToken||e.entry_token, device=e.deviceId||rt.device?.();const sec=w.F99SessionSecurity;if(sec?.entryContext){const a=sec.entryContext();if(!a||a.entryToken!==token||a.deviceId!==device)return null;}return id(token)&&device?{token,device}:null;}
  function same(actor){const now=client();return !!actor&&now?.token===actor.token&&now?.device===actor.device;}
  async function owner(action,payload={}){const rt=w.F99S12Runtime,token=rt?.ownerToken?.();if(!rt?.owner?.()||!id(token))throw fail('OWNER_REQUIRED');
-  const data={...payload};if(action==='set'){const row=catalog().find(i=>i.key===data.key);if(!row)throw fail('UNKNOWN_RATE');if(['confirm','update'].includes(data.op)){if(data.rate===undefined)data.rate=row.rate;}else{delete data.rate;delete data.expiry;}}
-  const out=await remote('f99r107_owner',{p_token:token,p_action:action,p_data:data});if(!rt.owner()||rt.ownerToken()!==token)throw fail('OWNER_SESSION_CHANGED');
-  if(action==='set'){epoch++;clock=NaN;reading=null;await prepare();}
-  if(action==='list'||action==='alerts'){const rows=out.items||out.rows;if(!Array.isArray(rows))throw fail('REVIEW_LIST_INVALID');return {...out,items:rows,rows,more:out.more===true||out.next_offset!=null};}return out;
+  const data={...payload};
+  if(action==='set'){
+   const row=catalog().find(i=>i.key===data.key);if(!row)throw fail('EXACT_SOURCE_REQUIRED');
+   if(!row.source||row.source.revision==null||typeof row.source.hash!=='string')throw fail('REVIEW_SOURCE_IDENTITY_REQUIRED');
+   if(data.expected_revision===undefined)data.expected_revision=row.source.revision;
+   if(data.expected_hash===undefined)data.expected_hash=row.source.hash;
+   // The approved metadata operations stay separate from actual source numeric writes.
+   if(['confirm','update'].includes(data.op)){if(data.rate===undefined)data.rate=row.rate;}
+   else if(data.op!=='write'){delete data.rate;delete data.expiry;}
+  }
+  const online=['catalog','version','set'].includes(action);
+  const out=await remote(online?'f99r107_owner_online':'f99r107_owner',online?{p_admin_token:token,p_action:action,p_data:data}:{p_token:token,p_action:action,p_data:data});
+  if(!rt.owner()||rt.ownerToken()!==token)throw fail('OWNER_SESSION_CHANGED');
+  if(action==='version'){
+   if(out.revision==null||!/(?:Z|[+-]\d{2}:?\d{2})$/i.test(out.server_time)||!Number.isFinite(Date.parse(out.server_time)))throw fail('REVIEW_OWNER_VERSION_INVALID');
+   if(out.revision===ownerRevision&&activeAudience===audience().key){clock=Date.parse(out.server_time);startTick=monotonic();}
+  }
+  if(action==='set'){invalidate();changed([data.key]);}
+  if(action==='list'||action==='alerts'||action==='history'){const rows=out.items||out.rows;if(!Array.isArray(rows))throw fail('REVIEW_LIST_INVALID');return {...out,items:rows,rows,more:out.more===true||out.next_offset!=null};}return out;
  }
+ if(typeof w.addEventListener==='function')w.addEventListener('f99r107:rates-changed',invalidate);
+ if(typeof w.addEventListener==='function')w.addEventListener('f99m-config-confirmed',()=>{let a;try{a=audience();}catch(_){return;}if(a.kind==='owner'){invalidate();changed([],'native');}});
  function clientCall(h,action,data){if(!same(h.actor))return Promise.reject(fail('CLIENT_SESSION_CHANGED'));
   return remote('f99r107_client',{p_entry_token:h.actor.token,p_device_id:h.actor.device,p_action:action,p_request_id:h.rid,p_service:h.service,p_data:data}).then(r=>{if(!same(h.actor))throw fail('CLIENT_SESSION_CHANGED');return r;});}
  // Archive only explicitly named numeric financing outputs; nested stages/fees are frozen too.
@@ -147,5 +174,5 @@
   const p=clientCall(h,'open',{snapshot_id:h.confirmed.snapshot_id,rank});h.opened.set(rank,p);p.catch(()=>h.opened.delete(rank));return p;
  }
  function now(){try{if(Number.isFinite(clock)&&activeAudience===audience().key)return clock+(monotonic()-startTick);}catch(_){}return NaN;}
- w.F99Review107=Object.freeze({version:'R107-integrated',now,prepare,evaluate,register,provider,refreshCatalog,catalog,owner,stage,payload,bind,record,open});
+ w.F99Review107=Object.freeze({version:'R107-owner-online',now,revision,invalidate,prepare,evaluate,register,provider,refreshCatalog,catalog,owner,stage,payload,bind,record,open});
 })(window);

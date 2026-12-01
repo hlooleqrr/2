@@ -71,7 +71,7 @@
     duration_title: 'مدة التمويل الجديد لك يا {name}', share_intro: 'ملخص حسبة تحويل مديونيتي العقارية المبدئية من FINO99', no_banks: 'ما فيه بنك مفعّل يستقبل تحويل تمويلك العقاري بحالتك حاليًا.' };
   // r54: personal debt-transfer rate of a bank (read-only from the personal calculator's RATES table, by net salary band) — base for personal buyout / new personal
   function personalBase(id, inp) { try { const key = id === 'SNB' ? (inp.sector === 'military' ? 'SNB_MIL' : 'SNB_CIV') : id; const t = (typeof RATES !== 'undefined' && RATES) ? RATES[key] : null;
-    if (!Array.isArray(t) || typeof findRate !== 'function') return NaN; const r = Number(findRate(Number(inp.net) || 0, t)); return r > 0 ? r : NaN; } catch (e) { return NaN; } }
+    if (!Array.isArray(t) || typeof findRate !== 'function') return NaN; const r = Number(findRate(Number(inp.net) || 0, t)); return r > 0 ? (W.F99SourceGate107 ? W.F99SourceGate107.personalFallback(id, inp, t, r) : r) : NaN; } catch (e) { if(e.code && e.code.startsWith('SOURCE_GATE_'))throw e; return NaN; } }
   // ---------- platform access (read-only use of existing globals) ----------
   function isOwner() { try { return !!(typeof activeAccess !== 'undefined' && activeAccess && activeAccess.record && activeAccess.record.owner && typeof finoCentralAdminToken !== 'undefined' && finoCentralAdminToken); } catch (e) { return false; } }
   async function call65(a, d) { // r65: package stock / quota application (owner session only)
@@ -79,10 +79,12 @@
     const r = await finoCentralAdminCall('f99r65_owner', { p_action: a, p_data: d || {} }); if (!r || !r.ok) throw Error((r && r.reason) || 'تعذر الاتصال بالمركزية');
     if (r.data && r.data.ok === false) throw Error(r.data.reason || 'رفض الطلب'); return r.data; }
   async function ownerCall(action, data) {
+    const f99r107OwnerFence = W.F99ReviewNative107?.ownerFence();
     if (typeof finoCentralAdminCall !== 'function') throw Error('اتصال المركزية غير متاح');
     const r = await finoCentralAdminCall('f99re_owner', { p_action: action, p_data: data || {} });
     if (!r || !r.ok) throw Error((r && r.reason) || 'تعذر الاتصال بالمركزية');
     if (r.data && r.data.ok === false) throw Error(r.data.reason || 'رفض الطلب');
+    if (['save','rollback'].includes(action)) W.F99ReviewNative107?.confirmedSave(f99r107OwnerFence, r.data?.revision);
     return r.data;
   }
   let pubCache = null, pubAt = 0;
@@ -732,6 +734,7 @@
         try {
           const le = await liveEntry(); if (!le.e) { bot(meterMsg(le.reason), 'warn'); return false; }
           const e = le.e; const dev = e.deviceId || (typeof finoCentralDeviceId === 'function' ? finoCentralDeviceId() : ''); let r = null;
+          if(PROD==='transfer' && S.sourceGate107)W.F99SourceGate107.armRequest(S.sourceGate107,rid);
           if (W.F99CalcCommit?.enabled===true) {
             r = await W.F99CalcCommit.admit(PROD === 'transfer' ? 'f99r54_client_meter' : 'f99r65_client_meter', e, kind, sig, 15000, rid);
           } else {
@@ -841,6 +844,8 @@
       return job;
     }
     async function results107(fresh) {
+      let sourceGate107=null;
+      if(PROD==='transfer' && opt.mode==='client' && !trial && fresh){try{const e=(typeof finoCentralRestoreEntry==='function'&&finoCentralRestoreEntry())||ENT0;const retry=W.F99CalcCommit?.hasPending?.(e)===true;const sig=JSON.stringify([inp(),S.months,S.extend,S.custom||null]);if(!retry && !S.atomicReceipts?.[sig]){if(!W.F99SourceGate107)throw Error('SOURCE_GATE_REQUIRED');sourceGate107=await W.F99SourceGate107.prepare(()=>compute(),'transfer');S.sourceGate107=sourceGate107;}}catch(e){bot('تعذر التحقق من صلاحية مصدر النسبة؛ لم نطلب خصمًا جديدًا: '+e.message,'warn');return;}}
       let recovered107=null;
       if (fresh) { try { recovered107=await recoverQuote107(); } catch (e) { bot('تعذر استرداد إقرار الحسبة السابقة؛ لم نعد الاحتساب أو نطلب خصمًا جديدًا. أعد نفس المحاولة.', 'warn'); return; } }
       if (recovered107) restoreNative107(recovered107.data);
@@ -857,7 +862,7 @@
         if (MG && foLeft() === 0) renewAsk(); /* r85 */ return; }
       let R, staged107=null, nextHandle107=null, committed107=recovered107;
       try {
-        R = recovered107 ? recovered107.data.payload.print.result : compute();
+        R = recovered107 ? recovered107.data.payload.print.result : sourceGate107 ? sourceGate107.result : compute();
         if (reviewOn107() && fresh && !recovered107) {
           if (W.F99CalcCommit?.enabled !== true) throw Error('MORTGAGE_NATIVE_COMMIT_REQUIRED');
           staged107=W.F99ReviewMortgage107.stageRe42(R,cfg,reviewContext107());
@@ -1376,7 +1381,7 @@
       else if (type === 'textarea') { i = el('textarea'); i.rows = opts.rows || 3; i.value = obj[key] == null ? '' : obj[key]; i.oninput = () => { obj[key] = i.value; mark(); }; row.append(cap, i); }
       else { i = el('input'); i.type = 'text'; if (type === 'num') i.inputMode = 'decimal'; i.value = obj[key] == null ? '' : String(obj[key]);
         i.oninput = () => { if (type === 'num') { const v = i.value.trim() === '' ? null : Number(digits(i.value)); if (i.value.trim() !== '' && !Number.isFinite(v)) { row.classList.add('bad'); return; } row.classList.remove('bad'); if (v == null) delete obj[key]; else obj[key] = v; } else obj[key] = i.value; mark(); }; row.append(cap, i); }
-      p.append(row); return i;
+      p.append(row); W.F99ReviewNative107?.re42Field(i, Wc, obj, key, () => dirty); return i;
     }
     function list(p, arr, cols, opts) {
       opts = opts || {}; const box = el('div', 're42-list');
@@ -1503,7 +1508,7 @@
           field(Pb, 'طريقة التسعير', b, 'method', 'select', { options: [['flat', 'هامش ربح ثابت سنوي — معادلة المالك المعتمدة (إلزامي)']] });
           Pb.append(el('h4', '', 'النسب حسب نوع القسط والدعم (%)')); const g = el('table', 're42-rates'); const hr = el('tr'); hr.append(el('th', '', '')); [['none', 'غير مدعوم'], ['upfront', 'دعم مقدم'], ['monthly', 'دعم شهري'], ['etizaz', 'اعتزاز']].forEach(([, l]) => hr.append(el('th', '', l))); g.append(hr);
           [['step', 'القسط المتزايد'], ['fixed', 'القسط الثابت']].forEach(([pk, pl]) => { const tr = el('tr'); tr.append(el('th', '', pl)); b.rates[pk] = b.rates[pk] || {};
-            ['none', 'upfront', 'monthly', 'etizaz'].forEach(sk => { const td = el('td'); const i = el('input'); i.inputMode = 'decimal'; i.value = b.rates[pk][sk] == null ? '' : b.rates[pk][sk]; i.oninput = () => { const v = Number(digits(i.value)); if (i.value.trim() === '') delete b.rates[pk][sk]; else if (Number.isFinite(v)) b.rates[pk][sk] = v; mark(); }; td.append(i); tr.append(td); }); g.append(tr); });
+            ['none', 'upfront', 'monthly', 'etizaz'].forEach(sk => { const td = el('td'); const i = el('input'); i.inputMode = 'decimal'; i.value = b.rates[pk][sk] == null ? '' : b.rates[pk][sk]; i.oninput = () => { const v = Number(digits(i.value)); if (i.value.trim() === '') delete b.rates[pk][sk]; else if (Number.isFinite(v)) b.rates[pk][sk] = v; mark(); }; td.append(i); W.F99ReviewNative107?.re42Field(i, Wc, b.rates[pk], sk, () => dirty); tr.append(td); }); g.append(tr); });
           Pb.append(g); Pb.append(el('p', 're42-muted', 'خانة المتزايد فارغة = نفس هامش الثابت المعتمد (حسب «طريقة الأقساط»).'));
           field(Pb, 'تسعير القسط المتزايد', b, 'plan_pricing', 'select', { options: [['same', 'نفس الهامش المعتمد (الافتراضي)'], ['separate', 'تسعير مستقل — يلزم إدخال نسبة المتزايد']], def: 'same' });
           Pb.append(el('h4', '', 'سياسة الاستقطاع لهذا البنك (الفئة الثالثة: دخل 25,000 فأكثر)')); field(Pb, 'نسبة الاستقطاع %', b, 'dti_t3', 'num'); field(Pb, 'مصدر سياسة البنك', b, 'dti_t3_source', 'text'); field(Pb, 'معتمدة للتطبيق على العملاء', b, 'dti_t3_approved', 'bool');

@@ -5821,7 +5821,8 @@ body:has(#page1.active)>.app>.ambient { display:none !important; }
 #f99s-modal .o3-partners{border:1px solid #dbe5ed;background:#f7fafc;padding:10px 14px;border-radius:12px;margin-top:12px;color:#31536b;line-height:1.7}
 
 </style>
-<link rel="stylesheet" href="extensions/fino99_review_owner107.css?v=r107-c2b43bab0679688f">
+<link rel="stylesheet" href="extensions/fino99_review_owner107.css?v=r107-075981eadf3ff5db">
+<link rel="stylesheet" href="extensions/fino99_review_native107.css?v=r107-f3fae4522c47b9b5">
 </head>
 <body>
 <div id="f99maint-boot">
@@ -6397,8 +6398,9 @@ body:has(#page1.active)>.app>.ambient { display:none !important; }
 <script src="./extensions/bank_followup17_bootstrap.js?v=20261117r34a"></script>
 <script src="./extensions/fino99_session_security.js?v=r106c-9684d4e738951bad"></script>
 <script src="./extensions/fino99_performance.js?v=20261123r93"></script>
+<script src="./extensions/fino99_source_gate107.js?v=r107-b627f2244a6a74d2"></script>
 <script src="./extensions/fino99_review107_calendar.js?v=r107-a334dc17f0492fe6"></script>
-<script src="./extensions/fino99_review107.js?v=r107-4b1849cf953a4d42"></script>
+<script src="./extensions/fino99_review107.js?v=r107-5e59e88e50748127"></script>
 <script>
 window.F99Performance && window.F99Performance.install(window);
 
@@ -6526,13 +6528,13 @@ function rateRowsToAdmin(rows){
     rate:Number(r.rate||0)
   })).sort((a,b)=>a.min-b.min);
 }
-function adminRowsToRates(rows){
+function adminRowsToRates(rows,sourceBank,sourceSegment){
   return (rows||[])
-    .map(r=>({
+    .map((r,index)=>{const row={
       min:Math.max(0,Number(r.min||0)),
       max:(r.max===null||r.max===''||!Number.isFinite(Number(r.max)))?INF:Number(r.max),
       rate:Number(r.rate||0)
-    }))
+    };return sourceBank && window.F99SourceGate107 ? window.F99SourceGate107.markRate(row,r,sourceBank,sourceSegment,index) : row;})
     .filter(r=>Number.isFinite(r.rate)&&r.rate>=0)
     .sort((a,b)=>b.min-a.min);
 }
@@ -6816,10 +6818,11 @@ async function fino99SaveCentralFinance(cfg){
   }
   const payload=cloneAdminValue(cfg);
   payload.updatedAt=new Date().toISOString();
-  const result=await finoCentralAdminCall('fino_admin_upsert_setting',{
+  const f99r107ProtectedWrite=await window.F99ReviewNative107?.personalWrite(cfg,payload);
+  const result=f99r107ProtectedWrite??await finoCentralAdminCall('fino_admin_upsert_setting',{
     p_setting_key:'fino99_finance_config',p_value:payload
   });
-  if(!result.ok||result.data?.ok===false)return {ok:false,error:finoCentralDebugMessage(result)};
+  if(!result.ok||result.data?.ok===false)return {ok:false,error:finoCentralDebugMessage(result),preserveDraft:!!f99r107ProtectedWrite};
   fino99CentralRevision=payload.updatedAt;
   return {ok:true,payload};
 }
@@ -6833,10 +6836,12 @@ function fino99RestoreConfirmedFinanceConfig(){
   }catch(e){console.warn('FINO99 restore saved finance settings',e)}
 }
 async function saveFINOAdminConfig(cfg){
+  const f99r107OwnerFence=window.F99ReviewNative107?.ownerFence();
+  if(window.F99ReviewNative107&&!(await window.F99ReviewNative107.beforePersonalSave(cfg)))return false;
   try{
     const central=await fino99SaveCentralFinance(cfg);
     if(!central.ok){
-      fino99RestoreConfirmedFinanceConfig();
+      if(!central.preserveDraft)fino99RestoreConfirmedFinanceConfig();
       alert('لم يتم الاعتماد: '+central.error);return false;
     }
     cfg=central.payload;
@@ -6848,6 +6853,7 @@ async function saveFINOAdminConfig(cfg){
     applyFINOAdminConfig();
     fino99EmployerAnswers.clear();
     showFINOAdminToast('تم الاعتماد في المركزية — ستتحدث الأجهزة المتصلة تلقائيًا');
+    window.F99ReviewNative107?.confirmedSave(f99r107OwnerFence);
     return true;
   }catch(e){
     console.error('FINO admin save',e);
@@ -6872,10 +6878,10 @@ function applyFINOAdminConfig(){
     }
 
     if(entry.id==='SNB'){
-      RATES.SNB_CIV=adminRowsToRates(entry.tables?.general||[]);
-      RATES.SNB_MIL=adminRowsToRates(entry.tables?.military||[]);
+      RATES.SNB_CIV=adminRowsToRates(entry.tables?.general||[],'SNB','general');
+      RATES.SNB_MIL=adminRowsToRates(entry.tables?.military||[],'SNB','military');
     }else{
-      RATES[entry.id]=adminRowsToRates(entry.tables?.general||[]);
+      RATES[entry.id]=adminRowsToRates(entry.tables?.general||[],entry.id,'general');
     }
 
     BANK_TERMS[entry.id]={
@@ -7144,6 +7150,7 @@ function renderFINOAdmin(){
   else if(finoAdminTab==='backup')main.innerHTML=renderFINOAdminBackupHtml(cfg);
   else main.innerHTML=renderFINOAdminBankEditorHtml(cfg)+renderFINOAdminBuyoutRulesHtml(cfg);
   window.F99B17Integration?.mountPersonalOwner(main,finoAdminTab==='banks'?finoAdminEditingBankId:null);
+  if(finoAdminTab==='banks')window.F99ReviewNative107?.mountPersonal(main,finoAdminEditingBankId,cfg);
 }
 function renderFINOAdminBankList(){
   const cfg=getFINOAdminConfig();
@@ -8757,6 +8764,7 @@ window.F99S12Runtime=Object.freeze({
     finoCentralClearEntry(); hideSubscriptionBadge();
     activeAccess=null;pendingAccessAfterLogin=null;clientName='';f99LastAttemptedCode='';
     finoCentralAdminToken=null;finoSafeSessionRemove(FINO_CENTRAL_ADMIN_TOKEN_KEY);
+    window.F99ReviewNative107?.sessionChanged();
     finoCentralDashboardCache=null;finoAdminUnlocked=false;
     f99QuotaUnresolved.clear();f99QuotaSessionEpoch++;f85PaidBasis=null;
     latestResults=[];selectedResultIndex=0;smartLastResult=null;smartRequestedAmount=0;
@@ -19093,6 +19101,7 @@ return {MONTH_CAP,termCap,allowedInstallment,evaluateOffer,compareOffers};
 });
 
 </script>
+<script>window.F99SourceGate107?.installObserver();</script>
 <script src="./extensions/fino99_combined_receipt.js?v=r106c-dbc60415c63468e0"></script>
 <script id="f99c-finance-ui">
 /* FINO99 additional owner calculator studio and client comparison (isolated; does not replace V23 engines). */
@@ -19445,6 +19454,7 @@ function factor(r,n){return Math.abs(r)<1e-12?n:(1-Math.pow(1+r,-n))/r}
 function maxTerm(b,settings,supported){const hard=supported?300:360;const owner=Number(settings?.maxMonths?.[supported?'supported':'ordinary'])||hard;const perBank=Number(b.maxMonths)||hard;return Math.min(hard,Math.max(1,Math.floor(owner)),Math.max(1,Math.floor(perBank)));}
 function mortgageRatio(salary,supported,settings){const ratios=settings?.ratios||{};if(supported)return Math.min(65,nn(ratios.supported??65));if(salary<15000)return Math.min(55,nn(ratios.low??55));return Math.min(65,nn(ratios.high??65));}
 function calculateBank(b,o,settings={}){
+ const G=typeof window!=='undefined'&&window.F99SourceGate107;if(G&&!G.allowLegacy(b))throw Error('RATE_STOPPED');
  ensure(b&&b.enabled!==false,'البنك غير مفعل');
  const salary=nn(o.grossSalary)||nn(o.netSalary);ensure(salary>0,'أدخل الراتب');
  const supported=!!o.supported,months=mandatoryInt(o.months,1,maxTerm(b,settings,supported),'المدة أكبر من الحد المسموح');
@@ -19511,7 +19521,7 @@ function calculateBank(b,o,settings={}){
    'لا يشمل التقييم جميع رسوم العقار والتأمين والضرائب، ويجب مطابقة جدول سداد البنك.'].filter(Boolean)};
 }
 function compare(banks,scenario,settings={}){
- const res=banks.map(b=>{try{return calculateBank(b,scenario,settings)}catch(e){return {bank:b.name,key:b.key,error:e.message,eligible:false}}});
+ const res=banks.map(b=>{const G=typeof window!=='undefined'&&window.F99SourceGate107;if(G)G.beginBank();try{if(G&&!G.allowLegacy(b))throw Error('RATE_STOPPED');const r=calculateBank(b,scenario,settings);return G?G.endBank(r):r}catch(e){if(e.code&&e.code.startsWith('SOURCE_GATE_'))throw e;return {bank:b.name,key:b.key,error:e.message,eligible:false}}});
  const good=res.filter(r=>!r.error&&r.eligible);const target=scenario.propertyPrice>0||scenario.requestedFinance>0;
  good.sort((a,b)=>target?a.bankTotalWithFees-b.bankTotalWithFees:b.capacity-a.capacity);
  return {results:res,ranked:good,rankBy:target?'الأقل إجمالي سداد لنفس مبلغ التمويل والمدة':'أعلى قدرة تمويلية تقديرية',warnings:[
@@ -19556,7 +19566,7 @@ function openWork(compare=false,owner=false){if(owner&&!isOwner()){alert('تتط
 async function loadOwner(){if(!isOwner())throw Error('صلاحية المالك المركزية غير متاحة');const r=await rpc('f99m_admin_state',{p_token:finoCentralAdminToken});if(!r.ok||r.data?.ok===false)throw Error('تعذر قراءة إعدادات العقاري؛ تأكد من تحديث SQL في بيئة الاختبار');
  const raw=r.data.settings||{};cfg={...structuredClone(DEFAULT),...raw,maxMonths:{...DEFAULT.maxMonths,...(raw.maxMonths||{})},ratios:{...DEFAULT.ratios,...(raw.ratios||{})},banks:Array.isArray(raw.banks)?raw.banks:[]};codes=Array.isArray(r.data.codes)?r.data.codes:[];return r.data;}
 async function loadClient(){const e=entry();if(!e)throw Error('جلسة الكود غير صالحة');const r=await rpc('f99m_client_context',{p_entry_token:e.entryToken,p_device_id:e.deviceId||finoCentralDeviceId()});if(!r.ok||r.data?.ok===false)throw Error('هذا الكود لا يسمح بفتح الحاسبة العقارية أو أن المركزية غير محدثة');
- workContext=r.data;const data=r.data.finance||{};cfg={...structuredClone(DEFAULT),...data,maxMonths:{...DEFAULT.maxMonths,...(data.maxMonths||{})},ratios:{...DEFAULT.ratios,...(data.ratios||{})},banks:data.banks||[]};return r.data;}
+ workContext=r.data;const data=r.data.finance||{};if(window.F99SourceGate107)window.F99SourceGate107.markBanks(data.banks||[]);cfg={...structuredClone(DEFAULT),...data,maxMonths:{...DEFAULT.maxMonths,...(data.maxMonths||{})},ratios:{...DEFAULT.ratios,...(data.ratios||{})},banks:data.banks||[]};return r.data;}
 function allowedBanks(){let banks=workBanks.filter(b=>b.enabled!==false);if(workClient){banks=banks.filter(b=>!!b.verifiedAt)}return banks}
 function renderWork(){const banks=allowedBanks(),slot=$('f99m-input');if(!slot)return;
  if(!banks.length){slot.innerHTML=`<article class="f99m-card f99m-alert">لا توجد جهات تمويل مفعلة ومراجعة لهذه الخدمة حالياً. ${workClient?'لن تُستهلك إعادة حسبة.':'اذهب إلى مركز التحكم لإضافة نسب البنوك وتفعيلها.'}</article>`;return;}
@@ -19615,10 +19625,11 @@ async function runWork(){err('');if(workClient){try{if(window.F99CombinedReceipt
   if(n(cur.maxAmount)>0){const requested=o.propertyPrice>0?Math.max(0,o.propertyPrice-o.downPayment-o.upfrontSupport):o.requestedFinance;if(requested>n(cur.maxAmount)){err('المبلغ يتجاوز الحد المسموح لك في هذا الكود');return;}}
  }
  if(!o.months||o.months>(o.supported?300:360)){err('المدة تتجاوز سقف التمويل المحدد');return;}
- let res;try{res=M.compare(banks,o,cfg)}catch(e){err(e.message);return;}
+ let res,sourceGate107=null;try{if(workClient){if(!window.F99SourceGate107)throw Error('SOURCE_GATE_REQUIRED');sourceGate107=await window.F99SourceGate107.prepare(()=>M.compare(banks,o,cfg),workCompare?'combined:mortgage_compare':'combined:mortgage_quote');res=sourceGate107.result;}else res=M.compare(banks,o,cfg)}catch(e){err(e.message);return;}
  if(workClient){const e=entry(),wanted=o.propertyPrice>0?Math.max(0,o.propertyPrice-o.downPayment-(o.supported?o.upfrontSupport:0)):o.requestedFinance;
   const service=workCompare?'mortgage_compare':'mortgage_quote',nativeRequest={months:o.months,supported:o.supported,requestedFinance:wanted,bankKeys:banks.map(b=>b.key)},requestId=f99v7CreateRequestId();
   let r;try{
+   if(sourceGate107)window.F99SourceGate107.armRequest(sourceGate107,requestId);
    if(window.F99CalcCommitBuildEnabled===true&&!window.F99CombinedReceipt)throw Error('F99COMBINED_WRAPPER_REQUIRED');
    if(window.F99CombinedReceipt?.enabled){const root=document.createElement('section');renderResults(res,o,root);const artifact=window.F99CombinedReceipt.artifact(root);
     const committed=await window.F99CombinedReceipt.run(e,{native:{p_service:service,p_mode:null,p_request:nativeRequest},print:{kind:service,result:res,selection:{o,cfg,banks,compare:workCompare,client:workClient},artifact}},requestId);applyCombinedMortgage(committed);return;}
@@ -19656,7 +19667,7 @@ function openControl(){if(!isOwner()){alert('مركز التحكم للمالك 
  loadOwner().then(()=>renderControl(controlTab)).catch(e=>err(e.message,'f99m-admin-msg'));}
 function renderControl(tab){controlTab=tab;document.querySelectorAll('#f99m-admin [data-tab]').forEach(x=>x.classList.toggle('active',x.dataset.tab===tab));const c=$('f99m-admin-body');if(!c)return;window.F99B17Integration?.mountMortgageOwner(c,[]);
  if(tab==='global'){c.innerHTML=`<article class="f99m-card"><h3>إعدادات الإظهار والحدود</h3>${check('f99m-global-on','تشغيل خدمة التمويل العقاري للأكواد المسموح لها',cfg.enabled)}${check('f99m-public','إظهار باقة عقارية في الباقات العامة بعد مراجعة أسعار البنوك',cfg.publicVisible)}<div class="f99m-grid">${box('f99m-ordinarycap','سقف مدة العقاري (شهر)',cfg.maxMonths.ordinary,'number','min="1" max="360"')}${box('f99m-supportedcap','سقف مدة المدعوم (شهر)',cfg.maxMonths.supported,'number','min="1" max="300"')}${box('f99m-lowratio','نسبة تقديرية دخل أقل من 15000',cfg.ratios.low,'number','min="0" max="55"')}${box('f99m-highratio','نسبة تقديرية دخل 15000 فأعلى',cfg.ratios.high,'number','min="0" max="65"')}${box('f99m-supportratio','نسبة العقاري المدعوم',cfg.ratios.supported,'number','min="0" max="65"')}</div><label class="f99m-field">تعليمات وإرشادات العميل<textarea id="f99m-guidance" rows="4">${esc(cfg.guidance)}</textarea></label><div class="f99m-actions"><button class="f99m-btn" data-save-global>حفظ مركزياً</button></div><p class="f99m-note">هذه إعدادات تقديرية؛ لا تسمح برفعها فوق الضوابط النظامية والحدود الفعلية للبنك.</p></article>`;return;}
- if(tab==='banks'){c.innerHTML=`<article class="f99m-card"><h3>البنوك — نسب المالك فقط</h3><p class="f99m-note">أضف النسب الموثقة للبنوك أو عدلها. لا تُعرض للباقات قبل تفعيل البنك وإدخال تاريخ التحقق. 60 نقطة تعني +0.60 نقطة مئوية.</p><div id="f99m-bank-list" class="f99m-ordered">${cfg.banks.map((b,i)=>bankCard(b,i)).join('')}</div><div class="f99m-actions"><button class="f99m-btn secondary" data-add-bank>+ إضافة بنك</button><button class="f99m-btn" data-save-banks>حفظ ومزامنة البنوك</button></div></article>`;window.F99B17Integration?.mountMortgageOwner(c,cfg.banks);return;}
+ if(tab==='banks'){c.innerHTML=`<article class="f99m-card"><h3>البنوك — نسب المالك فقط</h3><p class="f99m-note">أضف النسب الموثقة للبنوك أو عدلها. لا تُعرض للباقات قبل تفعيل البنك وإدخال تاريخ التحقق. 60 نقطة تعني +0.60 نقطة مئوية.</p><div id="f99m-bank-list" class="f99m-ordered">${cfg.banks.map((b,i)=>bankCard(b,i)).join('')}</div><div class="f99m-actions"><button class="f99m-btn secondary" data-add-bank>+ إضافة بنك</button><button class="f99m-btn" data-save-banks>حفظ ومزامنة البنوك</button></div></article>`;window.F99B17Integration?.mountMortgageOwner(c,cfg.banks);window.F99ReviewNative107?.mountLegacy(c,cfg.banks);return;}
  if(tab==='codes'){c.innerHTML=`<article class="f99m-card"><h3>صلاحيات كل كود</h3>${pick('f99m-codepick','اختر الكود الموجود في المركزية',codes.map(c=>[c.id,c.name+' • '+c.code]),codes[0]?.id)}<div id="f99m-code-panel"></div></article>`;renderCodePanel();return;}
  if(tab==='transfer'){c.innerHTML=`<article class="f99m-card f99m-alert"><h3>تحويل مديونية العقار مع استمرار الدعم</h3><p class="f99m-note">قسم محاكاة للمالك فقط ومغلق على العملاء افتراضياً؛ يحتاج جدول دعم رسمي قبل أي ترشيح.</p>${check('f99m-transfer-on','تفعيل المحاكاة اليدوية للمالك فقط',cfg.transferEnabled)}<div class="f99m-grid">${box('f99m-newprofit','ربح الدعم المؤهل في التمويل الجديد',180000,'number')}${box('f99m-previoussupport','الدعم الذي صُرف سابقاً',50000,'number')}${box('f99m-remainingmonths','الأشهر المتبقية',240,'number')}</div><div class="f99m-actions"><button class="f99m-btn secondary" data-sim-transfer>حساب افتراضي</button><button class="f99m-btn" data-save-transfer>حفظ حالة الوحدة</button></div><div id="f99m-transfer-result"></div><p class="f99m-note">الفرق (180000 - 50000 = 130000) مجرد اختبار توضيحي، ولا يمثل آلية حساب الدعم الرسمية المعتمدة من الصندوق عند نقل مديونية.</p></article>`;}
 }
@@ -19678,7 +19689,7 @@ function readBanks(){return cfg.banks.map((old,i)=>{
  })}
 function renderCodePanel(){const c=codes.find(x=>x.id===val('f99m-codepick'));chosenCode=c||null;const el=$('f99m-code-panel');if(!el)return;if(!c){el.textContent='لا يوجد كود؛ أنشئ كوداً من نظام الأكواد أولاً';return;}
  const p=c.policy||{};el.innerHTML=`${check('f99m-codeenabled','تشغيل العقاري لهذا الكود',p.enabled===true)}${check('f99m-codequote','حاسبة التمويل العقاري',p.quote===true)}${check('f99m-codecompare','مقارنة العقاري بين البنوك',p.compare===true)}<div class="f99m-grid">${box('f99m-codemax','أقصى إعادة حسبة (غير الحسبة الأولى)',p.max_recalculations??3,'number','min="0" max="1000"')}${box('f99m-codeamount','أقصى مبلغ تمويل (0 = بحسب الأهلية)',p.maxAmount||0,'number','min="0"')}</div><label class="f99m-field">حدد البنوك المسموح بها لهذا الكود (اتركها كلها بدون اختيار لجميع البنوك المفعلة)<select id="f99m-codebanks" multiple size="5">${cfg.banks.filter(b=>b.enabled).map(b=>`<option value="${esc(b.key)}" ${(p.bankKeys||[]).includes(b.key)?'selected':''}>${esc(b.name)}</option>`).join('')}</select></label><button class="f99m-btn" data-save-code>حفظ صلاحية الكود مركزياً</button><p class="f99m-note">الحسبة الأولى + ثلاث إعادة = أربع عمليات. تغيير الصلاحية لا يغير عدد الاستخدامات السابقة لهذا الكود.</p>`;}
-async function saveCfg(next){if(!isOwner())throw Error('جلسة المالك مطلوبة');next.version=Date.now();const r=await finoCentralAdminCall('fino_admin_upsert_setting',{p_setting_key:'f99m_mortgage',p_value:next});if(!r.ok||r.data?.ok===false)throw Error('فشل الحفظ في المركزية');const check=await rpc('f99m_admin_state',{p_token:finoCentralAdminToken});if(!check.ok||check.data?.settings?.version!==next.version)throw Error('الحفظ لم يتأكد من المركزية');cfg={...next};err('تم الحفظ والتأكد من وصول الإعدادات للمركزية.','f99m-admin-msg');}
+async function saveCfg(next){const f99r107OwnerFence=window.F99ReviewNative107?.ownerFence();if(!isOwner())throw Error('جلسة المالك مطلوبة');next.version=Date.now();const r=await finoCentralAdminCall('fino_admin_upsert_setting',{p_setting_key:'f99m_mortgage',p_value:next});if(!r.ok||r.data?.ok===false)throw Error('فشل الحفظ في المركزية');const check=await rpc('f99m_admin_state',{p_token:finoCentralAdminToken});if(!check.ok||check.data?.settings?.version!==next.version)throw Error('الحفظ لم يتأكد من المركزية');cfg={...next};window.F99ReviewNative107?.confirmedSave(f99r107OwnerFence);err('تم الحفظ والتأكد من وصول الإعدادات للمركزية.','f99m-admin-msg');}
 async function saveGlobal(){await saveCfg({...cfg,enabled:yes('f99m-global-on'),publicVisible:yes('f99m-public'),maxMonths:{ordinary:Math.min(360,Math.max(1,n(val('f99m-ordinarycap')))),supported:Math.min(300,Math.max(1,n(val('f99m-supportedcap'))))},ratios:{low:Math.min(55,n(val('f99m-lowratio'))),high:Math.min(65,n(val('f99m-highratio'))),supported:Math.min(65,n(val('f99m-supportratio')))},guidance:val('f99m-guidance').trim().slice(0,1600)});}
 async function saveBanks(){const banks=readBanks();if(new Set(banks.map(x=>x.key)).size!==banks.length)throw Error('معرّف البنك مكرر');for(const b of banks){if(b.maxMonths<1||b.maxMonths>360)throw Error('مدة البنك غير صالحة');M.annualRate(b,{hasPersonal:true,advanceSupport:true,increasing:true,decreasing:true});}await saveCfg({...cfg,banks});}
 async function saveCode(){if(!chosenCode)throw Error('اختر كوداً');const bankKeys=Array.from($('f99m-codebanks').selectedOptions).map(x=>x.value);const p={enabled:yes('f99m-codeenabled'),quote:yes('f99m-codequote'),compare:yes('f99m-codecompare'),max_recalculations:Math.min(1000,Math.max(0,Math.floor(n(val('f99m-codemax'))))),maxAmount:Math.max(0,n(val('f99m-codeamount'))),bankKeys};
@@ -29218,7 +29229,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 <link rel="stylesheet" href="./extensions/fino99_exec_mortgage.css?v=20261115r18">
 <script src="./extensions/fino99_mortgage_early_settlement.js?v=20261115r18"></script>
 <link rel="stylesheet" href="./extensions/fino99_mortgage_advanced.css?v=20261115r18">
-<script src="./extensions/fino99_mortgage_advanced.js?v=r106c-65afd49092fc1361"></script>
+<script src="./extensions/fino99_mortgage_advanced.js?v=r107-bb8e79e295672367"></script>
 <!-- Smart contracts system (f99k): owner center + party portal by contract-vault code. -->
 <link rel="stylesheet" href="./extensions/fino99_contracts_center.css?v=20261115r18">
 <script src="./extensions/fino99_contracts_center.js?v=r53a"></script>
@@ -29362,8 +29373,9 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 <script src="./extensions/fino99_r52k.js?v=r53c" defer></script>
 <link rel="stylesheet" href="./extensions/fino99_re42.css?v=20261122r88">
 <script src="./extensions/fino99_review_mortgage107.js?v=r107-e67cab7b435aefc0"></script>
-<script src="./extensions/fino99_re42_engine.js?v=r107-024e704003943ea1"></script>
-<script src="./extensions/fino99_re42.js?v=r107-7565649e7e318132"></script>
+<script src="./extensions/fino99_re42_engine.js?v=r107-6d67837143523763"></script>
+<script src="./extensions/fino99_review_native107.js?v=r107-80827d1b85175fba"></script>
+<script src="./extensions/fino99_re42.js?v=r107-5b528b73b84bbc14"></script>
 <script src="./extensions/fino99_r65.js?v=20261121r80"></script>
 <script src="./extensions/fino99_r67.js?v=20261121r81"></script>
 <style id="f99r104-style">
@@ -29924,6 +29936,8 @@ w.F99R104={version:'R106',start,submit,answer,notices,noticesHtml,noticesText,ca
 })(window);
 </script>
  <!-- R23 presentation-only enhancement: no calculator, inventory, or session modifications. -->
-<script src="extensions/fino99_review_owner107.js?v=r107-92d7a48133d26d80"></script>
+<script src="extensions/fino99_review_owner107.js?v=r107-4fe2e9cfdb4e6908"></script>
+<script src="extensions/fino99_review_push107.js?v=r107-e9f9a795ba4a3758"></script>
+<script>try{window.F99OwnerPushConnection107=window.F99OwnerPush107.install({supabaseUrl:FINO_SUPABASE_URL,publishableKey:FINO_SUPABASE_PUBLISHABLE_KEY});}catch(_){/* Periodic authenticated refresh stays active without WebSocket. */}</script>
 </body>
 </html>
