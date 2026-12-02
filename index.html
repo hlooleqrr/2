@@ -8,7 +8,7 @@
      Owner credentials and service-role/secret keys must never be placed in this HTML. -->
 
 
-<html dir="rtl" lang="ar" data-f99maint="checking">
+<html dir="rtl" lang="ar">
 <head>
 <meta name="fino99-safe-ui-patch" content="2026-11-16-r22"/>
 <meta charset="utf-8"/><meta name="fino99-build" content="O3-2026-11-15"/><meta name="fino99-r23-review" content="2026-11-16-preview-not-published"/>
@@ -17,15 +17,10 @@
 <title>FINO99 | الحلول التمويلية الذكية</title><meta name="fino99-site-version" content="V76-2026-11-13">
 <meta content="2026-11-06-v3" name="fino99-code-fix-release"/><meta content="FINO99" name="description"/><meta content="website" property="og:type"/><meta content="FINO99 للحلول التمويلية الذكية" property="og:title"/><meta content="ابدأ" property="og:description"/><meta content="https://fino99.com/" property="og:url"/><meta content="https://fino99.com/assets/fino99-share-preview.jpg?v=20261125" property="og:image"/><meta content="https://fino99.com/assets/fino99-share-preview.jpg?v=20261125" property="og:image:secure_url"/><meta content="image/jpeg" property="og:image:type"/><meta content="600" property="og:image:width"/><meta content="600" property="og:image:height"/><meta content="FINO99 للحلول التمويلية الذكية" property="og:image:alt"/><meta content="summary" name="twitter:card"/><meta content="FINO99 للحلول التمويلية الذكية" name="twitter:title"/><meta content="ابدأ" name="twitter:description"/><meta content="https://fino99.com/assets/fino99-share-preview.jpg?v=20261125" name="twitter:image"/><meta content="FINO99 للحلول التمويلية الذكية" name="twitter:image:alt"/>
 <meta content="image-rates-audit-2026-11-03" name="fino99-release"/>
-<!-- R106 maintenance presentation is limited to the unauthenticated landing. S12 owns private visibility. -->
-<style id="f99maint-critical">html[data-f99maint="checking"] #page1,html[data-f99maint="maintenance"] #page1,html[data-f99maint="draining"] #page1{visibility:hidden!important;pointer-events:none!important}#f99maint-surface{position:fixed;inset:0;background:#f8fbfd;z-index:2147483000;display:grid;place-items:center;text-align:center;direction:rtl;padding:24px}#f99maint-surface[hidden]{display:none!important}
+<!-- S12 remains authoritative for private visibility. -->
+<style id="f99s12-critical">
 html[data-f99s12-pending] :is(.re42-ov.re42-bot,.r67-ov.r67-cl,.re42-ov.re42-pick,.re42-ov.re42-img,#phoneModal){visibility:hidden!important;pointer-events:none!important}
-#f99maint-boot{display:none}html[data-f99maint="checking"] #f99maint-boot{position:fixed;inset:0;z-index:2147483000;display:grid;place-content:center;justify-items:center;gap:14px;background:#fff;color:#52606d;text-align:center;direction:rtl;font:15px/1.7 system-ui,sans-serif}
-#f99maint-boot-error[hidden]{display:none!important}#f99maint-boot-error p{margin:0 0 8px}#f99maint-boot-retry{font:inherit;color:inherit;background:#fff;border:1px solid #b7bec5;border-radius:8px;padding:6px 16px;cursor:pointer}
-#f99maint-boot-ring{width:24px;height:24px;box-sizing:border-box;border:2px solid #e1e4e7;border-top-color:#63717b;border-radius:50%;opacity:0;animation:f99boot-show .1s .32s forwards,f99boot-spin .8s linear infinite}#f99maint-boot:has(#f99maint-boot-error:not([hidden])) #f99maint-boot-ring{display:none}
-@keyframes f99boot-show{to{opacity:1}}@keyframes f99boot-spin{to{transform:rotate(1turn)}}@media(prefers-reduced-motion:reduce){#f99maint-boot-ring{animation:f99boot-show .01s .32s forwards}}
 </style>
-<link rel="stylesheet" href="./extensions/fino99_maintenance.css?v=switch1945-65abfa85ca0e9a1c"/>
 <script>
 // SETUP (PUBLIC values only): paste the NEW Supabase project URL below.
 // Do NOT use the old FINO project's URL. Do NOT paste service_role or admin password.
@@ -38,7 +33,6 @@ function fino99NewCentralConfigured(){
           || FINO_SUPABASE_PUBLISHABLE_KEY.startsWith('eyJ'));
 }
 </script>
-<script src="./extensions/fino99_maintenance.js?v=switch1945-cac34fbad1a85611"></script>
 <link href="https://fonts.googleapis.com" rel="preconnect"/>
 <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&amp;display=swap" rel="stylesheet"/>
@@ -5826,22 +5820,6 @@ body:has(#page1.active)>.app>.ambient { display:none !important; }
 <link rel="stylesheet" href="extensions/fino99_review_native107.css?v=r107-193175bba09556ef">
 </head>
 <body>
-<div id="f99maint-boot">
-  <span id="f99maint-boot-ring" role="status" aria-label="تحميل"></span>
-  <div id="f99maint-boot-error" hidden><p role="status">تعذّر الاتصال. حاول مرة أخرى.</p><button type="button" id="f99maint-boot-retry">إعادة المحاولة</button></div>
-</div>
-<main id="f99maint-surface" aria-label="حالة منصة FINO99" aria-live="polite" hidden>
-  <section class="f99maint-card">
-    <div class="f99maint-brand"><span class="f99maint-mark" aria-hidden="true">F</span><b>FINO99</b></div>
-    <div class="f99maint-alert" aria-hidden="true">!</div>
-    <h1>صيانة وتطوير الأنظمة</h1>
-    <p data-maint-message></p>
-    <div class="f99maint-return"><span>العودة المتوقعة</span><b data-maint-expected>سنعود قريبًا</b></div>
-    <p class="f99maint-error" data-maint-error hidden></p>
-    <div data-maint-actions><button type="button" id="f99maint-status-retry" class="f99maint-button">إعادة التحقق</button></div>
-  </section>
-</main>
-<script>window.F99Maintenance?.publicSurfaceReady();</script>
 <div class="app">
 <div class="ambient"><div class="glow a"></div><div class="glow b"></div><div class="fin f1">1.49%</div><div class="fin money f2">250,000 ريال</div><div class="fin f3">0.99%</div><div class="fin money f4">185,000 ريال</div><div class="fin f5">🧮 احتساب فوري</div><div class="fin f6">2.39%</div></div>
 <div class="ticker"><div class="ticker-track">
@@ -6398,7 +6376,7 @@ body:has(#page1.active)>.app>.ambient { display:none !important; }
 <link rel="stylesheet" href="./extensions/fino99_session_security.css?v=20261115r18">
 <script src="./extensions/bank_followup17.js?v=20261117r24"></script>
 <script src="./extensions/bank_followup17_bootstrap.js?v=20261117r34a"></script>
-<script src="./extensions/fino99_session_security.js?v=switch1945-c7ec0aa8fe5ee8ae"></script>
+<script src="./extensions/fino99_session_security.9ad739bfb9b77139.js"></script>
 <script src="./extensions/fino99_performance.js?v=p1900-0a533101b5457d57"></script>
 <script src="./extensions/fino99_source_gate107.js?v=r107-b627f2244a6a74d2"></script>
 <script src="./extensions/fino99_review107_calendar.js?v=r107-a334dc17f0492fe6"></script>
@@ -7067,7 +7045,15 @@ function applyAdminCandidateOverrides(candidates,salary){
 
 /* ---------- Hidden login ---------- */
 function openFINOAdminLogin(){
-  return window.F99Maintenance?.openOwnerLogin();
+  if(!isFreeAccess())return;
+  const overlay=document.getElementById('adminLoginOverlay');
+  const input=document.getElementById('adminAccessPassword');
+  const error=document.getElementById('adminLoginError');
+  if(!overlay||!input)return;
+  overlay.classList.add('show');
+  if(error)error.textContent='';
+  input.value='';
+  setTimeout(()=>{try{input.focus({preventScroll:true});}catch(e){try{input.focus();}catch(_){}}},80);
 }
 function closeFINOAdminLogin(){
   document.getElementById('adminLoginOverlay')?.classList.remove('show');
@@ -8591,7 +8577,6 @@ async function finoRpc(fn,args={},timeoutMs=12000){
         'apikey':FINO_SUPABASE_PUBLISHABLE_KEY,
         'Content-Type':'application/json',
         'Accept':'application/json',
-        ...(window.F99Maintenance?.ownerHeaders()||{}),
         // Only these existing owner APIs bind the body token to this device on the server.
         ...((fn==='f99r107_owner_online'||fn==='f99r107_owner_push'||fn==='f99r107_native_personal_cas'||fn==='f99legacy_owner')&&
           window.F99S12Runtime?.owner?.()===true&&!!finoCentralAdminToken&&
@@ -8718,7 +8703,6 @@ function finoCentralStoreEntry(data){
     deviceId:device
   };
   try{finoSafeSessionSet(FINO_CENTRAL_ENTRY_KEY,JSON.stringify(finoCentralEntry));}catch(e){}
-  window.F99Maintenance?.sessionStarted();
 }
 
 function finoCentralRestoreEntry(){
@@ -9828,10 +9812,10 @@ function applyFINOFreeConversationSettings(mode){
 function startFINOPortalBuyout(){
   if(!finoCentralGuard()||!finoScopeGuard('buyout'))return;
   if(isFreeAccess()){
-    portalOpenGreeting();window.F99PersonalOnDemand?.historyEntry();portalAssistant('اذكر جهة عملك.');
+    portalOpenGreeting();portalAssistant('اذكر جهة عملك.');
     showFINOFreeConversationSettings('buyout');
   }else{
-    portalOpenGreeting();window.F99PersonalOnDemand?.historyEntry();portalAssistant('اذكر جهة عملك.');
+    portalOpenGreeting();portalAssistant('اذكر جهة عملك.');
     showPortalWorkTypes('buyout');
   }
 }
@@ -10193,7 +10177,6 @@ function renderFINOPortalRankings(out){
   return `<div class="portal-result">${window.F99BuyoutReview107?.status(out)||''}
     <div class="portal-result-head"><b>اختر إحدى جهات التمويل المرشحة</b><span>${out.length} عروض متاحة</span></div>
     <div class="portal-rank-title">اضغط على أي بنك لفتح تفاصيل عرضه</div>
-    <button type="button" class="portal-option" onclick="F99PersonalOnDemand.openHistory()">استرداد حسبة أصلية محفوظة — دون استخدام إضافي</button>
     <div class="portal-rank-list">${out.map((r,i)=>`
       <button type="button" class="portal-rank" onclick="F99BuyoutReview107.armDetails(event,${i});showFINOPortalRank(${i})">
         <span class="num">${i+1}</span>
@@ -10389,7 +10372,31 @@ async function f99PersonalCustomerImage(kind,manualPreview=false){
   if(window.F99CalcCommit?.enabled===true)return window.F99CalcCommit.artifactBlob(kind,null,true,manualPreview);
   return kind==='personal-detailed'?createFINOPortalDetailedPngBlob():createFINOPortalCompactPngBlob();
 }
+const f99PersonalPreviewFlights=new Map();
+async function f99OnDemandPreviewImage(kind,i){
+  prepareFINOPortalShare(i);
+  const identity=()=>window.F99PersonalOnDemand.previewIdentity(),selection=()=>JSON.stringify(window.F99CalcPersonalChoiceState?.());
+  const receipt=identity(),chosen=selection(),state=()=>JSON.stringify([identity(),selection()]);
+  const before=state(),key=JSON.stringify([kind,i,before]),pending=f99PersonalPreviewFlights.get(key);
+  if(pending)return pending;
+  const detailed=kind==='personal-detailed',bank=(latestResults||[])[i]?.name||'';
+  const promise=(async()=>{try{
+    let blob=await f99PersonalCustomerImage(kind,true);
+    if(window.F99V38DecorateBlob)blob=await window.F99V38DecorateBlob(blob);
+    if(before!==state())throw Error('F99PERSONAL_PREVIEW_SELECTION_CHANGED');
+    const url=await blobToFINOPortalObjectUrl(blob);
+    if(before!==state()){URL.revokeObjectURL(url);throw Error('F99PERSONAL_PREVIEW_SELECTION_CHANGED');}
+    openFINOPortalImageOverlay(detailed?'بطاقة تفاصيل التمويل كاملة':'البطاقة المختصرة للحسبة',url,detailed?'detail':'compact',i);
+    archiveFINOPortalConversation({kind:detailed?'detailed-preview':'compact-preview',bank,image:'generated-hd'});
+  }catch(e){
+    if(['F99ONDEMAND_SELECTION_CHANGED','F99PERSONAL_PREVIEW_SELECTION_CHANGED'].includes(e?.message)&&receipt===identity()&&chosen!==selection())return;
+    console.error(detailed?'FINO portal detailed preview':'FINO portal compact preview',e);
+    portalAssistant(detailed?'<div class="portal-alert">تعذر تجهيز بطاقة التفاصيل حاليًا.</div>':'<div class="portal-alert">تعذر تجهيز البطاقة المختصرة حاليًا.</div>');
+  }})().finally(()=>{if(f99PersonalPreviewFlights.get(key)===promise)f99PersonalPreviewFlights.delete(key);});
+  f99PersonalPreviewFlights.set(key,promise);return promise;
+}
 async function portalPreviewDetailedImage(i){
+  if(window.F99PersonalOnDemand?.hasActive())return f99OnDemandPreviewImage('personal-detailed',i);
   prepareFINOPortalShare(i);
   try{
     let blob=await f99PersonalCustomerImage('personal-detailed',true);
@@ -10403,6 +10410,7 @@ async function portalPreviewDetailedImage(i){
   }
 }
 async function portalPreviewCompactImage(i){
+  if(window.F99PersonalOnDemand?.hasActive())return f99OnDemandPreviewImage('personal-compact',i);
   prepareFINOPortalShare(i);
   try{
     let blob=await f99PersonalCustomerImage('personal-compact',true);
@@ -13234,7 +13242,6 @@ function showPage(id,keepCurrentBuyoutView=false){
 
   target.classList.add('active');
   target.setAttribute('aria-hidden','false');
-  if(id==='page1')window.F99Maintenance?.landingShown();
 
   if(keepView)return;
   try{target.scrollTo({top:0,left:0,behavior:'instant'});}
@@ -13458,7 +13465,7 @@ async function refreshFINIUMWeather(){
     const lab=document.getElementById('finiumWeatherLabel');if(lab)lab.textContent='الخلفية مرتبطة بحالة الطقس الحالية في الرياض مع تحديث تلقائي، ويعمل التصميم الزمني كخيار احتياطي.';
   }catch(e){applyFINIUMWeatherScene('sunny')}
 }
-function openOwnerHub(){if(!activeAccess?.record?.central||!activeAccess?.record?.owner){showPage('page1');return;}showPage('ownerHub');void window.F99Maintenance?.ownerAuthenticated();loadLocalFINIUMIdentity();}
+function openOwnerHub(){if(!activeAccess?.record?.central||!activeAccess?.record?.owner){showPage('page1');return;}showPage('ownerHub');loadLocalFINIUMIdentity();}
 async function ownerLogout(){
   const serverToken=finoCentralAdminToken;
   activeAccess=null;clientName='';finoPortal.adminUnlocked=false;
@@ -30038,7 +30045,7 @@ w.F99R104={personalSource,personalPlans,version:'R106',start,submit,answer,notic
 </script>
  <script src="./extensions/fino99_personal_render_model.js?v=f2030-f6e37870b7205962"></script>
 <script>window.F99PersonalOnDemandBuildEnabled=true; /* Issuance OFF; dual readers remain available after rollback. */</script>
-<script src="./extensions/fino99_personal_ondemand.js?v=f2106-50c490ad7082bf1c"></script>
+<script src="./extensions/fino99_personal_ondemand.3df5892a9f3239ad.js"></script>
 <!-- R23 presentation-only enhancement: no calculator, inventory, or session modifications. -->
 <script src="extensions/fino99_review_owner107.js?v=p1900-80dfd853a7be1ef3"></script>
 <script src="extensions/fino99_review_push107.js?v=r107-e9f9a795ba4a3758"></script>
