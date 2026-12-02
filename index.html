@@ -33340,6 +33340,18 @@ body:has(>.r67-ov.r67-cl[data-f99-advisory]) #f99-wait[data-kind="advisory"] .f9
 #f99l-root.f1402-public #f99l-start .f1448-packages-short{display:none}
 @media(max-width:374px){#f99l-root.f1402-public #f99l-start .f1448-packages-full{display:none}#f99l-root.f1402-public #f99l-start .f1448-packages-short{display:inline}}
 </style>
+<style id="f1402-compact-mobile-cards">
+/* Mobile home cards only: let each description follow its own title. */
+@media (max-width:600px){
+ #f99l-root.f1402-public #f1402-packages > .f1402-package{display:flex;flex-direction:column;grid-row:auto;align-items:center;padding:5px 4px;gap:3px}
+ #f1402-packages > .f1402-package > .f1402-iconbox{width:30px;height:30px;border-radius:9px}
+ #f1402-packages > .f1402-package > .f1402-iconbox .f1402-icon{width:18px;height:18px}
+ #f99l-root.f1402-public #f1402-packages > .f1402-package h3{line-height:1.35}
+ #f99l-root.f1402-public #f1402-packages > .f1402-package p{line-height:1.45}
+ #f1402-packages > .f1402-package > .f1402-package-details{gap:2px}
+ #f1402-packages > .f1402-package > .f1402-package-price{min-height:0;align-self:center;gap:0}
+}
+</style>
 <script id="fino99-design1402-view">
 /* FINO99 DESIGN 1402 public */
 (()=>{'use strict';
