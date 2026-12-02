@@ -19652,10 +19652,11 @@ auditBtn.disabled=true;auditOut.textContent='جار قراءة الجرد الم
   if(loaded&&f1402PublicFresh&&(cfg.enabled||cfg.catalog_preview===true)){
    // Exact public eligibility predicate from original openShop; no owner-only products.
    const visible=cfg.products.filter(p=>p.catalog_visible!==false&&(p.catalog_visible===true||(p.enabled!==false&&(p.checkout_mode==='none'||(p.checkout_mode!=='link'&&idOK(p.salla_product_id))||(p.checkout_mode!=='widget'&&urlOK(p.url))))));
-   const groups=[['buyout',['buyout']],['dbr_check',['dbr_check']],['mortgage',['mortgage_quote','mortgage_compare']]];
+   const groups=[['buyout',['buyout'],['bot_buyout']],['dbr_check',['dbr_check']],['mortgage',['mortgage_quote','mortgage_compare']]];
    const used=new Set();
-   for(const [group,services] of groups){
-    const matches=visible.filter(p=>Array.isArray(p.services)&&services.some(k=>p.services.includes(k)));
+   for(const [group,services,fallbackServices=[]] of groups){
+    let matches=visible.filter(p=>Array.isArray(p.services)&&services.some(k=>p.services.includes(k)));
+    if(!matches.length&&fallbackServices.length)matches=visible.filter(p=>Array.isArray(p.services)&&fallbackServices.some(k=>p.services.includes(k)));
     // Ambiguity is not resolved by guessed SKU/name/order; the ordinary shop remains available.
     if(matches.length!==1)continue;
     const p=matches[0];if(!p.key||used.has(p.key))continue;used.add(p.key);
