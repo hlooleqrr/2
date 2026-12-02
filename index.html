@@ -20761,9 +20761,9 @@ body:has(#ownerHub.active) .ticker{display:none!important}
 </style>
 <section class="page" id="f99fixCodePage"><div class="f99fix-wrap">
 <div class="f99fix-head"><h1>الأكواد والباقات</h1><button onclick="openOwnerHub()">رجوع للرئيسية</button></div>
-<div aria-live="polite" class="f99fix-status" id="f99fix-code-status">تحميل الأكواد من المركزية...</div>
-<div class="f99fix-card"><div class="f99fix-actions"><button class="f99fix-btn" onclick="f99fixNewCode()">+ إنشاء كود</button><button class="f99fix-btn secondary" onclick="f99fixLoadCodes()">تحديث القائمة</button></div><div id="f99fix-codes-list"></div></div>
-<div aria-label="تفاصيل الكود" aria-modal="true" class="f99fix-card" hidden="" id="f99fix-editor" role="dialog"><div class="f99v4-code-head"><div><span class="f99v4-eyebrow">FINO99 / إدارة الأكواد</span><h2 id="f99fix-editor-title">إنشاء كود</h2></div><button class="f99fix-btn secondary" onclick="f99v4CloseEditor()" type="button">رجوع للقائمة</button></div>
+<form id="f99fix-lookup-form" class="f99v8-search"><div class="f99v8-row"><input id="f99fix-lookup-input" aria-label="ألصق كود العميل هنا" placeholder="ألصق كود العميل هنا" dir="ltr" autocomplete="off" autocapitalize="characters" spellcheck="false" required/><button type="submit" id="f99fix-lookup-submit">بحث وفتح الكود</button></div></form>
+<div aria-live="polite" class="f99fix-status" id="f99fix-code-status" hidden></div>
+<div aria-label="تفاصيل الكود" aria-modal="true" class="f99fix-card" hidden="" id="f99fix-editor" role="dialog"><div class="f99v4-code-head"><div><span class="f99v4-eyebrow">FINO99 / إدارة الأكواد</span><h2 id="f99fix-editor-title">إنشاء كود</h2></div><button class="f99fix-btn secondary" onclick="f99v4CloseEditor()" type="button">رجوع للبحث</button></div>
 <div aria-live="polite" class="f99fix-status" id="f99v4-code-message">أدخل البيانات المطلوبة.</div>
 <nav class="f99v4-code-tabs" role="tablist"><button data-f99v4-tab="edit" onclick="f99v4CodeTab('edit')" type="button">البيانات</button><button data-f99v4-tab="upgrade" onclick="f99v4CodeTab('upgrade')" type="button">الخدمات والترقية</button><button data-f99v4-tab="renew" onclick="f99v4CodeTab('renew')" type="button">التجديد والحالة</button></nav>
 <section class="f99v4-code-pane" data-f99v4-pane="edit"><div class="f99fix-grid">
@@ -20789,6 +20789,8 @@ body:has(#ownerHub.active) .ticker{display:none!important}
 </div>
 <div class="f99fix-actions"><button class="f99fix-btn success" id="f99fix-save" onclick="f99fixSaveCode()">اعتماد التعديل في المركزية</button><button class="f99fix-btn secondary" onclick="window.F99V19OpenCode?.(document.getElementById('f99fix-code').value)">ترقية إلى باقة منشورة والتحقق</button><button class="f99fix-btn secondary" onclick="f99v4CodeTab('renew')">التجديد والحالة</button></div></section>
 <section class="f99v4-code-pane" data-f99v4-pane="renew"><div hidden="" id="f99fix-existing">
+<div aria-live="polite" id="f99fix-usage"></div>
+<div class="f99fix-actions"><button type="button" class="f99fix-btn secondary" onclick="f99fixCopySelected()">نسخ الكود فقط</button><button type="button" class="f99fix-btn secondary" onclick="f99fixNewCode()">+ إنشاء كود</button></div>
 <div class="f99fix-actions"><button class="f99fix-btn secondary" onclick="f99fixCodeAction('enable')">تفعيل</button><button class="f99fix-btn secondary" onclick="f99fixCodeAction('disable')">إيقاف</button><button class="f99fix-btn danger" onclick="f99fixCodeAction('delete')">حذف من القائمة مع حفظ الأرشيف</button></div>
 <div class="f99fix-grid"><label>تجديد الكود بالدقائق<input id="f99fix-renew-minutes" min="1" type="number" value="1440"/></label><label>الجهاز<select id="f99fix-renew-device"><option value="0">الاحتفاظ بنفس الجهاز</option><option value="1">فك ربط الجهاز السابق</option></select></label></div>
 <div class="f99fix-actions"><button class="f99fix-btn success" onclick="f99fixCodeAction('renew')">تجديد نفس الكود</button><button class="f99fix-btn secondary" onclick="f99fixCodeAction('reset')">تصفير الدخولات وإغلاق الجلسة</button><button class="f99fix-btn secondary" onclick="f99fixCheckCode()">فحص سبب رفض الدخول</button><button class="f99fix-btn secondary" onclick="F99V8ShowCurrentCodeReport()" type="button">تقرير الاستخدام والموقع المشارك</button></div>
@@ -20812,11 +20814,11 @@ body:has(#ownerHub.active) .ticker{display:none!important}
 <script id="f99fix-controller">
 (function(){'use strict';
  const $=id=>document.getElementById(id);
- let codes=[],currentId='',saving=false;
+ let selected=null,currentId='',saving=false,searching=false,view=0;
  function owner(){return !!(typeof activeAccess!=='undefined' && activeAccess?.record?.central && activeAccess?.record?.owner && typeof finoCentralAdminToken!=='undefined' && finoCentralAdminToken);}
- function status(msg){const x=$('f99fix-code-status');if(x)x.textContent=String(msg);const m=$('f99v4-code-message');if(m)m.textContent=String(msg)}
+ function status(msg){const x=$('f99fix-code-status');if(x){x.textContent=String(msg);x.hidden=!msg;}const m=$('f99v4-code-message');if(m)m.textContent=String(msg)}
  function explain(r){const e=r?.error||r?.data||{};const code=String(e.code||e.reason||r?.reason||'');const msg=String(e.message||e.hint||e.reason||r?.data?.reason||'');if(code==='PGRST202')return 'PGRST202: وظيفة إنشاء/تجديد الأكواد غير موجودة في مشروع Supabase المرتبط بالموقع، أو لم يتحدث فهرس الوظائف. يلزم مراجعة المركزية قبل إنشاء كود.';if(code==='42501')return 'صلاحيات الإدارة غير معتمدة. أعد الدخول بكود المالك.';if(code==='CODE_ALREADY_EXISTS'||code==='23505')return 'رمز الكود مستخدم بالفعل. أنشئ رمزاً آخر.';if(code==='CODE_IMMUTABLE')return 'لا يجوز تغيير رمز كود قائم. عدل بياناته أو أنشئ كوداً جديداً.';return [code,msg].filter(Boolean).join(' • ')||'راجع وظائف المركزية وتاريخ الجلسة'}
- function setForm(c){const fresh=!c;currentId=c?.id||'';$('f99fix-editor').hidden=false;window.f99v4CodeTab?.(fresh?'edit':'renew');$('f99fix-existing').hidden=fresh;$('f99fix-editor-title').textContent=fresh?'إنشاء كود جديد':'تعديل الكود: '+c.code;
+ function setForm(c){selected=c;const fresh=!c;currentId=c?.id||'';$('f99fix-editor').hidden=false;window.f99v4CodeTab?.(fresh?'edit':'renew');$('f99fix-existing').hidden=fresh;$('f99fix-editor-title').textContent=fresh?'إنشاء كود جديد':'تعديل الكود: '+c.code;
    $('f99fix-name').value=c?.name||'كود عميل';$('f99fix-code').value=c?.code||generateCode();$('f99fix-code').readOnly=!fresh;
    $('f99fix-minutes').value=c?.duration_minutes??1440;$('f99fix-entries').value=c?.max_entries??0;$('f99fix-restarts').value=c?.max_restarts_per_entry??3;
    $('f99fix-enabled').value=c?.enabled===false?'0':'1';$('f99fix-device').checked=c?.lock_to_first_device??true;
@@ -20825,44 +20827,54 @@ body:has(#ownerHub.active) .ticker{display:none!important}
    $('f99fix-renew-minutes').value=c?.duration_minutes>0?c.duration_minutes:1440;status(fresh?'اختر الخدمات ثم احفظ الكود.':'تم تحميل الكود من المركزية. جميع التعديلات تُرسل إليها مباشرة.');
  }
  function generateCode(){const b=new Uint8Array(10);crypto.getRandomValues(b);const chars='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';const s=Array.from(b,x=>chars[x%chars.length]).join('');return 'F99-'+s.slice(0,5)+'-'+s.slice(5)}
- function renderList(){const list=$('f99fix-codes-list');list.replaceChildren();if(!codes.length){list.textContent='لا توجد أكواد في المركزية.';return;}
-   for(const c of codes){const row=document.createElement('div');row.className='f99fix-code-row';const desc=document.createElement('div');const title=document.createElement('b');title.textContent=c.name||'كود';const txt=document.createElement('small');const expires=c.expires_at?new Date(c.expires_at).toLocaleString('ar-SA',{timeZone:'Asia/Riyadh'}):'بلا انتهاء';txt.textContent=(c.enabled?'مفعل':'موقوف')+' • '+expires+' • دخولات: '+(c.use_count||0)+'/'+(c.max_entries||'غير محدود');const ck=document.createElement('code');ck.textContent=c.code;desc.append(title,txt,ck);const btn=document.createElement('button');btn.className='f99fix-btn secondary';btn.textContent='إدارة هذا الكود';btn.onclick=()=>setForm(c);const copyBtn=document.createElement('button');copyBtn.className='f99fix-btn secondary';copyBtn.type='button';copyBtn.textContent='نسخ الكود فقط';copyBtn.onclick=async()=>{try{await navigator.clipboard.writeText(String(c.code||'').trim());status('تم نسخ رمز الكود فقط بدون تاريخ أو بيانات أخرى.')}catch(e){window.prompt('انسخ رمز الكود فقط:',c.code)}};row.append(desc,copyBtn,btn);list.appendChild(row)}
- }
- async function refresh(){
-/* F99WAIT0736-LEGACY: f99fix-controller; inert until a named foreground await. */
-const __f99LegacyWait=window.F99ServiceWait?.scope(()=>window.F99ServiceWait.target("#f99fixCodePage"),'generic');
-try{
-if(!owner()){status('لا توجد جلسة مالك موثقة في المركزية. ادخل بكود المالك من جديد.');return false;}status('جاري تحميل الأكواد...');const r=await (__f99LegacyWait?.touch(),window.finoCentralAdminDashboard(true));if(!r.ok||r.data?.ok===false){status('تعذر تحميل الأكواد: '+explain(r));return false;}codes=Array.isArray(r.data?.codes)?r.data.codes:[];renderList();status('تم تحميل '+codes.length+' كوداً من المركزية.');return true
-}finally{__f99LegacyWait?.end();}
-}
+ // Keep only this editor's target; never fetch the dashboard for a lookup or a read-back.
  async function api(fn,args){return await window.finoCentralAdminCall(fn,args)}
- window.f99fixOpenCodes=async function(){
-/* F99WAIT0736-LEGACY: f99fix-controller; inert until a named foreground await. */
-const __f99LegacyWait=window.F99ServiceWait?.scope(()=>window.F99ServiceWait.target("#f99fixCodePage"),'generic');
-try{
-
-   if(!owner()){alert('يجب الدخول بكود المالك المعتمد أولاً.');return;}
-   window.showPage('f99fixCodePage');
-   status('جاري التحقق من وظائف إدارة الأكواد...');
-   const gate=await (__f99LegacyWait?.touch(),window.finoRpc('f99v18_preflight',{},9000));
-   if(!gate.ok||gate.data?.code_manager_ready!==true){
-     status('وظائف إدارة الأكواد غير مكتملة في المركزية. افتح «الإدارة» ثم «فحص حالة المركزية» لمعرفة الناقص. لم يُجر أي تعديل.');return;
-   }
-   await (__f99LegacyWait?.touch(),refresh());
-
-}finally{__f99LegacyWait?.end();}
-};
- window.f99fixLoadCodes=refresh;
- window.f99fixNewCode=function(){if(!owner())return;setForm(null)};
- window.f99fixEditCode=function(id){const c=codes.find(x=>x.id===id);if(c)setForm(c)};
- window.f99fixEditExternalCode=function(c){if(!owner()||!c?.id)return false;const pos=codes.findIndex(x=>x.id===c.id);if(pos>=0)codes[pos]=c;else codes.unshift(c);setForm(c);return true;};
+ const normalized=v=>String(v||'').trim().toUpperCase();
+ function active(ticket){return ticket===view&&owner()&&$('f99fixCodePage').classList.contains('active')}
+ function clearTarget(){selected=null;currentId='';$('f99fix-editor').hidden=true;$('f99fix-usage').textContent='';$('f99fix-code').value=''}
+ async function detail(code,id,allowDeleted=false){
+   let d;try{d=await window.F99V19ReadCodeDetail(code)}catch(e){if(e.message==='CODE_NOT_FOUND')throw Error('لم يتم العثور على الكود.');throw e}
+   const c=d.record;if(!c?.id||normalized(c.code)!==normalized(code)||(id&&c.id!==id))throw Error('لم تتطابق هوية الكود المطلوب.');
+   if(!allowDeleted&&(c.deleted_at||d.status==='DELETED'))throw Error('الكود غير متاح للإدارة.');return d;
+ }
+ function updateUsage(c,ticket,response){
+   const box=$('f99fix-usage'),prefix='الدخولات: '+(c.use_count??0)+' / '+(c.max_entries||'غير محدود');box.textContent=prefix+' • جارٍ قراءة رصيد الحسبات…';
+   (response?Promise.resolve(response):api('f99r25_admin_code_calc_get',{p_code_id:c.id})).then(r=>{
+     if(!active(ticket)||currentId!==c.id||selected!==c)return;
+     const x=r?.data;box.textContent=prefix+' • '+(!r?.ok||x?.ok!==true?'تعذرت قراءة رصيد الحسبات.':x.contract?'رصيد العقد يُدار من وحدة العقود.':x.calc_enabled===false?'خدمة الحسبات موقوفة لهذا الكود.':'الحسبات المستخدمة: '+(x.used??'—')+' • المتبقي: '+(x.remaining??'غير محدد'));
+   }).catch(()=>{if(active(ticket)&&selected===c)box.textContent=prefix+' • تعذرت قراءة رصيد الحسبات.'});
+ }
+ function display(c,ticket){setForm(c);updateUsage(c,ticket)}
+ async function ready(){const g=await window.finoRpc('f99v18_preflight',{},9000);if(!g?.ok||g.data?.code_manager_ready!==true)throw Error('تعذر تأكيد جاهزية إدارة الأكواد. لم يُجر أي تعديل.')}
+ async function lookup(raw){
+   if(!owner()||saving||searching||!$('f99fixCodePage').classList.contains('active'))return;
+   const input=$('f99fix-lookup-input'),code=window.F99V8ExtractCode?window.F99V8ExtractCode(raw):normalized(raw),ticket=++view;
+   clearTarget();if(!/^[A-Z0-9-]{8,32}$/.test(code)){status('ألصق كود العميل كاملًا.');return}
+   input.value=code;searching=true;$('f99fix-lookup-submit').disabled=true;status('جارٍ فحص الكود…');
+   try{await ready();if(!active(ticket))return;const d=await detail(code);if(active(ticket))display(d.record,ticket)}
+   catch(e){if(active(ticket))status(e.message)}finally{if(ticket===view){searching=false;$('f99fix-lookup-submit').disabled=false}}
+ }
+ $('f99fix-lookup-form').addEventListener('submit',e=>{e.preventDefault();lookup($('f99fix-lookup-input').value)});
+ window.f99fixOpenCodes=function(raw){
+   if(!owner()){alert('يجب الدخول بكود المالك المعتمد أولاً.');return}if(saving)return;
+   ++view;searching=false;clearTarget();$('f99fix-lookup-input').value='';$('f99fix-lookup-submit').disabled=false;status('');window.showPage('f99fixCodePage');if(typeof raw==='string'&&raw)return lookup(raw);
+ };
+ window.f99fixSyncDetail=function(c,policy){if(!owner()||saving||searching||!active(view)||$('f99fix-editor').hidden||!selected||selected.id!==c?.id||normalized(selected.code)!==normalized(c.code))return;setForm(c);updateUsage(c,view,{ok:!!policy,data:policy})};
+ window.f99fixLoadCodes=()=>{if(selected) return lookup(selected.code)};
+ window.f99fixNewCode=function(){if(!owner()||saving||searching)return;++view;setForm(null);$('f99fix-usage').textContent=''};
+ window.f99fixEditCode=function(id){if(owner()&&selected?.id===id&&!saving)return lookup(selected.code)};
+ window.f99fixEditExternalCode=async function(c){if(!owner()||!c?.id||!c.code||saving||searching)return false;const ticket=++view;
+   try{await ready();if(!active(ticket))return false;const d=await detail(normalized(c.code),c.id);if(!active(ticket))return false;display(d.record,ticket);return true}
+   catch(e){if(active(ticket)){clearTarget();status(e.message)}return false}
+ };
+ window.f99fixCopySelected=async function(){if(!owner()||!selected)return;const code=selected.code;try{await navigator.clipboard.writeText(code);status('تم نسخ رمز الكود فقط.')}catch(_){window.prompt('انسخ رمز الكود فقط:',code)}};
  window.f99fixSaveCode=async function(){
 /* F99WAIT0736-LEGACY: f99fix-controller; inert until a named foreground await. */
 const __f99LegacyWait=window.F99ServiceWait?.scope(()=>window.F99ServiceWait.target("#f99fixCodePage"),'generic');
 try{
-if(saving||!owner())return;const services=Array.from(document.querySelectorAll('[data-f99fix-service]:checked')).map(x=>x.dataset.f99fixService);
+if(saving||searching||!active(view)||$('f99fix-editor').hidden)return;const services=Array.from(document.querySelectorAll('[data-f99fix-service]:checked')).map(x=>x.dataset.f99fixService);
    if(!services.length){status('اختر خدمة واحدة على الأقل.');return;}
-   const prev=codes.find(x=>x.id===currentId);
+   const prev=selected,ticket=view;
    const shownServices=Array.from(document.querySelectorAll('[data-f99fix-service]')).map(x=>x.dataset.f99fixService);
    for(const oldService of prev?.allowed_services||[])if(!shownServices.includes(oldService)&&!services.includes(oldService))services.push(oldService);
    if(services.includes('contract')&&!prev?.contract_template_id){status('لأكواد العقود، اربط العقد أولاً عبر قسم إدارة العقود، ثم أضف الصلاحية.');return;}
@@ -20876,9 +20888,9 @@ if(saving||!owner())return;const services=Array.from(document.querySelectorAll('
    if(!/^[A-Z0-9-]{8,32}$/.test(payload.code)){status('رمز الكود يجب أن يكون 8 إلى 32 حرفاً أو رقماً أو شرطة.');return;}
    saving=true;$('f99fix-save').disabled=true;status('جاري الحفظ والتحقق من المركزية...');try{
     const r=await (__f99LegacyWait?.touch(),api('f99v3_admin_save_code',{p_payload:payload}));if(!r.ok||r.data?.ok===false)throw new Error(explain(r));const id=r.data?.code?.id;
-    if(!await (__f99LegacyWait?.touch(),refresh()))throw new Error('تم إرسال الحفظ لكن تعذر قراءة القائمة للتأكد');const saved=codes.find(x=>x.id===id||x.code===payload.code);
-    if(!saved||saved.name!==payload.name||Number(saved.duration_minutes)!==duration)throw new Error('لم تظهر التغييرات المحفوظة في المركزية');setForm(saved);status('✅ حُفظ الكود وتأكدت من قيمه في المركزية: '+saved.code);
-   }catch(e){status('❌ لم يُعتمد الحفظ: '+e.message)}finally{saving=false;$('f99fix-save').disabled=false}
+    if(!id||(prev&&prev.id!==id))throw Error('لم يتطابق معرّف الحفظ.');if(!active(ticket))return;const saved=(await detail(payload.code,id)).record;if(!active(ticket))return;
+    if(!saved||saved.name!==payload.name||saved.enabled!==payload.enabled||Number(saved.duration_minutes)!==duration)throw new Error('لم تظهر التغييرات المحفوظة في المركزية');display(saved,ticket);status('✅ حُفظ الكود وتأكدت من قيمه في المركزية: '+saved.code);
+   }catch(e){if(active(ticket))status('تعذر تأكيد الحفظ: '+e.message)}finally{saving=false;$('f99fix-save').disabled=false}
 
 }finally{__f99LegacyWait?.end();}
 };
@@ -20886,8 +20898,8 @@ if(saving||!owner())return;const services=Array.from(document.querySelectorAll('
 /* F99WAIT0736-LEGACY: f99fix-controller; inert until a named foreground await. */
 const __f99LegacyWait=window.F99ServiceWait?.scope(()=>window.F99ServiceWait.target("#f99fixCodePage"),'generic');
 try{
-if(!owner()||!currentId)return;
-   const before=codes.find(c=>c.id===currentId);
+if(saving||searching||!active(view)||$('f99fix-editor').hidden||!selected||!currentId)return;
+   const before=selected,id=currentId,ticket=view;
    if(action==='enable'&&before&&((before.expires_at&&Date.parse(before.expires_at)<=Date.now())||(before.max_entries>0&&before.use_count>=before.max_entries))){
      window.f99v4CodeTab?.('renew');status('هذا الكود انتهت مدته أو استخداماته. حدّد مدة التجديد ثم اضغط «تجديد نفس الكود»، بدلاً من إعادة التفعيل فقط.');return;
    }
@@ -20895,17 +20907,18 @@ if(!owner()||!currentId)return;
    if(action==='renew'&&(!Number.isSafeInteger(minutes)||minutes<1||minutes>525600)){status('أدخل مدة التجديد بالدقائق من 1 حتى 525600.');return;}
    if(action==='delete'&&!confirm('سيُخفى الكود ويُوقف فوراً مع إبقاء الأرشيف والعقود. هل تؤكد؟'))return;
    if(action==='renew'&&!confirm('تجديد نفس الكود وإغلاق جلساته السابقة وتصفير الدخولات المستهلكة؟'))return;
-   status('جاري تنفيذ '+action+' والتحقق من المركزية...');try{const r=action==='renew'
-      ? await (__f99LegacyWait?.touch(),api('f99v19_admin_renew_code',{p_code_id:currentId,p_minutes:minutes,p_unlock_device:unlock}))
-      : await (__f99LegacyWait?.touch(),api('f99v3_admin_action',{p_code_id:currentId,p_action:action,p_minutes:minutes,p_enabled:true,p_unlock_device:unlock}));
-     if(!r.ok||r.data?.ok===false)throw Error(explain(r));const id=currentId;if(!await (__f99LegacyWait?.touch(),refresh()))throw Error('تعذر التحقق بعد العملية');const saved=codes.find(x=>x.id===id);if(action==='delete'){currentId='';$('f99fix-editor').hidden=true;status('✅ تم إيقاف وإخفاء الكود مع بقاء الأرشيف.');return}
+   saving=true;status('جاري تنفيذ '+action+' والتحقق من المركزية...');try{const r=action==='renew'
+      ? await (__f99LegacyWait?.touch(),api('f99v19_admin_renew_code',{p_code_id:id,p_minutes:minutes,p_unlock_device:unlock}))
+      : await (__f99LegacyWait?.touch(),api('f99v3_admin_action',{p_code_id:id,p_action:action,p_minutes:minutes,p_enabled:true,p_unlock_device:unlock}));
+     if(!r.ok||r.data?.ok===false)throw Error(explain(r));if(!active(ticket))return;const d=await detail(before.code,id,action==='delete'),saved=d.record;if(!active(ticket))return;
+     if(action==='delete'){if(!saved.deleted_at&&d.status!=='DELETED')throw Error('لم يتأكد إخفاء الكود.');clearTarget();status('تم إيقاف وإخفاء الكود مع بقاء الأرشيف.');return}
      if(!saved)throw Error('الكود لم يظهر بعد العملية');
-     if(action==='renew'&&(saved.enabled!==true||saved.use_count!==0||!!saved.activated_at))
+     if(action==='renew'&&(saved.enabled!==true||saved.use_count!==0||!!saved.activated_at||Number(saved.duration_minutes)!==minutes))
        throw Error('استُقبل طلب التجديد لكن حالة الكود في المركزية لا تؤكد نجاحه');
      if(action==='disable'&&saved.enabled!==false)throw Error('لم يتأكد إيقاف الكود');
      if(action==='enable'&&saved.enabled!==true)throw Error('لم يتأكد تفعيل الكود');
-     setForm(saved);status('✅ تم تنفيذ '+action+' والتحقق من حالة الكود '+saved.code);
-   }catch(e){status('❌ تعذر التنفيذ: '+e.message+'؛ تأكد من تركيب SQL التصحيحي أولاً.');}
+     display(saved,ticket);status('✅ تم تنفيذ '+action+' والتحقق من حالة الكود '+saved.code);
+   }catch(e){if(active(ticket))status('تعذر تأكيد العملية: '+e.message)}finally{saving=false}
 
 }finally{__f99LegacyWait?.end();}
 };
@@ -20993,7 +21006,7 @@ function fail(r){const e=r?.error||r?.data||{};return [e?.code||r?.reason||'',e?
 async function dash(){const r=await finoCentralAdminDashboard(true);if(!r.ok||r.data?.ok===false)throw Error(fail(r));return r.data;}
 async function admin(fn,args){const r=await finoCentralAdminCall(fn,args);if(!r.ok||r.data?.ok===false)throw Error(fail(r));return r.data;}
 window.f99v4CodeTab=function(name){const el=$('f99fix-editor');if(!el)return;['edit','upgrade','renew'].forEach(k=>{const item=el.querySelector(`[data-f99v4-pane="${k}"]`);if(item)item.hidden=k!==name;const b=el.querySelector(`[data-f99v4-tab="${k}"]`);if(b){b.classList.toggle('active',k===name);b.setAttribute('aria-selected',String(k===name))}});if(name==='renew'&&$('f99fix-existing')?.hidden){const msg=$('f99v4-code-message');if(msg)msg.textContent='احفظ الكود الجديد أولاً، وبعدها تظهر خيارات التجديد.';}el.scrollTop=0;};
-window.f99v4CloseEditor=function(){const e=$('f99fix-editor');if(e)e.hidden=true;};
+window.f99v4CloseEditor=function(){window.f99fixOpenCodes()};
 function setHome(){const hub=$('ownerHub');if(!hub)return;const grid=hub.querySelector('.owner-grid');if(!grid)return;
  function add(id,title,sub,fn){if($(id))return;const b=document.createElement('button');b.id=id;b.className='owner-tile';b.type='button';const h=document.createElement('b');h.textContent=title;const s=document.createElement('small');s.textContent=sub;b.append(h,s);b.addEventListener('click',fn);grid.append(b)}
  add('f99v4-owner-compare','📊 المقارنات','مقارنة مباشرة بين 2 إلى 4 عروض',()=>window.f99v4OpenComparison());
@@ -21372,7 +21385,7 @@ if(!owner())return;const code=$('f99fix-code')?.value;if(!code)return alert('ا�
 /* F99WAIT0736-LEGACY: f99v8-client-owner; inert until a named foreground await. */
 const __f99LegacyWait=window.F99ServiceWait?.scope(()=>window.F99ServiceWait.target("#f99v8-admin-settings,#f99v8-public-renew,#f99fixCodePage,#ownerHub"),'generic');
 try{
-const code=extract(input.value);input.value=code;if(code.length<8){message(status,'ألصق كود العميل كاملاً.');return}message(status,'جاري البحث في جميع الباقات...');try{await (__f99LegacyWait?.touch(),report(code,true));message(status,'تم العثور على الكود وفتح إدارة التفاصيل.')}catch(e){message(status,'لم يتم العثور على الكود أو تعذر الاتصال: '+e.message)}
+const code=extract(input.value);input.value=code;if(code.length<8){message(status,'ألصق كود العميل كاملاً.');return}message(status,'جاري البحث في جميع الباقات...');try{await (__f99LegacyWait?.touch(),window.f99fixOpenCodes(code));message(status,'')}catch(e){message(status,'لم يتم العثور على الكود أو تعذر الاتصال: '+e.message)}
 }finally{__f99LegacyWait?.end();}
 }
  function addSearch(container,id){if(!container||$(id))return;const wrap=node('section','f99v8-search');wrap.id=id;wrap.append(node('strong','','بحث سريع عن أي كود — جميع الباقات'));const row=node('div','f99v8-row');const inp=document.createElement('input');inp.placeholder='ألصق كود العميل هنا';inp.dir='ltr';inp.autocomplete='off';inp.addEventListener('keydown',e=>{if(e.key==='Enter')searchFrom(inp,out)});inp.addEventListener('paste',e=>{const raw=e.clipboardData?.getData('text/plain');if(!raw)return;const code=extract(raw);if(/^[A-Z0-9-]{8,32}$/.test(code)&&/[A-Z]/.test(code)){e.preventDefault();inp.value=code;searchFrom(inp,out)}});const btn=node('button','','بحث وفتح الكود');btn.type='button';btn.onclick=()=>searchFrom(inp,out);row.append(inp,btn);wrap.append(row);const out=node('div','');out.setAttribute('role','status');wrap.append(out);container.prepend(wrap)}
@@ -21401,7 +21414,7 @@ if(!owner())return;const prices=[Number(p1.value),Number(p2.value)],hours=[Numbe
 
 }finally{__f99LegacyWait?.end();}
 };
- function install(){pasteGuard();const ownerhub=$('ownerHub');if(ownerhub){const shell=ownerhub.querySelector('.owner-shell')||ownerhub;addSearch(shell,'f99v8-owner-search')}const codepage=$('f99fixCodePage');if(codepage){const wrap=codepage.querySelector('.f99fix-wrap')||codepage;addSearch(wrap,'f99v8-code-search')}
+ function install(){pasteGuard();const ownerhub=$('ownerHub');if(ownerhub){const shell=ownerhub.querySelector('.owner-shell')||ownerhub;addSearch(shell,'f99v8-owner-search')}
    const steps=$('f99fixAdminPage')?.querySelector('.f99fix-steps');if(steps&&!$('f99v8-admin-settings')){const btn=node('button','f99fix-btn','تجديد الاشتراكات ورسائل الأكواد');btn.id='f99v8-admin-settings';btn.onclick=window.F99V8OwnerSettings;steps.append(btn)}
    if(!$('f99v8-public-renew')){const btn=node('button','subscription-renew','تجديد أو ترقية كود');btn.id='f99v8-public-renew';btn.type='button';btn.onclick=()=>window.F99V8OpenRenewal?.('');const loginForm=$('password')?.closest('.login-box')||$('password')?.parentElement?.parentElement; if(loginForm)loginForm.append(btn);btn.style.display='block';btn.style.margin='10px auto';btn.style.maxWidth='100%'}
    loadPublic();}
@@ -22088,7 +22101,7 @@ async function rpc(name,args={}){if(!owner())throw Error('جلسة المالك 
   return r.data;}
 function layer(title){let layer=document.getElementById('f99v19-overlay');if(!layer){layer=block('','');layer.id='f99v19-overlay';layer.setAttribute('role','dialog');layer.setAttribute('aria-modal','true');document.body.append(layer)}
  layer.replaceChildren();layer.hidden=false;const page=block('','f19-wrap');layer.append(page);const hd=block('','f19-head'),words=block();words.append(el('small','FINO99 / صلاحيات مركزية','f19-kicker'),el('h2',title));hd.append(words,btn('إغلاق',()=>{layer.hidden=true},'secondary'));page.append(hd);
- const body=block();page.append(body);const s=block('','f19-status');s.id='f19-status';s.setAttribute('role','status');s.textContent='إعدادات هذه الصفحة تحفظ في Supabase، وتطبق على الأجهزة بعد إعادة قراءة المركزية.';page.append(s);return body}
+ const body=block();body.classList.add('f19-body');page.append(body);const s=block('','f19-status');s.id='f19-status';s.setAttribute('role','status');s.textContent='إعدادات هذه الصفحة تحفظ في Supabase، وتطبق على الأجهزة بعد إعادة قراءة المركزية.';page.append(s);return body}
 function card(root,title,note){const c=block('','f19-card');c.append(el('h3',title));if(note)c.append(el('p',note));root.append(c);return c}
 function field(root,name,value,type='number'){const lab=el('label',name),i=document.createElement('input');i.type=type;i.value=value??'';if(type==='number'){i.step='1';i.min='0'}lab.append(i);root.append(lab);return i}
 function select(root,name,items,val){const lab=el('label',name),x=document.createElement('select');for(const [key,label]of items)x.add(new Option(label,key));x.value=String(val);lab.append(x);root.append(lab);return x}
@@ -22102,7 +22115,7 @@ async function codeSearch(defaultCode=''){selected=null;const root=layer('الب
 const __f99LegacyWait=window.F99ServiceWait?.scope(()=>window.F99ServiceWait.target("#f99v19-overlay"),'generic');
 try{
 if(loading)return;loading=true;search.disabled=true;result.replaceChildren();status('جاري قراءة حالة الرمز والأجهزة ومرات الحسبة...');try{
-   const d=await (__f99LegacyWait?.touch(),rpc('f99v19_admin_code_detail',{p_code:input.value.trim().toUpperCase()}));selected=d.record;renderCode(result,d);status('نتيجة فحص مباشرة من المركزية • '+d.status);
+   const d=await (__f99LegacyWait?.touch(),window.F99V19ReadCodeDetail(input.value.trim().toUpperCase()));selected=d.record;renderCode(result,d);status('نتيجة فحص مباشرة من المركزية • '+d.status);
  }catch(e){status('تعذر فحص الكود: '+e.message,true)}finally{loading=false;search.disabled=false}
 }finally{__f99LegacyWait?.end();}
 });c.append(search);if(defaultCode)search.click()}
@@ -22116,7 +22129,7 @@ function renderCode(root,d){const c=d.record,details=card(root,'حالة الر�
  const lock=select(g,'الجهاز',[['1','ربط بأول جهاز'],['0','السماح بأجهزة متعددة']],c.lock_to_first_device?'1':'0');form.append(g);
  const calcBox=block('','f19-grid');const calcOn=select(calcBox,'خدمة الحسبات لهذا الكود',[['1','نعم'],['0','لا']],'1');const calcSrc=select(calcBox,'مصدر عدد الحسبات',[['package','حسب الباقة'],['custom','عدد مخصص لهذا الكود']],'package');const calcCustom=field(calcBox,'العدد المخصص لهذا الكود','');calcCustom.min='1';calcCustom.parentElement.hidden=true;
  const calcNote=el('p','جاري قراءة سياسة الحسبات من المركزية...');let calcInfo=null;form.append(calcBox,calcNote);calcSrc.addEventListener('change',()=>{calcCustom.parentElement.hidden=calcSrc.value!=='custom'});
- rpc('f99r25_admin_code_calc_get',{p_code_id:c.id}).then(x=>{calcInfo=x;if(x.contract){calcBox.hidden=true;calcNote.textContent='كود عقد: عدد الحسبات يدار من وحدة العقود ولا يتغير من هنا.';return}calcOn.value=x.calc_enabled===false?'0':'1';calcSrc.value=x.calc_source==='custom'?'custom':'package';calcCustom.value=x.calc_source==='custom'&&Number(x.max_calculations)>0?x.max_calculations:'';calcCustom.max=String(x.cap||(window.F99CalcCapNow?.()||300));calcCustom.parentElement.hidden=calcSrc.value!=='custom';calcNote.textContent='المستخدم في الدورة الحالية: '+x.used+' • الحد الحالي: '+(Number(x.max_calculations)>0?x.max_calculations:'غير محدد')+' • المتبقي: '+(x.remaining??'-')+' • عدد الباقة: '+(Number(x.package_max)>0?x.package_max:'غير محدد')+(x.package_name?' ('+x.package_name+')':'')+(x.package_calc_enabled===false?' • الخدمة موقوفة في الباقة':'');}).catch(e=>{calcNote.textContent='تعذرت قراءة سياسة الحسبات: '+e.message+' — لن يتغير عدد الحسبات عند الحفظ.';calcBox.hidden=true});
+ rpc('f99r25_admin_code_calc_get',{p_code_id:c.id}).then(x=>{calcInfo=x;if(root.isConnected)window.f99fixSyncDetail?.(c,x);if(x.contract){calcBox.hidden=true;calcNote.textContent='كود عقد: عدد الحسبات يدار من وحدة العقود ولا يتغير من هنا.';return}calcOn.value=x.calc_enabled===false?'0':'1';calcSrc.value=x.calc_source==='custom'?'custom':'package';calcCustom.value=x.calc_source==='custom'&&Number(x.max_calculations)>0?x.max_calculations:'';calcCustom.max=String(x.cap||(window.F99CalcCapNow?.()||300));calcCustom.parentElement.hidden=calcSrc.value!=='custom';calcNote.textContent='المستخدم في الدورة الحالية: '+x.used+' • الحد الحالي: '+(Number(x.max_calculations)>0?x.max_calculations:'غير محدد')+' • المتبقي: '+(x.remaining??'-')+' • عدد الباقة: '+(Number(x.package_max)>0?x.package_max:'غير محدد')+(x.package_name?' ('+x.package_name+')':'')+(x.package_calc_enabled===false?' • الخدمة موقوفة في الباقة':'');}).catch(e=>{if(root.isConnected)window.f99fixSyncDetail?.(c,null);calcNote.textContent='تعذرت قراءة سياسة الحسبات: '+e.message+' — لن يتغير عدد الحسبات عند الحفظ.';calcBox.hidden=true});
  const actions=block('','f19-actions');const save=btn('حفظ السياسة في المركزية',async()=>{
 /* F99WAIT0736-LEGACY: f99v19-owner-tools; inert until a named foreground await. */
 const __f99LegacyWait=window.F99ServiceWait?.scope(()=>window.F99ServiceWait.target("#f99v19-overlay"),'generic');
@@ -22169,7 +22182,7 @@ async function updateCode(code){
 /* F99WAIT0736-LEGACY: f99v19-owner-tools; inert until a named foreground await. */
 const __f99LegacyWait=window.F99ServiceWait?.scope(()=>window.F99ServiceWait.target("#f99v19-overlay"),'generic');
 try{
-const d=await (__f99LegacyWait?.touch(),rpc('f99v19_admin_code_detail',{p_code:code}));const layer=document.getElementById('f99v19-overlay');if(!layer||layer.hidden)return;const root=layer.querySelector('.f19-wrap>section');root?.replaceChildren();if(root)renderCode(root,d);selected=d.record;
+const d=await (__f99LegacyWait?.touch(),window.F99V19ReadCodeDetail(code));const layer=document.getElementById('f99v19-overlay');if(!layer||layer.hidden)return;const root=layer.querySelector('.f19-wrap>.f19-body');if(!root||selected?.id!==d.record?.id)return;root.replaceChildren();renderCode(root,d);selected=d.record;
 }finally{__f99LegacyWait?.end();}
 }
 async function packagesView(){const root=layer('سياسات الباقات الجديدة');const intro=card(root,'مدة الباقة وعدد الدخولات ومرات الحسبة','أولًا احفظ سياسة الباقة هنا، ثم خصص الأكواد الجديدة من مخزون المركزية. هذه السياسة لا تغير أكواد العملاء القديمة تلقائيًا.');
@@ -22224,7 +22237,8 @@ try{
 if(!owner())return;try{await (__f99LegacyWait?.touch(),rpc('f99v19_owner_preflight'));await packagesView()}catch(e){alert('المركزية غير جاهزة: '+e.message)}
 }finally{__f99LegacyWait?.end();}
 });policy.id='f99v19-policy-tile';policy.className='owner-tile';parent.prepend(policy)}
-window.F99V19OpenCode=codeSearch;window.F99V19OpenPackagePolicy=packagesView;
+window.F99V19ReadCodeDetail=code=>rpc('f99v19_admin_code_detail',{p_code:code});
+window.F99V19OpenCode=code=>code?codeSearch(code):window.f99fixOpenCodes();window.F99V19OpenPackagePolicy=packagesView;
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',attach,{once:true});else attach();
 setInterval(()=>{if(!document.hidden)attach()},8000);
 })();
