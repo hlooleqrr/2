@@ -615,10 +615,10 @@
     }
     async function openClient(given, key) {
       const s = clientSession(given, key), v = open(s || {role: 'public'}, 'خدمتك وطلبات مواعيدك');
-      if (!s) { text(card(content, 'يلزم كودك المفعّل وجلسة جهازك'), 'لا يتجاوز هذا الامتداد حراسة الدخول. يمكنك إدارة موعد محفوظ بإيصال محدود دون فتح الباقة.'); button(content, 'دخول المنصة', login); button(content, 'مواعيدي المحفوظة', openReceipts); return; }
+      if (!s) { text(card(content, 'يلزم كودك المفعّل وجلسة جهازك'), 'لا يتجاوز هذا الامتداد حراسة الدخول. يمكنك إدارة موعد محفوظ بإيصال محدود دون فتح الباقة.'); button(content, 'دخول المنصة', login); return; }
       say('جاري قراءة خدمة كودك والإقرارات والحجوزات...');
       try { const ctx = checkContext(await call(s, 'context'), s); if (active(v, s)) renderClient(s, ctx); }
-      catch (e) { if (active(v, s)) { say(errorText(e), true); button(content, 'إعادة القراءة', () => openClient(null, s.key)); button(content, 'مواعيدي المحفوظة', openReceipts); } }
+      catch (e) { if (active(v, s)) { say(errorText(e), true); button(content, 'إعادة القراءة', () => openClient(null, s.key)); } }
     }
     function renderClient(s, ctx, message) {
       page(); const service = ctx.service;
@@ -641,6 +641,7 @@
         if (ctx.renewal_eligible === true || ctx.renewal_available === true) text(content, 'عرض التجديد متاح وفق سياسة الباقة. لا يُخصم من شراء الكود السابق؛ الخصم يحتاج تحقق طلب التجديد في وحدة الكوبونات.', 'f99a9-muted');
         if (ctx.renewal_eligible === true && isUUID(ctx.renewal_offer_id)) mountCoupons(content, s, {productKey: s.key, stage: 'renewal', activated: true, renewalEligible: true, offerId: ctx.renewal_offer_id});
       }
+      if (scopedReceipts(s, ctx).length) button(content, 'مواعيدي المحفوظة', openReceipts);
       button(content, 'تحديث الحالة من المركزية', () => s.role === 'receipt' ? openReceipt(s.receipt) : openClient(null, s.key)); if (message) say(message);
       if(s.role==='client'&&ctx.bookings.some(b=>b.status==='completed'))w.dispatchEvent(new w.CustomEvent('f99s12:service-complete',{detail:{serviceComplete:true}}));
     }
@@ -745,20 +746,33 @@
       } finally { attempt.busy = false; }
     }
     function addWhatsApp(host, href) { const b = button(host, 'فتح واتساب برسالة المالك الجاهزة', () => w.open(href, '_blank', 'noopener,noreferrer')); text(host, 'أنت تضغط إرسال بنفسك؛ لا ندّعي إرسالًا تلقائيًا.'); return b; }
-    function openReceipts() {
-      open({role: 'public'}, 'مواعيدي المحفوظة على هذا الجهاز'); const dev = device(), rows = readReceipts(w.localStorage, dev);
+    function scopedReceipts(s, ctx) {
+      const ids = new Set(ctx.bookings.map(b => b.id));
+      return readReceipts(w.localStorage, s.device).filter(r => r.product_key === s.key && ids.has(r.booking_id) &&
+        (s.role !== 'receipt' || r.receipt_token === s.receipt.receipt_token));
+    }
+    function showReceipts(s, ctx) {
+      if (!live(s)) return;
+      open(s, 'مواعيدي المحفوظة على هذا الجهاز'); const rows = scopedReceipts(s, ctx);
       text(content, 'نحفظ إيصالًا عشوائيًا ومعرّف الحجز والمنتج والجهاز فقط، لا كود مالك أو عميل ولا أسماء أو جوالات. الإيصال مقيد بهذا الجهاز ولا يمنح وصولًا للباقة.');
       if (!rows.length) text(card(content, 'لا توجد إيصالات محفوظة على هذا الجهاز'), 'أُضيفت الإيصالات بعد رد الحجز المركزي فقط.');
-      for (const r of rows) { const box = card(content, 'حجز ' + r.booking_id); text(box, 'المنتج: ' + r.product_key); button(box, 'قراءة وإدارة هذا الموعد فقط', () => openReceipt(r), true); }
+      for (const r of rows) { const box = card(content, 'حجز ' + r.booking_id); text(box, 'المنتج: ' + r.product_key); button(box, 'قراءة وإدارة هذا الموعد فقط', () => { if (live(s)) return openReceipt(r); }, true); }
       button(content, 'دخول الكود الأصلي', login);
     }
+    async function openReceipts() {
+      // Local receipt references are not permission. Only the current verified service/receipt view may list them.
+      const s = current, v = view;
+      if (!s || !['client','receipt'].includes(s.role) || !active(v, s)) return;
+      try { const ctx = checkContext(await call(s, 'context'), s); if (active(v, s)) showReceipts(s, ctx); }
+      catch (e) { if (active(v, s)) say(errorText(e), true); }
+    }
     async function openReceipt(value) {
-      const r = receiptRecord(value, device()); if (!r) { openReceipts(); say('إيصال غير صالح أو ليس لهذا الجهاز.', true); return; }
+      const r = receiptRecord(value, device()); if (!r) return;
       /* S12_RECEIPT_SCOPE 20261115-s12-1 */
       if (!await w.F99SessionSecurity?.activateReceipt(r.receipt_token,r.device_id)) { invalidate(); return; }
       const s = {role: 'receipt', receipt: r, device: r.device_id, key: r.product_key}, v = open(s, 'إدارة الموعد بالإيصال المحدود');
       try { const ctx = checkContext(await call(s, 'context'), s); if (active(v, s)) renderClient(s, ctx); }
-      catch (e) { if (active(v, s)) { say(errorText(e), true); button(content, 'مواعيدي المحفوظة', openReceipts); } }
+      catch (e) { if (active(v, s)) { say(errorText(e), true); } }
     }
     function clearSession() { ++hintSerial; ++publicReadSerial; close(); unresolved.clear(); preparedWhatsApp.clear(); verifiedHashes.clear(); replayAllowed.clear?.(); catalogSnapshot=[]; selectedStoreKey=""; badgeToken=""; d.getElementById("f99a10-code-receipt")?.remove(); }
     async function verifyPurchase(key) { const s = {role: 'public', key}; const r = publicProduct(await call(s, 'context'), key); return {allowed: canPurchase(r), product: r}; }
@@ -796,8 +810,6 @@
       finally { storefrontReadBusy = false; paintStoreStates(); }
     }
     function mount() {
-      const host = d.querySelector('#f99l-root .f99l-main') || d.querySelector('#page1 .finium-entry');
-      if (host && !d.getElementById('f99a10-login-entry')) { const box = el('section', 'f99a9-entry f99a10-entry'); box.id = 'f99a10-login-entry'; box.append(el('h3', '', 'خدماتك ومواعيدك')); button(box, 'حالات الباقات والخدمات', openCatalog); button(box, 'مواعيدي المحفوظة', openReceipts, true); host.append(box); }
       const owner = d.getElementById('ownerHub');
       if (owner && !d.getElementById('f99a10-owner-badge')) { const box = el('div', 'f99a10-owner-alert'); const b = button(box, 'طلبات المواعيد — اضغط للتحقق', openPending, true); b.id = 'f99a10-owner-badge'; owner.prepend(box); }
       const ownerVisible = !!owner && !owner.hidden && !d.hidden && owner.getClientRects().length > 0;
