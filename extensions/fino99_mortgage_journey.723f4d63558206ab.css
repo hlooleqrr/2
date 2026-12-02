@@ -1,0 +1,26 @@
+/* Native paid R65 mortgage quote journey ONLY. No result-card/modal rules. */
+.re42-ov.re42-bot.re-mort-journey{align-items:stretch;justify-content:center;background:var(--bg);padding:0}
+.re42-ov.re42-bot.re-mort-journey>.re42-sheet{width:100%;max-width:none;height:100%;max-height:100%;min-height:0;border-radius:0;box-shadow:none}
+.re-mort-journey>.re42-sheet>.re42-head{flex:0 0 auto;min-height:44px;padding:calc(4px + env(safe-area-inset-top)) 10px 4px;gap:6px;flex-wrap:nowrap}
+.re-mort-journey>.re42-sheet>.re42-head>b{font-size:14px;line-height:1.4}
+.re-mort-journey>.re42-sheet>.re42-head .re42-x{width:34px;height:34px;min-height:34px;padding:4px}
+.re-mort-journey>.re42-sheet>.re-mort-paths{flex:0 0 auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:4px 10px}
+.re-mort-journey .re-mort-path{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:3px 6px;min-width:0;padding:7px 8px;border:1px solid #c8d8e6;border-radius:12px;background:var(--card,#fff);box-sizing:border-box}
+.re-mort-journey .re-mort-path.on{border-color:var(--nv,#073b67);box-shadow:inset 0 0 0 1px var(--nv,#073b67);background:var(--cb,#eaf2f9)}
+.re-mort-journey .re-mort-path>strong{grid-column:1/-1;font-size:12.5px;line-height:1.5;color:var(--nv,#073b67);overflow-wrap:anywhere}
+.re-mort-journey .re-mort-left{font-size:11px;line-height:1.5;font-weight:700;color:var(--k);font-variant-numeric:tabular-nums}
+.re-mort-journey .re-mort-start{min-height:36px;padding:5px 9px;font-size:12px;border-radius:9px}
+.re-mort-journey .re-mort-start:disabled{cursor:not-allowed}
+.re-mort-journey .re-mort-start:focus-visible{outline:3px solid var(--p);outline-offset:2px}
+.re-mort-journey>.re42-sheet>.re59-st{flex:0 0 auto;margin:1px 10px 3px;padding:3px 8px;font-size:11px;line-height:1.4}
+.re-mort-journey>.re42-sheet>.re59-st[hidden]{display:none}
+.re-mort-journey>.re42-sheet>.re42-body{flex:1 1 0;min-height:0;overflow-y:auto;padding:8px 10px 14px;scroll-padding-block:8px 14px;overscroll-behavior:contain}
+.re-mort-journey>.re42-sheet>.re42-dock{flex:0 0 auto;min-height:0;max-height:46%;padding:8px 10px calc(8px + env(safe-area-inset-bottom));overflow-y:auto;scroll-padding-block:8px}
+.re-mort-journey>.re42-sheet>.re42-dock:empty{display:none}
+.re-mort-journey .re59-name{margin:4px 0;padding:14px 12px;gap:7px}
+.re-mort-journey .re59-name h2{font-size:18px}
+.re-mort-journey .re59-name .wide{margin-top:2px}
+.re-mort-journey.kb>.re42-sheet>.re-mort-paths{display:none}
+.re-mort-journey.kb>.re42-sheet>.re42-dock{max-height:52%;padding-bottom:8px}
+@media (min-width:700px){.re-mort-journey>.re42-sheet>.re42-body>.re42-log,.re-mort-journey>.re42-sheet>.re42-body>.re59-name{width:100%;max-width:760px;margin-inline:auto}.re-mort-journey>.re42-sheet>.re-mort-paths{width:calc(100% - 20px);max-width:760px;align-self:center}.re-mort-journey>.re42-sheet>.re42-dock>*{max-width:760px;width:100%;box-sizing:border-box;align-self:center}}
+@media (max-height:520px){.re-mort-journey>.re42-sheet>.re42-head{padding-block:3px}.re-mort-journey .re-mort-path{padding-block:4px}.re-mort-journey>.re42-sheet>.re42-dock{max-height:48%}}

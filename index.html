@@ -62,6 +62,22 @@
     (d.body||d.documentElement).appendChild(root);
   }
   function text(el,value){ if(el.textContent!==value)el.textContent=value; }
+  // F99WAIT-COPY-PAID-V1: text only; capture the originating host, never a visible global route.
+  function copyScope(host) {
+    if (!host || typeof host.closest!=='function') return '';
+    var n=host.closest('[data-f99-wait-copy="mortgage"],.r67-ov.r67-cl,#specialistBotPage,#smartPage,#smartResultPage,#page2,#page3,#phoneModal');
+    if (!n) return '';
+    if (n.getAttribute('data-f99-wait-copy')==='mortgage') return 'mortgage';
+    if (n.matches('.r67-ov.r67-cl')) return 'advisory';
+    return 'personal';
+  }
+  function copyOf(o,age) {
+    var entry=TEXT[o.kind], sub=o.kind==='generic' && age>=LONG?'لا يزال طلبك قيد المعالجة':entry[1];
+    if (o.copyScope==='personal' || o.kind==='public' || o.kind==='code') return [entry[0],sub];
+    if (o.copyScope==='mortgage') return ['لحظات… جارٍ التجهيز','احسب وقارن قبل اتخاذ القرار'];
+    if (o.copyScope==='advisory') return ['جارٍ فحص أقساطك','اعرف وضع أقساطك بوضوح'];
+    return o.kind==='generic'?['لحظات… جارٍ التجهيز','']:[entry[0],sub];
+  }
   function refresh() {
     w.clearTimeout(timer); timer=0;
     var t=now(), best=null, next=Infinity;
@@ -76,8 +92,9 @@
       if(root && !root.hidden){ if(root.hidePopover)try{root.hidePopover();}catch(_){} root.hidden=true; }
     } else {
       init(); var entry=TEXT[best.kind], age=t-best.start;
-      root.dataset.kind=best.kind; icon.dataset.shape=entry[2]; text(primary,entry[0]);
-      text(secondary,best.kind==='generic' && age>=LONG?'لا يزال طلبك قيد المعالجة':entry[1]);
+      var copy=copyOf(best,age);
+      root.dataset.kind=best.kind; icon.dataset.shape=entry[2]; text(primary,copy[0]);
+      text(secondary,copy[1]);
       root.dataset.unconfirmed=best.unconfirmed?'true':'false';
       if(best.unconfirmed){text(primary,'تعذّر تأكيد ظهور النتيجة على الشاشة');text(secondary,'تحقق من الحالة المعروضة قبل إعادة إرسال الطلب.');}
       text(late,!best.unconfirmed&&age>=NOTICE?'لم تظهر النتيجة بعد. إخفاء هذا التنبيه لا يعيد إرسال الطلب.':''); closer.hidden=!best.unconfirmed&&age<NOTICE;
@@ -88,7 +105,7 @@
     if(isFinite(next)) timer=w.setTimeout(refresh,Math.max(1,Math.ceil(next)));
   }
   function begin(k,options) {
-    var o={id:++serial,kind:kindOf(k),start:now(),ready:options&&options.ready,version:0,recheck:0,settling:false,dismissed:false}; operations.add(o);refresh();
+    var o={id:++serial,kind:kindOf(k),copyScope:copyScope(options&&options.host),start:now(),ready:options&&options.ready,version:0,recheck:0,settling:false,dismissed:false}; operations.add(o);refresh();
     function drop(){ if(!operations.delete(o))return; o.version++;w.clearTimeout(o.recheck);refresh(); }
     function end(ready){
       if(!operations.has(o)||o.settling)return;
@@ -208,7 +225,7 @@ window.F99BootWait=window.F99Wait.begin('public');
     else if(kind&&!old){
       var selector=el.getAttribute('data-f99-wait-until');
       var ready=selector?function(){var n=d.querySelector(selector);return !!(n&&n.isConnected&&!n.closest('[hidden],[inert],[aria-hidden="true"]')&&n.getClientRects().length&&getComputedStyle(n).visibility!=='hidden');}:undefined;
-      active.set(el,{h:w.F99Wait.begin(kind),kind:kind,ready:ready});
+      active.set(el,{h:w.F99Wait.begin(kind,{host:el}),kind:kind,ready:ready});
     }else if(kind&&old&&old.kind!==kind){old.h.phase(kind);old.kind=kind;}
     if(active.size&&!timer)timer=setTimeout(sweep,250);
   }
@@ -10507,7 +10524,7 @@ function f99CalcWait0736(kind,current=()=>true,lane='calc',host=null){
       else{invoke('end');cleanup();}},
     fail:()=>{if(closed)return;closed=true;invoke(valid()?'fail':'cancel');cleanup();},cancel};
   f99CalcWaitLanes0736.get(lane)?.cancel();f99CalcWaitLanes0736.set(lane,scope);
-  try{raw=window.F99Wait?.begin(kind)}catch(_){}
+  try{raw=window.F99Wait?.begin(kind,{host:host})}catch(_){}
   if(raw&&host&&typeof MutationObserver==='function'){
     // Bounded to this modal/its direct removal; no session reads or finance work in callbacks.
     observer=new MutationObserver(()=>{if(!host.isConnected||host.hidden)cancel();});
@@ -25530,7 +25547,7 @@ if(typeof original==='function')window.showFINOPortalRank=function(i,...args){
  function visible(n){if(!n?.isConnected||n.hidden)return false;for(let p=n;p&&p!==d;p=p.parentElement){if(p.hidden)return false;const s=w.getComputedStyle?.(p);if(s&&(s.display==='none'||s.visibility==='hidden'))return false;}return !!n.getClientRects?.().length;}
  function key(kind){return JSON.stringify([kind,safe(()=>w.F99PersonalOnDemand?.previewIdentity?.())||null,safe(()=>w.F99CalcPersonalChoiceState?.())||null,safe(()=>{const e=w.finoCentralRestoreEntry?.();return e?[e.entryToken||e.entry_token||'',e.deviceId||e.device_id||'']:null;})]);}
  function register(k,p,type){if(!k)return;let set=work.get(k);if(!set){set=new Set();work.set(k,set);}const item={promise:p,type};set.add(item);const clear=()=>{set.delete(item);if(!set.size&&work.get(k)===set)work.delete(k);};p.then(clear,clear);return item;}
- function start(kind,scope=null,valid=null,k=null){const h=safe(()=>w.F99Wait?.begin(kind))||{};let resolve;const op={kind,scope,valid,key:k,done:false,cancelled:false,cleanups:[],finished:new Promise(r=>{resolve=r;})};
+ function start(kind,scope=null,valid=null,k=null){const h=safe(()=>w.F99Wait?.begin(kind,{host:scope}))||{};let resolve;const op={kind,scope,valid,key:k,done:false,cancelled:false,cleanups:[],finished:new Promise(r=>{resolve=r;})};
   const stop=()=>{for(const f of op.cleanups.splice(0))safe(f);};
   op.current=()=>!op.cancelled&&(!valid||safe(valid)===true);
   op.cancel=()=>{if(op.done)return;op.cancelled=true;op.done=true;stop();safe(()=>h.cancel?.());resolve({status:'cancel'});};
@@ -31973,7 +31990,8 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 <script src="./extensions/fino99_review_mortgage107.js?v=review1626-f227868588631a6b"></script>
 <script src="./extensions/fino99_re42_engine.js?v=r107-6d67837143523763"></script>
 <script src="./extensions/fino99_review_native107.js?v=r107-993fda3303483cce"></script>
-<script src="./extensions/fino99_re42.82d5a2af77000abd.js"></script>
+<link rel="stylesheet" href="./extensions/fino99_mortgage_journey.723f4d63558206ab.css">
+<script src="./extensions/fino99_re42.f2d48c54a34fc009.js"></script>
 <script src="./extensions/fino99_r65.js?v=20261121r80"></script>
 <script src="./extensions/fino99_r67.8a706fa576b716d8.js"></script>
 <style id="f99r104-style">
