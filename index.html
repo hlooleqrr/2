@@ -19048,6 +19048,8 @@ window.F99DurationAr=publicDuration;window.F99CalcCountAr=k=>{k=Number(k);if(!Nu
   storeRefreshPending=work;
   try{return await work}finally{if(storeRefreshPending===work)storeRefreshPending=null}
  }
+ function catalogPrice(p){return {current:money(effectivePrice(p))+' ريال',previous:offerVisible(p)&&Number(p.old_price)>Number(p.price)?money(p.old_price)+' ريال':''}}
+ function catalogDuration(p){return p.duration_note||(''+(Number(p.max_calculations)>0?Number(p.max_calculations)+' مرات للاحتساب • ':'')+'المدة: '+publicDuration(p.duration_minutes)+' من أول تفعيل؛ أيهما ينتهي أولًا')}
  function openShop(){
   const b=body('المتجر');
   // Store17: the default config is not a central decision. Load first; fail with retry, never 'unpublished'.
@@ -19070,9 +19072,9 @@ window.F99DurationAr=publicDuration;window.F99CalcCountAr=k=>{k=Number(k);if(!Nu
    if(p.tagline)contents.append(info(publicTagline(p)));
    if(launchText(p))contents.append(el('p','f21-launch-text',launchText(p)));
    if(p.launch_status==='coming_soon'){contents.append(el('div','f99v6-price f33-soon-label','ستطلق قريبًا'));}
-   else if(p.enabled===true){const price=el('div','f99v6-price',money(effectivePrice(p))+' ريال');if(offerVisible(p)&&Number(p.old_price)>Number(p.price))price.prepend(el('s','',money(p.old_price)+' ريال'));contents.append(price);if(p.enabled===true&&promoNode(p))contents.append(promoNode(p));}
+   else if(p.enabled===true){const amount=catalogPrice(p),price=el('div','f99v6-price',amount.current);if(amount.previous)price.prepend(el('s','',amount.previous));contents.append(price);if(p.enabled===true&&promoNode(p))contents.append(promoNode(p));}
    contents.append(el('small','f99v6-features',serviceNames(p)));
-   if(p.show_duration_note!==false){const n=el('small','f99v6-features',p.duration_note||(''+(Number(p.max_calculations)>0?Number(p.max_calculations)+' مرات للاحتساب • ':'')+'المدة: '+publicDuration(p.duration_minutes)+' من أول تفعيل؛ أيهما ينتهي أولًا'));n.style.fontSize=Math.max(10,Math.min(16,Number(p.duration_font_size)||11))+'px';contents.append(n)}
+   if(p.show_duration_note!==false){const n=el('small','f99v6-features',catalogDuration(p));n.style.fontSize=Math.max(10,Math.min(16,Number(p.duration_font_size)||11))+'px';contents.append(n)}
    // Store17: one truthful state from the saved product (enabled=false => not on sale), no "available" wording.
    if(p.enabled!==true&&p.launch_status!=='coming_soon')contents.append(el('small','f29-soon','غير متاحة للشراء حاليًا'));
    // r70: «نفدت أكواد هذه الباقة» — the card stays fully visible; the buy button is replaced in place by a non-clickable owner notice (codes already sold keep working).
@@ -19660,8 +19662,10 @@ auditBtn.disabled=true;auditOut.textContent='جار قراءة الجرد الم
     // Ambiguity is not resolved by guessed SKU/name/order; the ordinary shop remains available.
     if(matches.length!==1)continue;
     const p=matches[0];if(!p.key||used.has(p.key))continue;used.add(p.key);
-    const state=p.launch_status==='coming_soon'?(launchText(p)||'ستطلق قريبًا'):soldOut(p)?soldText(p):p.enabled!==true?'غير متاحة للشراء حاليًا':'';
-    cards.push({group,key:String(p.key),name:String(p.name||''),tagline:publicTagline(p),state,coupon:couponLabel(p)?String(p.coupon_code||'').trim().toUpperCase():'',open:()=>{
+    const soon=p.launch_status==='coming_soon',stock=window.F99V68UI?.stockNotice?.(p.key)||'';
+    const state=soon?(launchText(p)||'ستطلق قريبًا'):soldOut(p)?soldText(p):stock||(p.enabled!==true?'غير متاحة للشراء حاليًا':'');
+    const details=soon?[]:[p.badge,publicTagline(p),launchText(p),serviceNames(p),p.show_duration_note!==false?catalogDuration(p):'',offerVisible(p)?p.offer_title:'',offerVisible(p)&&p.offer_end_date?'يسري العرض حتى نهاية '+p.offer_end_date+' بتوقيت الرياض.':''].filter(Boolean);
+    cards.push({group,key:String(p.key),name:String(p.name||(soon?'حاسبة التمويل العقاري':'منتج')),details:[...new Set(details)],price:!soon&&p.enabled===true?catalogPrice(p):null,state,version:cfg.version,open:()=>{
      // Re-enter the SAME current public renderer, then its original product action.
      // Never invoke a raw checkout URL or bypass capture-phase/preflight handlers.
      if(typeof window.FINO99OpenStorefront!=='function')return;
@@ -27242,7 +27246,7 @@ const shopChecks=new WeakMap();
 async function updateTile(tile){
  if(!tile?.isConnected)return;const products=window.FINO99ReadStorefront?.()?.products||[];const name=tile.querySelector('h3')?.textContent?.trim();const p=products.find(x=>x.name===name);if(!p?.key||p.enabled===false)return;
  const buy=tile.querySelector('.f99v6-primary');if(!buy)return;
- let a;try{a=await rpc('f99v55_coupon_availability',{p_package_key:p.key})}catch{return}
+ let a;try{a=await (window.F99PublicStoreCoupon?.storeRead(p.key)??rpc('f99v55_coupon_availability',{p_package_key:p.key}))}catch{return}
  let wrap=tile.querySelector('.f50-coupon');if(!wrap){wrap=txt('div');wrap.className='f50-coupon';const trigger=button(wrap,'لدي كود خصم',()=>{const body=wrap.querySelector('.f50-coupon-fields');body.hidden=!body.hidden;if(!body.hidden)body.querySelector('input')?.focus()});trigger.className='f50-coupon-trigger';const body=txt('div');body.className='f50-coupon-fields';body.hidden=true;const input=txt('input');input.placeholder='أدخل كود الخصم';input.maxLength=40;input.autocapitalize='characters';body.append(input);body.append(txt('p',''));body.append(button(body,'تطبيق الخصم',()=>{}));wrap.append(body);buy.before(wrap)}
  const visible=a.available===true;wrap.hidden=!visible;wrap.classList.toggle('f54-permitted',visible);if(!visible){tile.querySelector('.f55-price-box')?.remove();return}
  const body=wrap.querySelector('.f50-coupon-fields'),input=body?.querySelector('input');const verify=body?.querySelector('button');if(!input||!verify)return;
@@ -29096,8 +29100,31 @@ const k=code(input.value);input.value=k;if(!CODE.test(k)){status.textContent='ك
 }finally{__f99LegacyWait?.end();}
 }
  const buy=$('.f99v6-primary',tile);if(buy)buy.before(box);else tile.append(box);clientTiles.set(tile,p.key);return box;}
+// Both public entry points ask the same read-only eligibility question. A landing redraw
+// reuses its catalog-version result; shop refreshes update it. Never cache codes or quotes here.
+const availability=new Map();
+function readAvailability(key,version,landing=false){
+ let item=availability.get(key);if(!item){item={};availability.set(key,item)}
+ if(item.pending)return item.pending;
+ const age=Date.now()-item.at;
+ if(item.value&&(landing?item.version===version&&age<60000:age<1800))return Promise.resolve(item.value);
+ const publish=active=>document.dispatchEvent(new CustomEvent('f1402-coupon-availability',{detail:{key,active}}));
+ item.pending=call('f99v55_coupon_availability',{p_package_key:key},false).then(value=>{
+  item.value=value;item.version=version??item.version;item.at=Date.now();publish(value.available===true);return value;
+ },err=>{item.value=null;publish(false);throw err}).finally(()=>{item.pending=null});return item.pending;
+}
+// The homepage button opens only this product's genuine store field: no copy of
+// tileBox, no purchase click and no second coupon-validation or pricing path.
+window.F99PublicStoreCoupon={storeRead:key=>readAvailability(key),available:(key,version)=>readAvailability(key,version,true),async open(key){
+ window.FINO99OpenStorefront?.();const root=shop();if(!root)return;
+ const tile=$$('.f99v6-tile',root).find(t=>t.dataset.productKey===key),p=tile&&products().find(x=>x.key===key);
+ if(!tile||!p||p.enabled!==true||p.sold_out||p.launch_status==='coming_soon'||contract(p))return;
+ try{const a=await readAvailability(key);if(a.available!==true||!tile.isConnected||shop()!==root)return;
+  const box=tileBox(tile,p),fields=$('.f64-client-fields',box);if(fields.hidden)$('.f64-toggle',box).click();else $('input',fields)?.focus();
+ }catch{/* The native store remains available; no unverified coupon field is opened. */}
+}};
 let inSync=false;let lastSync=0;async function syncClients(){const root=shop();if(!root||inSync||Date.now()-lastSync<4200)return;lastSync=Date.now();const tiles=$$('.f99v6-tile',root);if(!tiles.length)return;inSync=true;try{for(const tile of tiles){const p=productForTile(tile);if(!p||p.enabled===false||p.sold_out===true||contract(p)){restoreTilePrice(tile);tile.querySelector('.f64-code-entry')?.remove();continue}
- const old=$('.f64-code-entry',tile);if(old&&old.dataset.package!==p.key)old.remove();try{const available=await call('f99v55_coupon_availability',{p_package_key:p.key},false);if(available.available===true){tileBox(tile,p);const a=customerState.get(p.key);if(a?.quote){try{validateQuote(p,a.quote);showTilePrice(tile,a.quote)}catch{customerState.delete(p.key);restoreTilePrice(tile);tile.querySelector('.f64-new-price')?.remove();}}}else{restoreTilePrice(tile);tile.querySelector('.f64-code-entry')?.remove();customerState.delete(p.key)}}catch{restoreTilePrice(tile);tile.querySelector('.f64-code-entry')?.remove()}}}finally{inSync=false}}
+ const old=$('.f64-code-entry',tile);if(old&&old.dataset.package!==p.key)old.remove();try{const available=await readAvailability(p.key);if(available.available===true){tileBox(tile,p);const a=customerState.get(p.key);if(a?.quote){try{validateQuote(p,a.quote);showTilePrice(tile,a.quote)}catch{customerState.delete(p.key);restoreTilePrice(tile);tile.querySelector('.f64-new-price')?.remove();}}}else{restoreTilePrice(tile);tile.querySelector('.f64-code-entry')?.remove();customerState.delete(p.key)}}catch{restoreTilePrice(tile);tile.querySelector('.f64-code-entry')?.remove()}}}finally{inSync=false}}
 function selectedForPayment(){const r=shop();if(!r)return null;const title=$('.f99v6-h h2',r)?.textContent?.trim()||'';return products().find(p=>title===p.name||title==='إتمام شراء '+p.name)||null}
 function beforePayment(e,trigger){const p=selectedForPayment(),state=p&&customerState.get(p.key);if(!state||contract(p))return false;e.preventDefault();e.stopImmediatePropagation();const panel=overlay('f64-before-pay','قبل الانتقال للدفع');panel.append(E('p','كودك لهذه الباقة:','f64-hint'));const c=E('strong',state.code,'f64-code-text');c.dir='ltr';panel.append(c);panel.append(E('p','انسخ الكود وحده ثم الصقه في منصة الدفع، خانة كود الخصم.','f64-hint'));const note=E('p','لم يُنسخ الرمز بعد.','f64-copy-message');panel.append(note);let copied=false;
  const go=B(panel,'متابعة الدفع',()=>{if(!copied){note.textContent='انسخ الرمز أولًا.';return}const target=trigger.getAttribute('href');if(!target||!/^https:\/\//i.test(new URL(target,location.href).href)){note.textContent='رابط الدفع غير صالح.';return}const url=new URL(target,location.href);if(url.protocol!=='https:'){note.textContent='رابط الدفع غير آمن.';return}window.location.assign(url.href)},'f64-primary');go.disabled=true;
@@ -29324,7 +29351,7 @@ function get(key){const p=products().find(x=>x.key===key);return {...defaultPkg(
 function getApp(){return {...{app_message_enabled:false,app_message:'أضف منصة FINO99 إلى الشاشة الرئيسية للوصول السريع.',app_color:'#145e80',app_message_delay:3,app_message_seconds:12,app_install_hint:'يمكنك استخدام «مشاركة» ثم «إضافة إلى الشاشة الرئيسية».',app_icon:'',app_wallpaper:''},...(configs['*']||{})}}
 async function adminCall(fn,args){if(!own())throw Error('ادخل بجلسة المالك أولًا.');const r=await window.finoCentralAdminCall(fn,args);if(r?.ok!==true||r?.data?.ok!==true)throw Error(r?.data?.reason||r?.error?.message||'المركزية لم تؤكد العملية');return r.data}
 async function clientCall(fn,args){const r=await window.finoRpc(fn,args,25000);if(r?.ok!==true||r?.data?.ok!==true)throw Error(r?.data?.reason||r?.error?.message||'لم تؤكد المركزية العملية');return r.data}
-async function refresh(){const r=await clientCall('f99v68_public_configs',{});const map=r.items||{};const next={},revs={};for(const [k,v] of Object.entries(map)){next[k]=v.payload||{};revs[k]=Number(v.version||0)}configs=next;versions=revs;ready=true;updateShop();applyApp();applyFeeMode();return r}
+async function refresh(){const r=await clientCall('f99v68_public_configs',{});const map=r.items||{};const next={},revs={};for(const [k,v] of Object.entries(map)){next[k]=v.payload||{};revs[k]=Number(v.version||0)}configs=next;versions=revs;ready=true;updateShop();document.dispatchEvent(new Event('f1402-public-snapshot'));applyApp();applyFeeMode();return r}
 async function saveConfig(key,payload){
 /* F99WAIT0736-LEGACY: fino-v68-features; inert until a named foreground await. */
 const __f99LegacyWait=window.F99ServiceWait?.scope(()=>window.F99ServiceWait.target("#f68-layer,#contractClientCard,#f60-client-layer,#ownerHub"),'generic');
@@ -29503,7 +29530,7 @@ function mountOwner(){if(!own())return;const groups=window.F99V60Test?.groups;if
 const reentrySeen=new Set();
 function checkReentry(){if(window.F99SessionSecurity&&!own())return;const pk=activePackage();if(!pk||feeMode()!=='reentry'||own())return;const e=window.finoCentralRestoreEntry?.();if(!e?.entryToken||reentrySeen.has(e.entryToken))return;reentrySeen.add(e.entryToken);let previously=false;try{previously=sessionStorage.getItem('f68-seen-'+pk)==='1';sessionStorage.setItem('f68-seen-'+pk,'1')}catch{};if(previously)setTimeout(()=>{if(feeMode()==='reentry'&&typeof window.F99V25OpenOffer==='function')window.F99V25OpenOffer(0)},800)}
 function tick(){mountOwner();mountExit();updateShop();applyFeeMode();checkReentry()}
-window.F99V68UI={get,packageConfig:get,feeMode,refresh,ownerPackage,photoToPng,exit:offerExit};
+window.F99V68UI={get,packageConfig:get,stockNotice:key=>configs[key]?.soldout?(configs[key].soldout_text||defaultPkg().soldout_text):'',feeMode,refresh,ownerPackage,photoToPng,exit:offerExit};
 hookContract();
 async function start(){try{await refresh()}catch(e){console.info('V68 not installed or not reachable; original V67 remains usable',e?.message)}applyApp();installNotice();tick()}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>void start(),{once:true});else void start();
@@ -32805,7 +32832,12 @@ w.F99R104={personalSource,personalPlans,version:'R106',start,submit,answer,notic
 #f99l-root.f1402-public .f1402-package h3{font-size:12px;line-height:1.5;text-align:center;font-weight:900;margin:0;overflow-wrap:anywhere}
 #f99l-root.f1402-public .f1402-package p{font-size:10px;line-height:1.55;color:#586d82;text-align:center;margin:0;overflow-wrap:anywhere}
 #f99l-root.f1402-public .f1402-package button{width:100%;font:800 11px/1.5 Cairo,system-ui;padding:5px 4px;min-height:44px;margin-top:auto;border:1px solid #c9962d;background:linear-gradient(120deg,#12395b,#082746);color:#fff;border-radius:13px;cursor:pointer}
-#f99l-root.f1402-public .f1402-coupon{width:100%;display:flex;flex-direction:column;align-items:center;gap:3px;padding:5px 3px;border:1px solid #d7e1ec;border-radius:10px;background:#f7f9fc;font-size:10px;line-height:1.35;text-align:center;color:#586d82}#f99l-root.f1402-public .f1402-coupon b{max-width:100%;overflow-wrap:anywhere;user-select:all;color:#12395b;font-weight:900;direction:ltr}#f99l-root.f1402-public .f1402-package .f1402-coupon button{width:auto;min-height:30px;margin:0;padding:3px 9px;font-size:10px;border-radius:9px}
+#f1402-packages .f1402-package-details,#f1402-packages .f1402-package-price{display:grid;gap:3px;text-align:center;min-width:0}
+#f1402-packages .f1402-package-price{margin-top:auto;min-height:2.8em;align-content:end;color:#12395b;font-size:12px;line-height:1.4}#f1402-packages .f1402-package-price s{font-size:10px;color:#687784}#f1402-packages .f1402-package-price strong{font-weight:900;font-size:14px}
+#f1402-packages .f1402-coupon-slot{width:100%;min-width:0}#f1402-packages:has(.f1402-coupon-entry:not([hidden])) .f1402-coupon-slot{min-height:44px}
+#f99l-root.f1402-public .f1402-package .f1402-coupon-entry{margin:0;border:1px dashed #9bbdcf;background:#f7fbfd;color:#245b77}#f1402-packages .f1402-coupon-entry[hidden]{display:none!important}
+#f99l-root.f1402-public .f1402-package>button,#f99l-root.f1402-public .f1402-package>[role=note]{margin-top:0}
+@supports(grid-template-rows:subgrid){#f99l-root.f1402-public .f1402-package{display:grid;grid-template-rows:subgrid;grid-row:span 6;justify-items:center;align-items:start}#f1402-packages .f1402-package-price{align-self:end}#f1402-packages .f1402-package>button,#f1402-packages .f1402-package>[role=note]{align-self:end}}
 #f99l-root.f1402-public .f1402-package [role=note]{font-size:11px;text-align:center;background:#e8edf3;border-radius:9px;padding:7px;color:#586d82;margin-top:auto}
 #f99l-root.f1402-public #f99l-start{order:0;width:min(600px,100%)!important;min-height:44px!important;background:#fff!important;color:#082746!important;border:1px solid #bfcede!important;border-radius:13px!important;box-shadow:none!important;font:800 16px/1.5 Cairo,system-ui!important;padding:8px 11px!important}
 #f99l-root.f1402-public #f99l-start::after{content:"";display:inline-block;width:19px;height:19px;margin-right:8px;vertical-align:middle;background:linear-gradient(#a77821,#a77821) 0 0/7px 7px no-repeat,linear-gradient(#a77821,#a77821) 12px 0/7px 7px no-repeat,linear-gradient(#a77821,#a77821) 0 12px/7px 7px no-repeat,linear-gradient(#a77821,#a77821) 12px 12px/7px 7px no-repeat}
@@ -33319,7 +33351,18 @@ function brand(n){if(n&&n.textContent.trim()==='FINO99'&&!n.querySelector('.f140
 function codeCopy(){const input=by('f99l-code');if(input&&input.placeholder!=='ألصق الكود هنا')input.placeholder='ألصق الكود هنا';const go=by('f99l-enter');if(go&&!go.disabled&&go.textContent!=='ابدأ')go.textContent='ابدأ'}
 function setMode(next){if(!home)return;codeCopy();mode=next;home.dataset.f1402Mode=next;const title=by('f1402-hero-title');if(title)title.textContent=next==='code'?'أدخل الكود':'بوابتك الذكية للحلول التمويلية';const back=by('f1402-code-back');if(back)back.hidden=next!=='code'}
 function footer(root){if(!root)return;let row=root.querySelector(':scope > .f1402-footer-row');if(!row){row=node('div','f1402-footer-row');row.append(node('span','','www.fino99.com'));root.append(row)}const existing=d.querySelector('#page1 .f50-support a[href]')||[...d.querySelectorAll('#f99l-links a[href]')].find(a=>/الدعم|دعم|استفسار/.test(a.textContent));const current=row.querySelector('a');if(existing){if(current?.getAttribute('href')!==existing.getAttribute('href')){current?.remove();const a=existing.cloneNode(false);a.removeAttribute('id');a.textContent='الدعم';a.prepend(icon('support'));row.append(a)}}else current?.remove();if(root.classList.contains('f99s-sheet')&&row!==root.lastElementChild)root.append(row)}
-function drawCards(cards){lastCards=cards||[];if(!grid)return;grid.replaceChildren();for(const c of lastCards){const tile=node('article','f1402-package');tile.dataset.productKey=c.key;tile.dataset.service=c.group;const box=node('div','f1402-iconbox');box.append(icon(c.group));tile.append(box,node('h3','',c.name));if(c.tagline)tile.append(node('p','',c.tagline));if(c.coupon){const coupon=node('div','f1402-coupon');coupon.append(node('span','','رمز الخصم'));const code=node('b','',c.coupon);code.dir='ltr';coupon.append(code);const copy=node('button','f1402-copy-coupon','نسخ');copy.type='button';copy.onclick=async()=>{try{await navigator.clipboard.writeText(c.coupon);copy.textContent='تم نسخ الرمز'}catch{copy.textContent='حدد الرمز وانسخه'}};coupon.append(copy);tile.append(coupon)}if(c.state){const state=node('div','',c.state);state.setAttribute('role','note');state.setAttribute('aria-disabled','true');tile.append(state)}else{const button=node('button','','اشترِ الكود');button.type='button';button.dataset.f1402ProductKey=c.key;button.onclick=()=>c.open();tile.append(button)}grid.append(tile)}}
+function drawCards(cards){lastCards=cards||[];if(!grid)return;grid.replaceChildren();for(const c of lastCards){
+ const tile=node('article','f1402-package');tile.dataset.productKey=c.key;tile.dataset.service=c.group;
+ const box=node('div','f1402-iconbox');box.append(icon(c.group));const details=node('div','f1402-package-details');for(const text of c.details)details.append(node('p','',text));
+ const price=node('div','f1402-package-price');if(c.price){if(c.price.previous)price.append(node('s','',c.price.previous));price.append(node('strong','',c.price.current))}
+ const coupon=node('div','f1402-coupon-slot');tile.append(box,node('h3','',c.name),details,price,coupon);
+ if(c.state){const state=node('div','',c.state);state.setAttribute('role','note');state.setAttribute('aria-disabled','true');tile.append(state)}else{
+  const buy=node('button','','اشترِ الكود');buy.type='button';buy.dataset.f1402ProductKey=c.key;buy.onclick=c.open;tile.append(buy);
+  const entry=node('button','f1402-coupon-entry','هل لديك كود خصم؟');entry.type='button';entry.hidden=true;entry.onclick=()=>window.F99PublicStoreCoupon.open(c.key);coupon.append(entry);
+  window.F99PublicStoreCoupon?.available(c.key,c.version).then(a=>{if(entry.isConnected)entry.hidden=a.available!==true}).catch(()=>{});
+ }grid.append(tile)
+}}
+d.addEventListener('f1402-coupon-availability',({detail})=>{const tile=[...(grid?.children||[])].find(x=>x.dataset.productKey===detail.key),entry=tile?.querySelector('.f1402-coupon-entry');if(entry)entry.hidden=!detail.active});
 function enhanceShop(){const modal=by('f99s-modal');if(!modal)return;if(!shopWatch){shopWatch=new MutationObserver(()=>{if(!modal.hidden)shopDecorate(modal)});shopWatch.observe(modal,{childList:true,subtree:true})}shopDecorate(modal)}
 function shopDecorate(modal){const sheet=modal.querySelector('.f99s-sheet');if(!sheet)return;const header=sheet.querySelector('.f99v6-h');if(header&&!header.querySelector('.f1402-shop-brand')){const mark=node('div','f1402-shop-brand');mark.append(d.createTextNode('FINO'),node('b','f1402-gold','99'));header.prepend(mark)}const list=sheet.querySelector('.f99v6-tiles');if(list&&!sheet.querySelector('.f1402-store-title'))list.before(node('h2','f1402-store-title','استعرض الباقات'));footer(sheet)}
 function mount(){home=by('f99l-root');if(!home||home.classList.contains('f1402-public'))return;home.classList.add('f1402-public');const top=home.querySelector('.f99l-top'),main=home.querySelector('.f99l-main'),title=by('f99l-title');brand(title);if(title)new MutationObserver(()=>brand(title)).observe(title,{childList:true,characterData:true,subtree:true});
