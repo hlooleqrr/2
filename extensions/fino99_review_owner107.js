@@ -79,7 +79,7 @@
     saudiISO(s); return s;
   }
   function ratePayload(key, op, values = {}) {
-    if (!key || !['grace','stop','confirm','update'].includes(op)) throw Error('INVALID_ACTION');
+    if (!key || !['grace','stop','resume','confirm','update'].includes(op)) throw Error('INVALID_ACTION');
     const p = {key, op};
     if (op === 'grace') {
       if (values.mode === 'until') {
@@ -617,6 +617,10 @@
       if(typeof item.periodEnabled==='boolean')button(actions,item.periodEnabled?'تعطيل فترة مراجعة هذه النسبة':'تفعيل فترة مراجعة هذه النسبة',()=>saveRate(card,{key:item.key,op:'period',periodEnabled:!item.periodEnabled}));
       button(actions,'حفظ / تقصير / تمديد المهلة فقط',() => saveRate(card,ratePayload(item.key,'grace',{mode:mode.value,days:days.value,until:until.value})), 'f99ro107-primary');
       button(actions,'إيقاف هذه النسبة فورًا',() => saveRate(card,ratePayload(item.key,'stop')), 'f99ro107-danger');
+      if(item.stopped===true){
+        button(actions,'رفع الإيقاف دون تأكيد النسبة',() => saveRate(card,ratePayload(item.key,'resume')));
+        card.append(node('p','رفع الإيقاف لا يؤكد النسبة ولا يعدلها أو يعدل صلاحيتها. تفعيل المهلة إجراء منفصل؛ السماح بالاحتساب تحدده السياسة الحالية.','f99ro107-note'));
+      }
       const metadata = node('details'); metadata.append(node('summary','تأكيد أو تحديث صريح — بيانات النسبة')); card.append(metadata);
       metadata.append(node('p','حفظ النسبة أو صلاحيتها يكتب المصدر الأصلي مباشرة ولا يؤكدها تلقائيًا. التأكيد إجراء مستقل للسجل الحالي فقط؛ التاريخ الجديد لا يُحفظ ضمن التأكيد. لن تتغير مبالغ أو حقوق العروض المؤكدة السابقة.'));
       const rateInput=field(metadata,'تعديل النسبة في المصدر الأصلي — حفظ مستقل لا يؤكد النسبة','number',item.rate==null?'':String(item.rate));rateInput.step='any';rateInput.min='0';rateInput.max='30';
@@ -660,6 +664,7 @@
       if(groupUncertain||card.dataset.uncertain==='1')throw Error('راجع النسب المركزية أولاً قبل إعادة أي إجراء ملتبس.');
       const item=lastCatalog.find(x=>x.key===payload.key);if(!item?.source)throw Error('REVIEW_SOURCE_IDENTITY_REQUIRED');
       if(!rateFacts(item,core().now()).valid)throw Error('REVIEW_OWNER_POLICY_INVALID');
+      if(payload.op==='resume'&&item.stopped!==true)throw Error('STALE');
       payload={...payload,expected_revision:item.source.revision,expected_hash:item.source.hash};
       if(payload.op==='write'){if(typeof item.source.config_hash!=='string'||!item.source.config_hash)throw Error('EXACT_NATIVE_CONFIG_HASH_REQUIRED');payload.expected_config_hash=item.source.config_hash;}
       if (busyWrite) return message('انتظر نتيجة الإجراء الحالي؛ لم يرسل إجراء ثانٍ.',true);
@@ -670,7 +675,7 @@
         const response = await call('set',payload), r = response?.data ?? response;
         if (r?.ok !== true) throw Error(r?.reason || 'لم تؤكد المركزية الحفظ؛ لا تفترض نجاحًا محليًا.');
         if (seq !== generation) return;
-        const labels = {write:'أكد الخادم حفظ المصدر الأصلي. لم تؤكد النسبة تلقائياً؛ يلزم تأكيد مستقل بعد التحقق.',period:'أكد الخادم تغيير فترة المراجعة فقط — لم تتغير النسبة التمويلية.',grace:'حُفظت المهلة فقط — لم تؤكد النسبة.',stop:'أكد الخادم إيقاف هذه النسبة فورًا.',confirm:'أكد الخادم التأكيد الصريح.',update:'أكد الخادم تحديث بيانات الصلاحية.'};
+        const labels = {write:'أكد الخادم حفظ المصدر الأصلي. لم تؤكد النسبة تلقائياً؛ يلزم تأكيد مستقل بعد التحقق.',period:'أكد الخادم تغيير فترة المراجعة فقط — لم تتغير النسبة التمويلية.',grace:'حُفظت المهلة فقط — لم تؤكد النسبة.',stop:'أكد الخادم إيقاف هذه النسبة فورًا.',resume:'أكد الخادم رفع الإيقاف فقط؛ لم تؤكد النسبة ولم تتغير النسبة أو صلاحيتها. تفعيل المهلة إجراء منفصل، وأهلية الاحتساب تحددها السياسة الحالية.',confirm:'أكد الخادم التأكيد الصريح.',update:'أكد الخادم تحديث بيانات الصلاحية.'};
         const resultText = labels[payload.op];
         card.dataset.dirty='0';rateDrafts.delete(payload.key);prepared = null; await buildRates(true); await refreshBell(true);
         if (seq === generation) message(resultText + ' لم تتغير الحسبات السابقة. تظهر الحالات المتأثرة في سجل التنبيهات.',false,true);
@@ -759,7 +764,7 @@
       if(reset)host.replaceChildren();
       if(!page.items.length&&reset)host.append(node('p','لا توجد تنبيهات حالات مسجلة.'));
       for(const a of page.items){const card=node('article',null,'f99ro107-card');host.append(card);
-        const kind=a.op??a.kind??a.type??a.reason;const label={update:'تحديث النسبة / الصلاحية',stop:'إيقاف النسبة',expiry:'انتهاء النسبة',expired:'انتهاء النسبة'}[kind]||text(kind);
+        const kind=a.op??a.kind??a.type??a.reason;const label={update:'تحديث النسبة / الصلاحية',stop:'إيقاف النسبة',resume:'رفع الإيقاف دون تأكيد النسبة',expiry:'انتهاء النسبة',expired:'انتهاء النسبة'}[kind]||text(kind);
         card.append(node('h3',label+' — '+text(a.label??a.rate_label??a.bank)));
         kv(card,[['معرّف التنبيه',a.id],['وقت الأثر الموثق',when(a.effective_at??a.at??a.created_at)],['وقت تسجيل التنبيه',when(a.created_at??a.at)],['البنك',a.bank],['سجل النسبة',a.key??a.rate_key],['عدد الحالات المتأثرة',a.affected_count??a.count],['الكود',a.code],['العميل',a.client??a.client_name],['الترتيب المحفوظ',a.rank],['النسبة السابقة',a.old_rate??a.before?.rate],['النسبة الجديدة',a.new_rate??a.after?.rate],['الصلاحية السابقة',when(a.old_expiry??a.before?.expiry)],['الصلاحية الجديدة',when(a.new_expiry??a.after?.expiry)],['نهاية المهلة',when(a.until??a.after?.until)]]);
         if(a.cases||a.snapshots||a.snapshot_ids)evidence(card,'مراجع الحالات / اللقطات المتأثرة',a.cases??a.snapshots??a.snapshot_ids);
