@@ -6148,6 +6148,7 @@ body:has(#page1.active)>.app>.ambient { display:none !important; }
 </style>
 <link rel="stylesheet" href="extensions/fino99_review_owner107.css?v=r107-075981eadf3ff5db">
 <link rel="stylesheet" href="extensions/fino99_review_native107.css?v=r107-193175bba09556ef">
+<link rel="stylesheet" href="./extensions/fino99_home_reviews88.css">
 </head>
 <body>
 <div class="app">
@@ -9004,7 +9005,7 @@ async function finoRpc(fn,args={},timeoutMs=12000){
         'Content-Type':'application/json',
         'Accept':'application/json',
         // Only these existing owner APIs bind the body token to this device on the server.
-        ...((fn==='f99r107_owner_online'||fn==='f99r107_owner_push'||fn==='f99r107_native_personal_cas'||fn==='f99legacy_owner')&&
+        ...((fn==='f99r107_owner_online'||fn==='f99r107_owner_push'||fn==='f99r107_native_personal_cas'||fn==='f99legacy_owner'||fn==='f99v74_owner_feedback'||fn==='f99v74_owner_feedback_moderate'||fn==='f99v74_owner_review_display')&&
           window.F99S12Runtime?.owner?.()===true&&!!finoCentralAdminToken&&
           (fn==='f99r107_owner_online'||fn==='f99r107_owner_push'?args?.p_admin_token:args?.p_token)===finoCentralAdminToken
           ?{'x-f99maint-device-id':finoCentralDeviceId()}:{})
@@ -30509,6 +30510,7 @@ btn.disabled=true;try{const d=await (__f99LegacyWait?.touch(),rpc('f99v74_client
 }finally{__f99LegacyWait?.end();}
 },true)}
 async function openFeedbackOwner(){
+if(window.F99FeedbackOwner88?.isRoot())return window.F99FeedbackOwner88.open();
 /* F99WAIT0736-LEGACY: fino-v74-renewal-js; inert until a named foreground await. */
 const __f99LegacyWait=window.F99ServiceWait?.scope(()=>window.F99ServiceWait.target("#v74-dialog"),'generic');
 try{
@@ -30532,7 +30534,132 @@ try{await (__f99LegacyWait?.touch(),admin('f99v74_owner_feedback_moderate',{p_id
 
 }finally{__f99LegacyWait?.end();}
 }
-let homeReviewsShown=false;async function renderHomeReviews(){if(homeReviewsShown)return;const d=await rpc('f99v74_public_review_display').catch(()=>null);if(!d?.show_reviews)return;const host=$('#page1')||document.body;const keys=products().map(x=>x.key);if(!keys.length)return;const all=[];for(const k of keys.slice(0,12)){const r=await rpc('f99v74_public_reviews',{p_package_key:k,p_limit:5}).catch(()=>null);for(const x of r?.items||[])all.push(x)}if(!all.length)return;const section=E('section',null,'v74-reviews');section.append(E('h3','تقييمات العملاء'));for(const v of all.slice(0,8)){const c=E('blockquote');c.append(E('b','★'.repeat(v.rating||0)+' • '+(v.public_name||'عميل')));c.append(E('p',v.message));section.append(c)}host.append(section);homeReviewsShown=true;}
+/* FINOR88 home only. Inserted in the existing V74 closure; no new feedback path. */
+let homeReviewBusy=false,homeReviewWanted=false,homeReviewVersion=0,homeReviewRequestVersion=-1,homeReviewSignature='',homeReviewSection=null,homeReviewWatch=null;
+const homeReviewHost=()=>{
+ const root=$('#f99l-root.f1402-public[data-f1402-mode="home"]');
+ if(document.hidden||!root||root.hidden||!root.closest('#page1.active')||!root.getClientRects().length)return null;
+ if($('#f99s-modal:not([hidden])'))return null;
+ return $('.f99l-main',root);
+};
+function homeReviewInvalidate(){++homeReviewVersion;homeReviewWanted=false;}
+function homeReviewText(value,max=2000){return typeof value==='string'?value.slice(0,max).trim():'';}
+function homeReviewItems(items){return (Array.isArray(items)?items:[]).slice(0,12).filter(v=>v&&typeof v==='object'&&Number.isInteger(v.rating)&&v.rating>=1&&v.rating<=5).map(v=>({rating:v.rating,message:homeReviewText(v.message),public_name:homeReviewText(v.public_name,100),service:homeReviewText(v.service,150),date:homeReviewText(v.date,100)}));}
+function homeReviewMessage(section,text,entry=false){
+ let note=$('[data-home-review-note]',section);if(!note){note=E('div',null,'v88-review-note');note.dataset.homeReviewNote='';note.setAttribute('role','status');$('.v88-review-cta',section).append(note)}
+ note.replaceChildren(E('p',text));
+ if(entry){const native=$('#f1402-code-open');if(native)button(note,'أدخل الكود',()=>native.click());}
+}
+function homeReviewIdentity(){
+ try{
+  if(window.F99S12Runtime?.owner?.()===true)return null;
+  const e=window.F99SessionSecurity?.entryContext?.();
+  const x=typeof activeAccess!=='undefined'?activeAccess?.record?.centralData||{}:{};
+  const key=String(x?.config?.f99x?.effective_package_key||x?.config?.f99x?.store_package_key||x?.store_package_key||'');
+  return e?.entryToken&&e?.deviceId&&key?{token:e.entryToken,device:e.deviceId,key}:null;
+ }catch{return null;}
+}
+const homeReviewSame=s=>{const n=homeReviewIdentity();return !!n&&n.token===s.token&&n.device===s.device&&n.key===s.key;};
+// Use the current native transport, including all existing S12 identity guards.
+// Only existing read-only status/public reads; never touch/end/complete/consume.
+async function homeReviewRead(name,args={}){
+ const read=window.finoRpc;
+ if(typeof read!=='function')throw Error('READ_TRANSPORT_UNAVAILABLE');
+ const r=await read.call(window,name,args,14000);
+ if(r?.ok!==true||r.data?.ok!==true)throw Error('READ_UNAVAILABLE');
+ return r.data;
+}
+function homeReviewHumanRoute(section,s){
+ homeReviewMessage(section,'تقييم هذه الخدمة يُتاح من مسارها الأصلي بعد اكتمال الموعد. افتح خدمتك الحالية لمتابعة حالة موعدك وخطوة التقييم المتاحة هناك.');
+ const native=window.F99O2OpenForEntry||window.F99O2OpenClient;
+ if(typeof native!=='function')return;
+ const note=$('[data-home-review-note]',section);
+ button(note,'فتح خدمتي',async()=>{
+  if(!homeReviewSame(s))return homeReviewMessage(section,'تغيّرت الجلسة أو الباقة. ارجع إلى خدمتك الحالية ثم حاول مجددًا.');
+  // Verified native signature: (givenEntry, packageKey). Its own guards/routes remain intact.
+  // Only the user's separate choice opens their service. No direct context/read/complete here.
+  try{await native.call(window,{entryToken:s.token,deviceId:s.device},s.key)}
+  catch{if(homeReviewSame(s))homeReviewMessage(section,'تعذر فتح خدمتك الآن. استخدم مدخل الخدمة الأصلي في جلستك الحالية ثم حاول مجددًا.');}
+ });
+}
+async function homeReviewRate(section,btn){
+ if(btn.disabled)return;const s=homeReviewIdentity();
+ if(!s)return homeReviewMessage(section,'بعد استخدام الخدمة، يمكنك التقييم من مسارها الأصلي. أدخل الكود عبر الدخول المعتاد للمتابعة؛ الدخول وحده لا يكفي للتقييم.',true);
+ const valid=()=>section.isConnected&&!!homeReviewHost()&&homeReviewSame(s);
+ btn.disabled=true;
+ try{
+  const args={p_entry_token:s.token,p_device_id:s.device};
+  const status=await homeReviewRead('f99v23_client_status',args);
+  if(!valid())return;
+  if(status.package_key!==s.key)return homeReviewMessage(section,'لم يتأكد تطابق الباقة الحالية. تابع من مسار الخدمة الأصلي ثم حاول مجددًا.');
+  if(Array.isArray(status.allowed_services)&&status.allowed_services.some(k=>['guidance_mortgage','guidance_personal','custom_service'].includes(k)))return homeReviewHumanRoute(section,s);
+  let used=Number.isInteger(status.calculations_used)&&status.calculations_used>0;
+  if(!used){
+   // r65 returns actual meters only for the entry's mortgage package; never meter/consume.
+   const mortgage=await homeReviewRead('f99r65_client_public',args).catch(()=>null);
+   if(!valid())return;
+   used=!!mortgage?.r65&&['ref_used','custom_used'].some(k=>Number.isInteger(mortgage.r65[k])&&mortgage.r65[k]>0);
+  }
+  if(!used)return homeReviewMessage(section,'لم يتأكد استخدام الخدمة في هذه الباقة. تابع مسار خدمتك الأصلي حتى الاستخدام؛ امتلاك الكود أو الدخول وحده لا يتيح التقييم.');
+  const catalog=await homeReviewRead('f99o3_public_catalog');
+  if(!valid())return;
+  const product=(Array.isArray(catalog.products)?catalog.products:[]).find(p=>p?.key===s.key);
+  if(catalog.site?.survey_default_enabled!==true&&product?.settings?.survey_enabled!==true)return homeReviewMessage(section,'الاستبيان غير متاح لهذه الباقة حاليًا. يمكنك متابعة خدمتك من مسارها الأصلي.');
+  if(typeof window.F99O3OpenFeedback!=='function')return homeReviewMessage(section,'نموذج الباقة غير جاهز الآن. تابع مسار الخدمة الأصلي ثم حاول مجددًا.');
+  if(!valid())return;
+  await window.F99O3OpenFeedback();
+  if(!valid())return;
+  if(!document.querySelector('.o3-feedback'))homeReviewMessage(section,'لم يُفتح استبيان الباقة من المسار الحالي. تابع خدمتك من مسارها الأصلي؛ لا يلزم إنهاء الجلسة للتقييم هنا.');
+  else $('[data-home-review-note]',section)?.remove();
+ }catch{if(valid())homeReviewMessage(section,'تعذر التحقق من الاستخدام الآن. لم يتغير شيء في جلستك؛ تابع من مسار الخدمة الأصلي أو حاول مجددًا.');}
+ finally{btn.disabled=false;}
+}
+function homeReviewPaint(host,data){
+ const enabled=data?.show_reviews===true;
+ if(!enabled){document.querySelectorAll('.v74-reviews').forEach(n=>n.remove());homeReviewSection=null;homeReviewSignature='';return;}
+ const items=homeReviewItems(data.items),signature=JSON.stringify(items);
+ let section=homeReviewSection;
+ if(!section?.isConnected){
+  // Reuse the one existing section if present, never leave a duplicate elsewhere.
+  section=$('.v74-reviews')||E('section',null,'v74-reviews');
+  section.classList.add('v74-reviews');section.id='v88-home-reviews';section.setAttribute('aria-labelledby','v88-reviews-title');
+  const title=E('h2','تجارب عملائنا تتحدث عنّا');title.id='v88-reviews-title';
+  const intro=E('p','قبل ما تقرر، تعرّف على تجارب اللي سبقوك.','v88-review-intro');
+  const list=E('div',null,'v88-review-list');const cta=E('div',null,'v88-review-cta');
+  cta.append(E('p','بعد ما تجرب خدماتنا، رأيك يهمنا'));
+  const b=button(cta,'قيّم الآن',()=>void homeReviewRate(section,b),true);b.classList.add('v88-review-rate');
+  section.replaceChildren(title,intro,list,cta);homeReviewSignature='';homeReviewSection=section;
+ }
+ document.querySelectorAll('.v74-reviews').forEach(n=>{if(n!==section)n.remove()});
+ if(signature!==homeReviewSignature){
+  const list=$('.v88-review-list',section),nodes=[];
+  for(const v of items){const card=E('blockquote');const stars=E('span','★'.repeat(v.rating),'v88-review-stars');stars.setAttribute('role','img');stars.setAttribute('aria-label',`${v.rating} من 5`);card.append(stars);
+   if(v.message)card.append(E('p',v.message,'v88-review-message'));
+   if(v.public_name)card.append(E('cite',v.public_name));
+   if(v.service||v.date){const meta=E('div',null,'v88-review-meta');if(v.service)meta.append(E('span',v.service));if(v.date)meta.append(E('span',v.date));card.append(meta)}
+   nodes.push(card);
+  }
+  list.replaceChildren(...nodes);list.hidden=!nodes.length;homeReviewSignature=signature;
+ }
+ const links=$('#f99l-links',host);if(section.parentNode!==host||section.nextElementSibling!==links){if(links)host.insertBefore(section,links);else host.append(section)}
+}
+async function renderHomeReviews(){
+ const host=homeReviewHost();if(!host){homeReviewInvalidate();return;}
+ if(!homeReviewWatch){const root=host.closest('#f99l-root'),page=root.closest('#page1');homeReviewWatch=new MutationObserver(()=>{if(!homeReviewHost())homeReviewInvalidate();else void renderHomeReviews()});homeReviewWatch.observe(root,{attributes:true,attributeFilter:['hidden','data-f1402-mode']});homeReviewWatch.observe(page,{attributes:true,attributeFilter:['class','hidden']});}
+ if(homeReviewBusy){if(homeReviewRequestVersion!==homeReviewVersion)homeReviewWanted=true;return;}
+ const version=homeReviewVersion;homeReviewRequestVersion=version;homeReviewBusy=true;
+ try{
+  const data=await rpc('f99v74_public_reviews',{p_package_key:null,p_limit:12});
+  if(version!==homeReviewVersion||homeReviewHost()!==host)return;
+  homeReviewPaint(host,data);
+ }catch{/* Preserve the last confirmed projection without loading placeholders/flicker. */}
+ finally{homeReviewBusy=false;if(homeReviewWanted){homeReviewWanted=false;if(homeReviewHost())void renderHomeReviews();}}
+}
+window.addEventListener('focus',()=>{if(homeReviewHost()){++homeReviewVersion;void renderHomeReviews()}});
+document.addEventListener('visibilitychange',()=>{++homeReviewVersion;if(homeReviewHost())void renderHomeReviews();else homeReviewWanted=false;});
+function homeReviewInitial(){if(!homeReviewHost())return;document.removeEventListener('f1402-public-snapshot',homeReviewInitial);void renderHomeReviews();}
+document.addEventListener('f1402-public-snapshot',homeReviewInitial);
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>requestAnimationFrame(homeReviewInitial),{once:true});else requestAnimationFrame(homeReviewInitial);
 function boot(){const hub=$('#ownerHub .owner-grid');if(hub&&!$('#v74-owner-entry')){const b=E('button','عروض تجديد الأكواد','owner-tile primary');b.id='v74-owner-entry';b.type='button';b.onclick=()=>void openRenewOwner();hub.prepend(b);const f=E('button','التقييمات والملاحظات','owner-tile');f.type='button';f.id='v74-feedback-entry';f.onclick=()=>void openFeedbackOwner();hub.prepend(f)}
 const bar=$('#f73-owner-shortcuts .f73-owner-quick');if(bar&&!$('#v74-quick-entry')){const b=button(bar,'↻ عروض التجديد',()=>void openRenewOwner(),true);b.id='v74-quick-entry';const f=button(bar,'★ التقييمات',()=>void openFeedbackOwner());f.id='v74-quick-feedback'}
 const editor=$('#f99s-owner');if(owner()&&editor&&!$('#v74-inline-package-renew')){
@@ -31965,7 +32092,7 @@ function check(host,label,v=false){let l=E('label','o3-switch');let n=E('input')
 function box(host,title,note=''){const b=E('section','o3-box');b.append(E('h3','',title));if(note)b.append(E('p','o3-muted',note));host.append(b);return b;}
 function status(t,bad){if(msg){msg.textContent=t||'';msg.className=bad?'o3-status o3-error':'o3-status'}}
 function mount(){if(ownerPanel)return;ownerPanel=E('div','o3-overlay');ownerPanel.id='f99o3-overlay';ownerPanel.hidden=true;const panel=E('main','o3-shell');ownerPanel.append(panel);const h=E('header','o3-header');h.append(E('div','', 'FINO99 | إدارة المتجر والخدمات'));button(h,'إغلاق',()=>{ownerPanel.hidden=true});panel.append(h);msg=E('div','o3-status');msg.setAttribute('role','status');panel.append(msg);ownerContent=E('div','o3-body');panel.append(ownerContent);document.body.append(ownerPanel)}
-function nav(){let r=E('nav','o3-menu');ownerContent.append(r);button(r,'مظهر المتجر',()=>renderProducts(),true);button(r,'المواعيد والإرشادات',()=>{ownerPanel.hidden=true;window.F99O2OpenAdmin?.()});button(r,'تجديد الحاسبات',()=>{ownerPanel.hidden=true;window.FINO99V76?.ownerHome?.()});button(r,'التقييمات والملاحظات',()=>renderReviews());button(r,'مسودة باقة جديدة',()=>renderNewProduct());}
+function nav(){let r=E('nav','o3-menu');ownerContent.append(r);button(r,'مظهر المتجر',()=>renderProducts(),true);button(r,'المواعيد والإرشادات',()=>{ownerPanel.hidden=true;window.F99O2OpenAdmin?.()});button(r,'تجديد الحاسبات',()=>{ownerPanel.hidden=true;window.FINO99V76?.ownerHome?.()});button(r,window.F99FeedbackOwner88?.isRoot()?'إدارة التقييمات':'التقييمات والملاحظات',()=>renderReviews());button(r,'مسودة باقة جديدة',()=>renderNewProduct());}
 async function refresh(){
 /* F99WAIT0736-LEGACY: f99o3-module; inert until a named foreground await. */
 const __f99LegacyWait=window.F99ServiceWait?.scope(()=>window.F99ServiceWait.target("#f99o3-overlay,.o3-overlay"),'generic');
@@ -32002,7 +32129,7 @@ try{status('جار حفظ إعدادات الباقة...');const payload={shape:
 button(foot,'فتح محرر الباقة الأصلي',()=>{ownerPanel.hidden=true;if(typeof window.F99SOpenOwner==='function')window.F99SOpenOwner(sel.value);else alert('لم يفتح محرر الباقات؛ افتح المتجر من لوحة المالك.');});
 button(foot,'تخصيص الأكواد والمواعيد',()=>{ownerPanel.hidden=true;if(sel.value.startsWith('f99o2-'))window.F99O2OpenAdmin?.();else window.FINO99V76?.ownerPackage?.(sel.value)});
 }sel.onchange=updateFields;updateFields();}
-function renderReviews(){ownerContent.replaceChildren();nav();let b=box(ownerContent,'تقييمات واستبيانات العملاء','الآراء خاصة بالمالك افتراضيًا. النشر العام يحتاج موافقة العميل واعتماد المالك معًا.');let items=ownerData?.responses||[];b.append(E('p','o3-muted',`عدد الردود المعروضة: ${items.length}`));if(!items.length){b.append(E('p','','ما وصل استبيان للنسخة الجديدة حتى الآن.'));return}
+function renderReviews(){if(window.F99FeedbackOwner88?.isRoot()){ownerPanel.hidden=true;return window.F99FeedbackOwner88.open({onClose:()=>{if(isOwner())ownerPanel.hidden=false}})}ownerContent.replaceChildren();nav();let b=box(ownerContent,'تقييمات واستبيانات العملاء','الآراء خاصة بالمالك افتراضيًا. النشر العام يحتاج موافقة العميل واعتماد المالك معًا.');let items=ownerData?.responses||[];b.append(E('p','o3-muted',`عدد الردود المعروضة: ${items.length}`));if(!items.length){b.append(E('p','','ما وصل استبيان للنسخة الجديدة حتى الآن.'));return}
 for(let it of items){let c=box(b,`${it.score} من 5 ★ — ${it.public_name||'اسم غير منشور'}`,`الباقة: ${it.product_key} • الكود: ${it.code} • ${riyadhDate(it.created_at)}`);c.append(E('p','',it.comment||'بدون تعليق'));c.append(E('p','o3-muted',Object.entries(it.answers||{}).map(([k,v])=>`${k}: ${v}`).join(' • ')));let actions=E('div','o3-actions');c.append(actions);button(actions,'اعتماد العرض العام',()=>moderate(it,'approved'));button(actions,'إخفاء',()=>moderate(it,'hidden'));c.append(E('p','o3-muted',it.allow_public?'وافق العميل على النشر العلني.':'العميل لم يوافق على النشر؛ لا يمكن إظهار التعليق للعموم.'));}}
 async function moderate(item,action){
 /* F99WAIT0736-LEGACY: f99o3-module; inert until a named foreground await. */
@@ -33561,5 +33688,8 @@ if(d.readyState==='loading')d.addEventListener('DOMContentLoaded',mount,{once:tr
 
 (()=>{'use strict';const b=document.getElementById('f99l-start');if(!b)return;const label=()=>{if(b.textContent.trim()==='التسوق'||b.textContent.trim()==='استعرض الباقات'){const full=document.createElement('span'),short=document.createElement('span');full.className='f1448-packages-full';full.textContent='استعرض الباقات واختر ما يناسبك';short.className='f1448-packages-short';short.textContent='استعرض الباقات';b.replaceChildren(full,short)}};label();new MutationObserver(label).observe(b,{childList:true,characterData:true,subtree:true});})();
 </script>
+<!-- Owner88: original owner feedback entries, root-only unified panel. -->
+<link rel="stylesheet" href="./extensions/fino99_feedback_owner88.css?v=owner88-1">
+<script src="./extensions/fino99_feedback_owner88.js?v=owner88-1"></script>
 </body>
 </html>
