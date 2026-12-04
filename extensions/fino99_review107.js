@@ -77,7 +77,7 @@
    if(['confirm','update'].includes(data.op)){if(data.rate===undefined)data.rate=row.rate;}
    else if(data.op!=='write'){delete data.rate;delete data.expiry;}
   }
-  const online=['catalog','version','set'].includes(action);
+  const online=['catalog','version','set','directory','preview','apply'].includes(action);
   const out=await remote(online?'f99r107_owner_online':'f99r107_owner',online?{p_admin_token:token,p_action:action,p_data:data}:{p_token:token,p_action:action,p_data:data});
   if(!rt.owner()||rt.ownerToken()!==token)throw fail('OWNER_SESSION_CHANGED');
   if(action==='version'){
@@ -85,7 +85,12 @@
    if(out.revision===ownerRevision&&activeAudience===audience().key){clock=Date.parse(out.server_time);startTick=monotonic();}
   }
   if(action==='set'){invalidate();changed([data.key]);}
+  if(action==='apply'){invalidate();changed([]);}
   if(action==='list'||action==='alerts'||action==='history'){const rows=out.items||out.rows;if(!Array.isArray(rows))throw fail('REVIEW_LIST_INVALID');return {...out,items:rows,rows,more:out.more===true||out.next_offset!=null};}return out;
+ }
+ function group(action,data={}){
+  if(!['directory','preview','apply'].includes(action))return Promise.reject(fail('REVIEW_GROUP_ACTION_INVALID'));
+  return owner(action,data);
  }
  if(typeof w.addEventListener==='function')w.addEventListener('f99r107:rates-changed',invalidate);
  if(typeof w.addEventListener==='function')w.addEventListener('f99m-config-confirmed',()=>{let a;try{a=audience();}catch(_){return;}if(a.kind==='owner'){invalidate();changed([],'native');}});
@@ -174,5 +179,5 @@
   const p=clientCall(h,'open',{snapshot_id:h.confirmed.snapshot_id,rank});h.opened.set(rank,p);p.catch(()=>h.opened.delete(rank));return p;
  }
  function now(){try{if(Number.isFinite(clock)&&activeAudience===audience().key)return clock+(monotonic()-startTick);}catch(_){}return NaN;}
- w.F99Review107=Object.freeze({version:'R107-owner-online',now,revision,invalidate,prepare,evaluate,register,provider,refreshCatalog,catalog,owner,stage,payload,bind,record,open});
+ w.F99Review107=Object.freeze({version:'R107-owner-group-review',now,revision,invalidate,prepare,evaluate,register,provider,refreshCatalog,catalog,owner,group,stage,payload,bind,record,open});
 })(window);

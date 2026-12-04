@@ -26,7 +26,10 @@
     REVIEW_SOURCE_IDENTITY_REQUIRED:'هوية المصدر المركزية غير مكتملة؛ منع الحفظ.',
     REVISION_CONFLICT:'تغير المصدر الأصلي؛ لم يُحفظ هذا الإجراء. احتُفظ بالمسودة.',
     USE_NATIVE_WRITE_AND_EXPLICIT_CONFIRM:'يجب حفظ بيانات المصدر ثم تأكيدها صراحة في إجراء مستقل.',
-    REVIEW_DRAFT_STALE:'تغير هذا السجل أثناء تحريره؛ راجع القيم الحالية وأعد التحقق الصريح قبل الحفظ.'
+    REVIEW_DRAFT_STALE:'تغير هذا السجل أثناء تحريره؛ راجع القيم الحالية وأعد التحقق الصريح قبل الحفظ.',
+    REVIEW_DIRECTORY_INVALID:'تعذر التحقق من دليل الجهات المركزي؛ لم تُستخدم قائمة بديلة.',
+    REVIEW_GROUP_PREVIEW_INVALID:'لم تؤكد المركزية عدد الشرائح ورمز المعاينة؛ لم ينفذ الإجراء.',
+    REVIEW_GROUP_APPLY_INVALID:'لم تؤكد المركزية تنفيذ الإجراء الجماعي؛ أعد القراءة قبل المحاولة.'
   };
   function digits(v) {
     return String(v ?? '').replace(/[٠-٩]/g, c => String('٠١٢٣٤٥٦٧٨٩'.indexOf(c)))
@@ -179,6 +182,7 @@
   function dayKey(n) { return Number.isFinite(n) ? new Date(n+10800000).toISOString().slice(0,10) : ''; }
   function rateFacts(item, now) {
     const start=zoned(item.review_start), end=zoned(item.grace_until);
+    const override=item.reviewOverride===true;
     const period=typeof item.periodEnabled==='boolean' ? item.periodEnabled : null;
     const valid=Number.isFinite(now)&&Number.isFinite(start)&&Number.isFinite(end)&&end>=start&&period!==null&&typeof item.confirmed==='boolean'&&typeof item.enabled==='boolean'&&typeof item.stopped==='boolean'&&['active','future','review','stopped'].includes(item.status)&&(!item.confirmed||Number.isFinite(zoned(item.confirmedAt)));
     const expiry=item.effectiveExpiry ?? item.expiry;
@@ -187,23 +191,69 @@
     let state=valid?item.status:'unverified';
     if(valid&&item.enabled&&!item.stopped&&state!=='stopped'){
       const future=state==='future'&&(!item.starts_on||now<Date.parse(item.starts_on+'T00:00:00+03:00'));
-      if(!future)state=item.verificationRequired&&now<start?'stopped':now<start?'active':(!period||Date.parse(item.periodClosedCycle)===start||now>=end)?'stopped':'review';
+      if(!future)state=item.verificationRequired&&now<start?'stopped':now<start?'active':(!period||(!override&&Date.parse(item.periodClosedCycle)===start)||now>=end)?'stopped':'review';
     }
+    // An override is review metadata only; it never defeats a stopped/disabled source.
+    if(valid&&(!item.enabled||item.stopped))state='stopped';
     const review=valid&&period&&pending&&state==='review';
-    const expired=valid&&period&&pending&&now>=end&&item.enabled!==false&&!item.stopped;
+    const expired=valid&&period&&pending&&Number.isFinite(end)&&now>=end&&item.enabled&&!item.stopped;
     const offerNear=valid&&Number.isFinite(expiryEnd)&&expiryEnd>now&&expiryEnd-now<=NEAR;
-    const graceNear=review&&end>now&&end-now<=NEAR;
-    const local=dayKey(now), last=dayKey(end-1);
+    const graceNear=review&&Number.isFinite(end)&&end>now&&end-now<=NEAR;
+    const local=dayKey(now), last=Number.isFinite(end)?dayKey(end-1):'';
     const tomorrow=review&&local.slice(8)==='09'&&last===dayKey(Date.parse(local+'T00:00:00+03:00')+DAY)&&last.slice(8)==='10';
     const special=valid&&Number.isFinite(expiryEnd)&&expiryEnd>now&&dayKey(expiryEnd-1).slice(0,7)===local.slice(0,7)&&new Date(expiryEnd+10800000).getUTCDate()!==1;
     return {valid,state,pending,review,expired,offerNear,graceNear,tomorrow,special,undated:expiry==null,updated:valid&&item.confirmed&&!pending,start,end,expiryEnd};
+  }
+  const financeName = product => product==='personal'?'التمويل الشخصي':'التمويل العقاري';
+  function groupKey(bankId,product){return JSON.stringify([bankId,product]);}
+  function unlinkedReference(item) {
+    return item?.bankId==='' && item.product==='mortgage' && item.source_kind==='re42-reference' &&
+      item.owner_only_reference===true && item.client_visible===false && item.enabled===false;
+  }
+  function directoryGroups(raw,catalog) {
+    const r=raw?.ok===true&&raw.data?raw.data:raw;
+    if(raw?.ok===false||r?.ok!==true||!Array.isArray(r?.items)||!Array.isArray(catalog))throw Error('REVIEW_DIRECTORY_INVALID');
+    const map=new Map();
+    for(const item of r.items){
+      if(typeof item?.bankId!=='string'||!item.bankId.trim()||typeof item.bank!=='string'||!item.bank.trim()||!['personal','mortgage'].includes(item.product))throw Error('REVIEW_DIRECTORY_INVALID');
+      const key=groupKey(item.bankId,item.product);
+      if(map.has(key)){if(map.get(key).bank!==item.bank)throw Error('REVIEW_DIRECTORY_INVALID');continue;}
+      map.set(key,{bankId:item.bankId,bank:item.bank,product:item.product,rows:[]});
+    }
+    for(const item of catalog){
+      if(typeof item?.key!=='string'||!item.key)throw Error('REVIEW_DIRECTORY_INVALID');
+      // SQL owner catalog explicitly retains native owner-only references without a bank.
+      // They are individual records, never a synthetic directory/bulk-action scope.
+      if(unlinkedReference(item))continue;
+      const group=map.get(groupKey(item?.bankId,item?.product));
+      if(!group||typeof item?.key!=='string'||!item.key)throw Error('REVIEW_DIRECTORY_INVALID');
+      group.rows.push(item);
+    }
+    return Array.from(map.values());
+  }
+  function groupPayload(bankId,product,op,values={}) {
+    if(typeof bankId!=='string'||!bankId.trim()||!['personal','mortgage'].includes(product)||!['confirm','reopen'].includes(op))throw Error('INVALID_ACTION');
+    const p={bankId,product,op};
+    if(op==='reopen'){
+      if(!['days','date'].includes(values.mode))throw Error('INVALID_ACTION');p.mode=values.mode;
+      if(p.mode==='days'){const raw=digits(values.days).trim();if(!/^\d+$/.test(raw)||!Number.isSafeInteger(Number(raw))||Number(raw)<=0)throw Error('INVALID_DAYS');p.days=Number(raw);}
+      else if(p.mode==='date')p.until=saudiDay(values.until);
+    }
+    return p;
+  }
+  function groupResult(raw,preview=false){
+    const r=raw?.ok===true&&raw.data?raw.data:raw;
+    const signed=r?.token;
+    const tokenValid=signed&&typeof signed==='object'&&!Array.isArray(signed)&&Object.keys(signed).length===2&&signed.body&&typeof signed.body==='object'&&!Array.isArray(signed.body)&&Object.keys(signed.body).length>0&&typeof signed.signature==='string'&&signed.signature.trim();
+    if(raw?.ok===false||r?.ok===false||!Number.isSafeInteger(r?.count)||r.count<0||(preview&&!tokenValid))throw Error(r?.reason||raw?.reason||(preview?'REVIEW_GROUP_PREVIEW_INVALID':'REVIEW_GROUP_APPLY_INVALID'));
+    return r;
   }
   const buyoutLabel = 'شراء مديونية التمويل الشخصي';
   function reviewProductName(value) { return value === 'personal' || value === 'fino99-bronze-buyout-20261107' || value === 'التمويل الشخصي' ? buyoutLabel : value; }
   function rateMatches(item, facts, filters={}) {
     const q=normalize(filters.query||'');
     if(filters.keys?.length&&!filters.keys.includes(item.key))return false;
-    if(filters.bank&&String(item.bank)!==filters.bank)return false;
+    if(filters.bank&&String(item.bankId)!==filters.bank)return false;
     if(filters.pkg&&String(item.packageKey)!==filters.pkg)return false;
     if(filters.product&&item.product!==filters.product)return false;
     if(q&&!normalize([item.key,item.label,item.bank,item.packageKey,reviewProductName(item.packageKey),item.segment,item.product].join(' ')).includes(q))return false;
@@ -223,12 +273,13 @@
   function install(w) {
     const d = w.document;
     let layer = null, panel = null, status = null, view = '', mountedToken = '', generation = 0, oldFocus = null;
-    let prepared = null, preparedToken = '', registeredDesktop = null, bellCount = null, bellBusy = false, bellAt = 0, started = false;
+    let prepared = null, preparedToken = '', preparedPending=false, preparedAt=0, registeredDesktop = null, bellCount = null, bellBusy = false, bellAt = 0, started = false;
     let rows = [], selected = new Map(), filters = {}, nextOffset = null, resultSerial = 0, rateSerial = 0, alertSerial = 0;
     let printFrame = null, busyWrite = false, controls = {}, resultHost, summary, nextButton, selectedCount;
     const entryNodes = new Set(), rateDrafts = new Map();
-    let rateFilters={}, rateRender=null, onlineTimer=null, onlineBusy=false, onlineToken='', pulsePending=false, syncTimer=null, syncBusy=false, syncAgain=false;
-    let lastCatalog=[], noticesHost=null, failedRead=false, ownerChannel=null, channelToken='', seenNonces=new Set();
+    let rateFilters={}, rateRender=null, groupUncertain=false, onlineTimer=null, onlineBusy=false, onlineToken='', pulsePending=false, syncTimer=null, syncBusy=false, syncAgain=false;
+    let statusTimer=null, directoryAt=0, directoryRevision=null;
+    let lastCatalog=[], lastDirectory=null, directorySerial=0, groupDrafts=new Map(), noticesHost=null, failedRead=false, ownerChannel=null, channelToken='', seenNonces=new Set();
     function closeChannel(){ownerChannel?.close();ownerChannel=null;channelToken='';seenNonces.clear();}
     function channel(){
       if(!owner()){closeChannel();return;}const t=token();if(ownerChannel&&channelToken===t)return;closeChannel();
@@ -241,7 +292,7 @@
     }
     function broadcast(ev){channel();if(!ownerChannel||ev?.detail?.origin==='broadcast')return;const nonce=w.crypto.randomUUID();seenNonces.add(nonce);ownerChannel.postMessage({type:'invalidate',nonce});}
 
-    function fingerprint(item){return JSON.stringify([item.source?.revision,item.source?.hash,item.source?.config_hash,item.scope,item.periodEnabled,item.confirmedAt,item.review_start,item.grace_until,item.stopped]);}
+    function fingerprint(item){return JSON.stringify([item.source?.revision,item.source?.hash,item.source?.config_hash,item.scope,item.periodEnabled,item.periodClosedCycle,item.confirmed,item.confirmedAt,item.review_start,item.grace_until,item.reviewOverride,item.enabled,item.stopped,item.status,item.effectiveExpiry]);}
     function captureDrafts(){
       if(view!=='rates'||!panel)return;
       for(const card of panel.querySelectorAll('[data-rate-key]')){
@@ -262,17 +313,25 @@
     }
     function isDashboard(){return owner()&&!d.hidden&&d.getElementById('ownerHub')?.classList.contains('active');}
     function stopOnline(){if(onlineTimer!=null)w.clearTimeout(onlineTimer);onlineTimer=null;onlineToken='';if(syncTimer!=null)w.clearTimeout(syncTimer);syncTimer=null;}
-    async function pollOnline(){
+    async function pollOnline(freshDirectory=false){
       onlineTimer=null;if(!isDashboard()){stopOnline();return;}const t=token();if(onlineBusy)return;
       onlineBusy=true;onlineToken=t;
       try{
-        const c=core();if(!Number.isFinite(c.now()))await c.prepare();check(t);
+        const c=core();if(!Number.isFinite(c.now()))await ready(t);check(t);
         const previous=c.revision(),version=await c.owner('version',{});check(t);
         if(version.revision!==previous){c.invalidate();w.dispatchEvent(new w.CustomEvent('f99r107:rates-changed',{detail:{origin:'realtime',revision:version.revision}}));}
-        else {lastCatalog=c.catalog();paintNotices();if(view==='rates'&&!busyWrite)rateRender?.();}
+        else {
+          // The catalog revision need not change when native registration adds an empty lender.
+          // Reuse this one visibility-scoped loop; never refetch the catalog on an unchanged revision.
+          const nativeRevision=version.directoryRevision;
+          if(nativeRevision!=null&&(typeof nativeRevision!=='string'||!nativeRevision.trim()))throw Error('REVIEW_DIRECTORY_INVALID');
+          const directoryChanged=nativeRevision!=null?nativeRevision!==directoryRevision:freshDirectory||Date.now()-directoryAt>=4500;
+          if(!busyWrite&&!syncBusy&&directoryChanged)await readDirectory(c,t);
+          lastCatalog=c.catalog();paintNotices();if(view==='rates'&&!busyWrite&&!syncBusy&&lastDirectory)rateRender?.(lastCatalog);
+        }
         if(version.revision===previous&&(!noticesHost||failedRead)){lastCatalog=c.catalog();paintNotices();}
       }catch(e){if(owner()&&token()===t){failedRead=true;paintNoticeError(e);}}
-      finally{onlineBusy=false;if(isDashboard()&&token()===t){const delay=pulsePending?0:5000;pulsePending=false;onlineTimer=w.setTimeout(pollOnline,delay);}}
+      finally{onlineBusy=false;if(isDashboard()&&token()===t){const fresh=pulsePending,delay=fresh?0:5000;pulsePending=false;onlineTimer=w.setTimeout(()=>pollOnline(fresh),delay);}}
     }
     function startOnline(){if(!isDashboard()||onlineBusy||onlineTimer!=null)return;void pollOnline();}
     function noticeMount(){
@@ -301,7 +360,7 @@
       }catch(e){if(owner()&&token()===t){failedRead=true;paintNoticeError(e);if(view==='rates'){for(const b of panel?.querySelectorAll('[data-rate-key] button')||[])b.disabled=true;}error(e);}}
       finally{syncBusy=false;if(syncAgain&&!busyWrite){syncAgain=false;queueSync();}}
     }
-    function queueSync(){if(!owner())return;captureDrafts();prepared=null;if(syncTimer==null)syncTimer=w.setTimeout(syncRates,60);}
+    function queueSync(){if(!owner())return;captureDrafts();prepared=null;lastDirectory=null;directorySerial++;if(syncTimer==null)syncTimer=w.setTimeout(syncRates,60);}
 
     function owner() {
       try {
@@ -317,23 +376,36 @@
       if (!c || !['now','revision','invalidate','refreshCatalog','prepare','catalog','evaluate','owner'].every(k => typeof c[k] === 'function')) throw Error('CORE_NOT_READY');
       return c;
     }
+    async function readDirectory(c,t) {
+      if(typeof c.group!=='function')throw Error('CORE_NOT_READY');
+      const serial=++directorySerial;const raw=await c.group('directory',{});check(t);
+      if(serial!==directorySerial)throw Error('REVIEW_POLICY_CHANGED');
+      directoryGroups(raw,c.catalog());const r=raw?.ok===true&&raw.data?raw.data:raw;
+      if(r.directoryRevision!=null&&(typeof r.directoryRevision!=='string'||!r.directoryRevision.trim()))throw Error('REVIEW_DIRECTORY_INVALID');
+      lastDirectory=raw;directoryRevision=r.directoryRevision??null;directoryAt=Date.now();return raw;
+    }
     async function ready(t) {
       if (!prepared || preparedToken !== t) {
-        preparedToken = t;
+        preparedToken = t;preparedPending=true;
         const c = core();
-        prepared = Promise.resolve().then(() => c.prepare()).then(r => {
-          check(t); if (r?.ok === false) throw Error(r.reason || 'CORE_NOT_READY'); return c;
+        prepared = Promise.resolve().then(() => c.prepare()).then(async r => {
+          check(t); if (r?.ok === false) throw Error(r.reason || 'CORE_NOT_READY'); await readDirectory(c,t);preparedAt=Date.now();return c;
         });
       }
-      try { const c = await prepared; check(t); return c; }
-      catch (e) { if (preparedToken === t) { prepared = null; preparedToken = ''; } throw e; }
+      try { const c = await prepared; check(t);preparedPending=false;return c; }
+      catch (e) { if (preparedToken === t) { prepared = null; preparedToken = '';preparedPending=false;preparedAt=0; } throw e; }
     }
     async function call(action, payload) {
       const t = fence(), c = await ready(t); check(t);
       const r = await c.owner(action, payload); check(t); return r;
     }
     function node(tag, value, cls) { const n = d.createElement(tag); if (value != null) n.textContent = String(value); if (cls) n.className = cls; return n; }
-    function message(value, error = false) { if (status?.isConnected) { status.textContent = value; status.dataset.error = String(error); } }
+    function message(value, error = false, transient = false) {
+      if(statusTimer!=null)w.clearTimeout(statusTimer);statusTimer=null;
+      if (!status?.isConnected)return;
+      status.textContent=value;status.dataset.error=String(error);status.hidden=!value;
+      if(transient){const target=status,seq=generation;statusTimer=w.setTimeout(()=>{statusTimer=null;if(seq===generation&&status===target&&target.isConnected){target.textContent='';target.hidden=true;}},8000);}
+    }
     function error(e) { if (e?.message === 'OWNER_SESSION_CHANGED' || e?.message === 'OWNER_REQUIRED') return close(); message(REASONS[e?.message] || ('تعذرت العملية: ' + String(e?.message || e)), true); }
     function button(host, label, run, cls = '') {
       const b = node('button', label, 'f99od13-button f81-btn f99ro107-button ' + cls); b.type = 'button';
@@ -361,13 +433,13 @@
     }
     function evidence(host, title, value) { const details = node('details'); details.append(node('summary', title), node('pre', text(value))); host.append(details); }
     function close() {
-      captureDrafts();rateRender=null;generation++; resultSerial++; rateSerial++; alertSerial++;
+      captureDrafts();if(statusTimer!=null)w.clearTimeout(statusTimer);statusTimer=null;rateRender=null;generation++; resultSerial++; rateSerial++; alertSerial++;
       layer?.remove(); layer = panel = status = null; view = ''; mountedToken = ''; rows = []; selected.clear(); filters = {}; controls = {};
       printFrame?.remove(); printFrame = null;
       if (owner() && oldFocus?.isConnected) oldFocus.focus?.({preventScroll:true}); oldFocus = null;
     }
     function resetSession() {
-      stopOnline();closeChannel();rateDrafts.clear();lastCatalog=[];noticesHost?.remove();noticesHost=null;close();rateDrafts.clear(); prepared = null; preparedToken = ''; bellCount = null; bellAt = 0;
+      stopOnline();closeChannel();rateDrafts.clear();groupDrafts.clear();groupUncertain=false;lastDirectory=null;directorySerial++;lastCatalog=[];noticesHost?.remove();noticesHost=null;close();rateDrafts.clear(); prepared = null; preparedToken = ''; bellCount = null; bellAt = 0;
       for (const entry of entryNodes) entry.remove(); entryNodes.clear();
     }
     function trap(ev) {
@@ -399,7 +471,9 @@
     async function open(which = 'rates', preset = null) {
       const seq = shell(which), t = mountedToken;
       try {
-        prepared = null;
+        // A dashboard startup and immediate panel open share the same central read.
+        // Older reads or invalidated authority still require a fresh catalog/directory.
+        if(preparedToken!==t||!preparedPending&&(Date.now()-preparedAt>=4500||!Number.isFinite(core().now())))prepared=null;
         await ready(t); if (seq !== generation) return;
         if (which !== 'alerts') void refreshBell(true);
         if (which === 'snapshots') { buildSnapshots(preset); await loadSnapshots(true); }
@@ -409,49 +483,116 @@
     }
     async function readCatalog(force=false) {
       const t=fence(),c=core();
-      if(force){prepared=null;await c.refreshCatalog();prepared=Promise.resolve(c);preparedToken=t;}
+      if(force){prepared=null;await c.refreshCatalog();check(t);await readDirectory(c,t);prepared=Promise.resolve(c);preparedToken=t;}
       else await ready(t);check(t);
       const catalog=c.catalog();check(t);
       if(!Array.isArray(catalog)||catalog.some(x=>!x?.key))throw Error('INVALID_PAGE');
-      lastCatalog=catalog;paintNotices();return {c,catalog,t};
+      const groups=directoryGroups(lastDirectory,catalog);if(force)groupUncertain=false;lastCatalog=catalog;paintNotices();return {c,catalog,t,groups};
     }
     async function buildRates(force=true) {
       captureDrafts();const serial=++rateSerial,seq=generation;
-      let {c,catalog,t}=await readCatalog(force);
+      let {c,catalog,t,groups}=await readCatalog(force);
       if(serial!==rateSerial||seq!==generation)return;
       if(rateRender){rateRender(catalog);return;}
       panel.replaceChildren();const tools=node('div',null,'f99ro107-filters');panel.append(tools);
       const query=field(tools,'بحث في السجل / البنك / المنتج / الشريحة','search',rateFilters.query||'');
       const bank=field(tools,'البنك / جهة التمويل','select'),pkg=field(tools,'المنتج','select'),product=field(tools,'نوع التمويل','select'),state=field(tools,'حالة النسبة','select');
-      options(bank,[...new Set(catalog.map(x=>String(x.bank||'')).filter(Boolean))].map(x=>[x,x]),'كل الجهات');
+      const bankOptions=()=>Array.from(new Map(groups.map(x=>[x.bankId,x.bank])),([id,name])=>[id,name+' — '+id]);
+      options(bank,bankOptions(),'كل الجهات');
       options(pkg,[...new Set(catalog.map(x=>String(x.packageKey||'')).filter(Boolean))].map(x=>[x,reviewProductName(x)]),'كل المنتجات');
-      options(product,[['personal',buyoutLabel],['mortgage','التمويل العقاري']],'كل أنواع التمويل');
+      options(product,[['personal',financeName('personal')],['mortgage',financeName('mortgage')]],'كل أنواع التمويل');
       options(state,[['updated','المحدثة والمؤكدة'],['review','تحت المراجعة'],['near','اقترب انتهاء العرض'],['undated','غير مرتبطة بتاريخ انتهاء'],['pending','تحت المراجعة وغير مؤكدة'],['graceNear','اقترب انتهاء فترة المراجعة'],['expired','انتهت فترة المراجعة دون اعتماد'],['special','انتهاء خاص خلال الشهر'],['tomorrow','تنتهي فترة المراجعة غداً — اليوم العاشر']],'كل الحالات');
       bank.value=rateFilters.bank||'';pkg.value=rateFilters.pkg||'';product.value=rateFilters.product||'';state.value=rateFilters.state||'';
-      button(tools,'إعادة قراءة الكتالوج',()=>buildRates(true));
+      button(tools,'إعادة قراءة الكتالوج',async()=>{message('جاري إعادة القراءة من المركزية…');await buildRates(true);message('تم تحديث الكتالوج ودليل الجهات من المركزية.',false,true);});
       if(rateFilters.keys?.length)button(tools,'إلغاء حصر مفاتيح التنبيه',()=>{delete rateFilters.keys;state.value='';return render();});
-      const count=node('p',null,'f99ro107-note'),host=node('section',null,'f99ro107-rates');panel.append(count,host);
+      const count=node('p',null,'f99ro107-note'),host=node('section',null,'f99ro107-rates');host.dataset.groupDirectory='1';panel.append(count,host);
       const render=(incoming=null)=>{
-       if(Array.isArray(incoming)){catalog=incoming;options(bank,[...new Set(catalog.map(x=>String(x.bank||'')).filter(Boolean))].map(x=>[x,x]),'كل الجهات');options(pkg,[...new Set(catalog.map(x=>String(x.packageKey||'')).filter(Boolean))].map(x=>[x,reviewProductName(x)]),'كل المنتجات');}
+       if(Array.isArray(incoming)){catalog=incoming;groups=directoryGroups(lastDirectory,catalog);options(bank,bankOptions(),'كل الجهات');options(pkg,[...new Set(catalog.map(x=>String(x.packageKey||'')).filter(Boolean))].map(x=>[x,reviewProductName(x)]),'كل المنتجات');}
        if(!owner())return resetSession();check(t);captureDrafts();
        rateFilters={...rateFilters,query:query.value,bank:bank.value,pkg:pkg.value,product:product.value,state:state.value};
-       const now=c.now(),matching=catalog.filter(x=>rateMatches(x,rateFacts(x,now),rateFilters));
-       if(!Number.isFinite(now))throw Error('REVIEW_OWNER_POLICY_INVALID');
-       const existing=new Map(Array.from(host.querySelectorAll('[data-rate-key]'),n=>[n.dataset.rateKey,n]));
+       const now=c.now();if(!Number.isFinite(now))throw Error('REVIEW_OWNER_POLICY_INVALID');
        const focus=d.activeElement, focusCard=focus?.closest?.('[data-rate-key]'),focusIndex=focusCard?Array.from(focusCard.querySelectorAll('input,select,button')).indexOf(focus):-1;
        const selection=focus?.selectionStart,selectionEnd=focus?.selectionEnd,scroll=layer.scrollTop;
-       const wanted=new Set(matching.map(x=>x.key));for(const n of Array.from(host.children))if(!wanted.has(n.dataset.rateKey))n.remove();
-       count.textContent=matching.length+' من '+catalog.length+' سجل نسبة — البيانات المركزية الكاملة؛ وقت الخادم: '+when(new Date(now).toISOString());
-       for(const item of matching){const old=existing.get(item.key);
-        if(old&&old.dataset.fingerprint===fingerprint(item)&&old.dataset.rateState===rateFacts(item,now).state&&old.dataset.uncertain!=='1'){continue;}
-        renderRate(host,item,{...item,state:rateFacts(item,now).state});const next=host.lastElementChild;restoreDraft(next,item);
-        if(old){old.before(next);old.remove();}
-        if(focusCard?.dataset.rateKey===item.key&&focusIndex>=0){const target=Array.from(next.querySelectorAll('input,select,button'))[focusIndex];target?.focus({preventScroll:true});try{target?.setSelectionRange(selection,selectionEnd);}catch(_){} }
+       const oldGroups=new Map(Array.from(host.children,n=>[n.dataset.groupKey,n]));
+       const visible=groups.filter(g=>{
+        if(rateFilters.bank&&g.bankId!==rateFilters.bank||rateFilters.product&&g.product!==rateFilters.product)return false;
+        const matches=g.rows.some(x=>rateMatches(x,rateFacts(x,now),rateFilters));
+        if(rateFilters.keys?.length||rateFilters.state||rateFilters.pkg)return matches;
+        return !rateFilters.query||normalize(g.bank+' '+g.bankId+' '+financeName(g.product)).includes(normalize(rateFilters.query))||matches;
+       });
+       const references=catalog.filter(x=>unlinkedReference(x)&&rateMatches(x,rateFacts(x,now),rateFilters));
+       const wanted=new Set(visible.map(g=>groupKey(g.bankId,g.product)));for(const n of Array.from(host.children))if(!wanted.has(n.dataset.groupKey))n.remove();
+       count.textContent=visible.length+' نطاق جهة ونوع تمويل من الدليل المركزي — '+catalog.length+' سجل نسبة؛ وقت الخادم: '+when(new Date(now).toISOString());
+       for(const group of visible){
+        const key=groupKey(group.bankId,group.product),old=oldGroups.get(key);
+        const matching=group.rows.filter(x=>rateMatches(x,rateFacts(x,now),rateFilters));
+        const stamp=JSON.stringify([group.bank,group.rows.length,matching.map(x=>[x.key,fingerprint(x),rateFacts(x,now).state]),busyWrite,groupUncertain,rateFilters]);
+        if(old&&old.dataset.groupFingerprint===stamp&&old.dataset.uncertain!=='1')continue;
+        const card=node('article',null,'f99ro107-card');card.dataset.groupKey=key;card.dataset.bankId=group.bankId;card.dataset.product=group.product;card.dataset.groupFingerprint=stamp;host.append(card);
+        card.append(node('h3',group.bank+' — '+financeName(group.product)));
+        kv(card,[['هوية الجهة المركزية',group.bankId],['نوع التمويل',financeName(group.product)],['إجمالي الشرائح في هذا النطاق',group.rows.length]]);
+        card.append(node('p','الإجراء الجماعي يخص الجهة وهويتها ونوع التمويل فقط، لا نتائج البحث. العدد المؤهل يؤكده الخادم قبل التنفيذ. يمكن إنهاء المراجعة مبكرًا بزر اعتماد النسب نفسه.','f99ro107-note'));
+        const grace=node('details');grace.append(node('summary','إعداد فترة المراجعة — أيام / تاريخ'));card.append(grace);
+        const settings=node('div',null,'f99ro107-filters');grace.append(settings);
+        const draft=groupDrafts.get(key)||{mode:'days',days:'',until:'',open:false};grace.open=old?.querySelector('[data-group-settings]')?.open??draft.open;grace.dataset.groupSettings='1';
+        const mode=field(settings,'طريقة تحديد فترة المراجعة','select');mode.dataset.groupMode='1';options(mode,[['days','عدد أيام'],['date','تاريخ انتهاء — نهاية اليوم السعودي']]);mode.value=draft.mode;
+        const days=field(settings,'عدد الأيام','number',draft.days);days.min='1';days.step='1';days.dataset.groupDays='1';
+        const until=field(settings,'تاريخ الانتهاء — السعودية','date',draft.until);until.dataset.groupUntil='1';
+        const remember=()=>{days.parentElement.hidden=mode.value!=='days';until.parentElement.hidden=mode.value!=='date';groupDrafts.set(key,{mode:mode.value,days:days.value,until:until.value,open:grace.open});};
+        for(const n of [mode,days,until]){n.addEventListener('input',remember);n.addEventListener('change',remember);}grace.addEventListener('toggle',remember);remember();
+        const actions=node('div',null,'f99ro107-actions');actions.dataset.groupActions='1';card.append(actions);
+        const confirm=button(actions,'اعتماد النسب وإنهاء المراجعة',()=>saveGroup(card,group,groupPayload(group.bankId,group.product,'confirm')),'f99ro107-primary');confirm.dataset.groupOp='confirm';
+        const reopen=button(actions,'تفعيل فترة المراجعة',()=>saveGroup(card,group,groupPayload(group.bankId,group.product,'reopen',{mode:mode.value,days:days.value,until:until.value})));reopen.dataset.groupOp='reopen';
+        if(!group.rows.length){card.append(node('p','لا توجد شرائح لهذه الجهة ضمن نوع التمويل المحدد؛ الجهة موجودة في الدليل المركزي.','f99ro107-note'));confirm.disabled=reopen.disabled=true;}
+        if(matching.length){const individual=node('details');individual.dataset.individualTools='1';individual.open=old?.querySelector('[data-individual-tools]')?.open||false;individual.append(node('summary','أدوات المالك الفردية — '+matching.length+' شريحة مطابقة'));card.append(individual);
+         for(const item of matching){renderRate(individual,item,{...item,state:rateFacts(item,now).state});restoreDraft(individual.lastElementChild,item);}
+        }
+        if(busyWrite||groupUncertain)for(const b of card.querySelectorAll('button'))b.disabled=true;
+        if(old){old.before(card);old.remove();}
+        if(focusCard&&focusIndex>=0){const next=Array.from(card.querySelectorAll('[data-rate-key]')).find(n=>n.dataset.rateKey===focusCard.dataset.rateKey);const target=next&&Array.from(next.querySelectorAll('input,select,button'))[focusIndex];target?.focus({preventScroll:true});try{target?.setSelectionRange(selection,selectionEnd);}catch(_){} }
+       }
+       const oldReferences=panel.querySelector('[data-unlinked-references]');
+       const referenceStamp=JSON.stringify([references.map(x=>[x.key,fingerprint(x),rateFacts(x,now).state]),busyWrite,groupUncertain,rateFilters]);
+       if(!references.length)oldReferences?.remove();
+       else if(!oldReferences||oldReferences.dataset.referenceFingerprint!==referenceStamp||oldReferences.querySelector('[data-uncertain="1"]')){
+        const section=node('section',null,'f99ro107-rates');section.dataset.unlinkedReferences='1';section.dataset.referenceFingerprint=referenceStamp;
+        section.append(node('h3','سجلات مرجعية غير مرتبطة بجهة'));
+        const individual=node('details');individual.dataset.individualTools='1';individual.open=oldReferences?.querySelector('[data-individual-tools]')?.open||false;
+        individual.append(node('summary','أدوات المالك الفردية — '+references.length+' سجل مرجعي'));section.append(individual);
+        for(const item of references){renderRate(individual,item,{...item,state:rateFacts(item,now).state});restoreDraft(individual.lastElementChild,item);}
+        if(busyWrite||groupUncertain)for(const b of section.querySelectorAll('button'))b.disabled=true;
+        if(oldReferences){oldReferences.before(section);oldReferences.remove();}else panel.append(section);
+        if(focusCard&&focusIndex>=0){const next=Array.from(section.querySelectorAll('[data-rate-key]')).find(n=>n.dataset.rateKey===focusCard.dataset.rateKey);const target=next&&Array.from(next.querySelectorAll('input,select,button'))[focusIndex];target?.focus({preventScroll:true});try{target?.setSelectionRange(selection,selectionEnd);}catch(_){} }
        }
        layer.scrollTop=scroll;
-       if(!matching.length)host.append(node('p','لا توجد سجلات مطابقة.'));message('قراءة مركزية مباشرة تحفظ المسودات. علامات التبويب تتبادل تلميح إبطال فورياً بلا بيانات؛ الجلسات البعيدة: 5 ثوانٍ + الشبكة ما لم يتوفر النقل الخاص.');
+       if(!visible.length&&!references.length)host.append(node('p',groups.length?'لا توجد جهات مطابقة لعوامل البحث.':'الدليل المركزي لا يحتوي جهات تمويل حاليًا.'));
+       // Rendering is not an operation result: do not overwrite success, changed or error messages.
       };
-      query.addEventListener('input',()=>render());for(const n of [bank,pkg,product,state])n.addEventListener('change',()=>render());rateRender=render;render();
+      query.addEventListener('input',()=>render());for(const n of [bank,pkg,product,state])n.addEventListener('change',()=>render());rateRender=render;render();message('');
+    }
+    function repaintAfterWrite(){rateRender?.();}
+    async function saveGroup(card,group,payload) {
+      if(busyWrite)return message('انتظر نتيجة الإجراء الحالي؛ لم يرسل إجراء ثانٍ.',true);
+      if(groupUncertain||card.dataset.uncertain==='1')throw Error('راجع النسب المركزية أولاً قبل إعادة أي إجراء ملتبس.');
+      const t=fence(),seq=generation,c=await ready(t);check(t);
+      if(seq!==generation||busyWrite)return;
+      busyWrite=true;let applying=false;
+      const buttons=Array.from(panel.querySelectorAll('button'),b=>[b,b.disabled]);buttons.forEach(([b])=>{b.disabled=true;});
+      try {
+        message('جاري معاينة الشرائح المؤهلة في المركزية…');
+        const preview=groupResult(await c.group('preview',{...payload}),true);check(t);if(seq!==generation)return;
+        if(!preview.count)return message('لا توجد شرائح مؤهلة لهذا الإجراء؛ لم يرسل أي تنفيذ.');
+        const period=payload.op!=='reopen'?'':payload.mode==='days'?'\nالمهلة: '+payload.days+' يومًا.':'\nالمهلة: حتى نهاية '+payload.until+' بتوقيت السعودية.';
+        const label=payload.op==='confirm'?'اعتماد النسب وإنهاء المراجعة':'تفعيل فترة المراجعة';
+        if(!w.confirm(label+'\nالجهة: '+group.bank+'\nالهوية المركزية: '+group.bankId+'\nنوع التمويل: '+financeName(group.product)+'\nعدد الشرائح المؤهلة المتأثرة: '+preview.count+period+'\nلا تتغير النسب أو الصلاحيات، ولا تُعاد الشرائح الموقوفة يدويًا.\nهل تؤكد التنفيذ؟'))return message('أُلغي الإجراء بعد المعاينة؛ لم يرسل أي تنفيذ.');
+        check(t);if(seq!==generation)return;applying=true;
+        message('جاري تنفيذ الإجراء المؤكد في المركزية…');
+        const result=groupResult(await c.group('apply',{...payload,token:preview.token}));check(t);if(seq!==generation)return;
+        prepared=null;await buildRates(true);await refreshBell(true);
+        if(seq===generation)message('أكدت المركزية '+label+' لدى '+group.bank+' — '+financeName(group.product)+'؛ عدد الشرائح: '+result.count+'. بقيت لوحة المالك مفتوحة ولم تتغير النسب أو الحسبات السابقة.',false,true);
+      }catch(e){
+        if(seq===generation){if(/OWNER/.test(String(e?.message)))error(e);else if(applying){groupUncertain=true;card.dataset.uncertain='1';prepared=null;message('تعذر تأكيد نتيجة التنفيذ؛ أعد قراءة المركزية قبل أي إجراء جديد. '+(REASONS[e?.message]||String(e?.message||e)),true);}else error(e);}
+      }finally{busyWrite=false;if(seq===generation){buttons.forEach(([b,disabled])=>{if(b.isConnected)b.disabled=disabled;});repaintAfterWrite();}if(syncAgain){syncAgain=false;queueSync();}}
     }
     function renderRate(host, item, raw) {
       const state = raw && typeof raw === 'object' ? raw : {status:raw};
@@ -516,14 +657,14 @@
     }
     async function saveRate(card, payload) {
       if(card.dataset.stale==='1')throw Error('REVIEW_DRAFT_STALE');
-      if(card.dataset.uncertain==='1')throw Error('راجع النسب المركزية أولاً قبل إعادة أي إجراء ملتبس.');
+      if(groupUncertain||card.dataset.uncertain==='1')throw Error('راجع النسب المركزية أولاً قبل إعادة أي إجراء ملتبس.');
       const item=lastCatalog.find(x=>x.key===payload.key);if(!item?.source)throw Error('REVIEW_SOURCE_IDENTITY_REQUIRED');
       if(!rateFacts(item,core().now()).valid)throw Error('REVIEW_OWNER_POLICY_INVALID');
       payload={...payload,expected_revision:item.source.revision,expected_hash:item.source.hash};
       if(payload.op==='write'){if(typeof item.source.config_hash!=='string'||!item.source.config_hash)throw Error('EXACT_NATIVE_CONFIG_HASH_REQUIRED');payload.expected_config_hash=item.source.config_hash;}
       if (busyWrite) return message('انتظر نتيجة الإجراء الحالي؛ لم يرسل إجراء ثانٍ.',true);
       busyWrite = true; const seq = generation;
-      const buttons = Array.from(panel.querySelectorAll('button')); buttons.forEach(b=>{b.disabled=true;});
+      const buttons = Array.from(panel.querySelectorAll('button'),b=>[b,b.disabled]); buttons.forEach(([b])=>{b.disabled=true;});
       message('جاري حفظ الإجراء المحدد لهذا السجل فقط…');
       try {
         const response = await call('set',payload), r = response?.data ?? response;
@@ -532,13 +673,13 @@
         const labels = {write:'أكد الخادم حفظ المصدر الأصلي. لم تؤكد النسبة تلقائياً؛ يلزم تأكيد مستقل بعد التحقق.',period:'أكد الخادم تغيير فترة المراجعة فقط — لم تتغير النسبة التمويلية.',grace:'حُفظت المهلة فقط — لم تؤكد النسبة.',stop:'أكد الخادم إيقاف هذه النسبة فورًا.',confirm:'أكد الخادم التأكيد الصريح.',update:'أكد الخادم تحديث بيانات الصلاحية.'};
         const resultText = labels[payload.op];
         card.dataset.dirty='0';rateDrafts.delete(payload.key);prepared = null; await buildRates(true); await refreshBell(true);
-        if (seq === generation) message(resultText + ' لم تتغير الحسبات السابقة. تظهر الحالات المتأثرة في سجل التنبيهات.');
+        if (seq === generation) message(resultText + ' لم تتغير الحسبات السابقة. تظهر الحالات المتأثرة في سجل التنبيهات.',false,true);
       } catch(e) {
         if (seq === generation) {
           if (/OWNER/.test(String(e?.message))) error(e);
           else {card.dataset.uncertain='1';message('تعذر تأكيد نتيجة الإجراء؛ قد يكون حُفظ في المركزية. أعد قراءة النسب والتنبيهات فقط قبل أي حفظ آخر. ' + (REASONS[e?.message] || String(e?.message || e)),true);}
         }
-      } finally { busyWrite = false; if (seq === generation) buttons.filter(b=>b.isConnected).forEach(b=>{b.disabled=false;});if(syncAgain){syncAgain=false;queueSync();} }
+      } finally { busyWrite = false; if (seq === generation) {buttons.forEach(([b,disabled])=>{if(b.isConnected)b.disabled=disabled;});repaintAfterWrite();}if(syncAgain){syncAgain=false;queueSync();} }
     }
     function buildSnapshots(preset) {
       panel.replaceChildren(); const form = node('form',null,'f99ro107-filters'); panel.append(form); controls = {};
@@ -684,12 +825,12 @@
     w.addEventListener('f99r107:rates-changed',ev=>{if(!owner())return;broadcast(ev);queueSync();});w.addEventListener('focus',startOnline);
     w.addEventListener('f99r107:online-pulse',()=>{
       if(!isDashboard())return;if(onlineBusy){pulsePending=true;return;}
-      if(onlineTimer!=null)w.clearTimeout(onlineTimer);onlineTimer=null;void pollOnline();
+      if(onlineTimer!=null)w.clearTimeout(onlineTimer);onlineTimer=null;void pollOnline(true);
     });
     w.addEventListener('pagehide',resetSession);d.addEventListener('visibilitychange',tick);
     if(d.readyState==='loading')d.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
     Object.assign(api,{open,close,isOwner:owner,refresh:tick});
   }
-  const api={version:'107.2.0',rateFacts,rateMatches,rateAlerts,install,normalize,saudiISO,saudiDay,saudiInput,when,ratePayload,pageResult,snapshot,resultRows,snapshotFields,printable,collectPages};
+  const api={version:'107.4.0-owner-ui',directoryGroups,groupPayload,groupResult,rateFacts,rateMatches,rateAlerts,install,normalize,saudiISO,saudiDay,saudiInput,when,ratePayload,pageResult,snapshot,resultRows,snapshotFields,printable,collectPages};
   return api;
 });
