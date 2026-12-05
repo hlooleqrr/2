@@ -20819,7 +20819,7 @@ body:has(#ownerHub.active) .ticker{display:none!important}
  function owner(){return !!(typeof activeAccess!=='undefined' && activeAccess?.record?.central && activeAccess?.record?.owner && typeof finoCentralAdminToken!=='undefined' && finoCentralAdminToken);}
  function status(msg){const x=$('f99fix-code-status');if(x){x.textContent=String(msg);x.hidden=!msg;}const m=$('f99v4-code-message');if(m)m.textContent=String(msg)}
  function explain(r){const e=r?.error||r?.data||{};const code=String(e.code||e.reason||r?.reason||'');const msg=String(e.message||e.hint||e.reason||r?.data?.reason||'');if(code==='PGRST202')return 'PGRST202: وظيفة إنشاء/تجديد الأكواد غير موجودة في مشروع Supabase المرتبط بالموقع، أو لم يتحدث فهرس الوظائف. يلزم مراجعة المركزية قبل إنشاء كود.';if(code==='42501')return 'صلاحيات الإدارة غير معتمدة. أعد الدخول بكود المالك.';if(code==='CODE_ALREADY_EXISTS'||code==='23505')return 'رمز الكود مستخدم بالفعل. أنشئ رمزاً آخر.';if(code==='CODE_IMMUTABLE')return 'لا يجوز تغيير رمز كود قائم. عدل بياناته أو أنشئ كوداً جديداً.';return [code,msg].filter(Boolean).join(' • ')||'راجع وظائف المركزية وتاريخ الجلسة'}
- function setForm(c){selected=c;const fresh=!c;currentId=c?.id||'';$('f99fix-editor').hidden=false;window.f99v4CodeTab?.(fresh?'edit':'renew');$('f99fix-existing').hidden=fresh;$('f99fix-editor-title').textContent=fresh?'إنشاء كود جديد':'تعديل الكود: '+c.code;
+ function setForm(c){if(unlinkEligible(c))$('f99fix-renew-device').value='0';selected=c;const fresh=!c;currentId=c?.id||'';$('f99fix-editor').hidden=false;window.f99v4CodeTab?.(fresh?'edit':'renew');$('f99fix-existing').hidden=fresh;$('f99fix-editor-title').textContent=fresh?'إنشاء كود جديد':'تعديل الكود: '+c.code;
    $('f99fix-name').value=c?.name||'كود عميل';$('f99fix-code').value=c?.code||generateCode();$('f99fix-code').readOnly=!fresh;
    $('f99fix-minutes').value=c?.duration_minutes??1440;$('f99fix-entries').value=c?.max_entries??0;$('f99fix-restarts').value=c?.max_restarts_per_entry??3;
    $('f99fix-enabled').value=c?.enabled===false?'0':'1';$('f99fix-device').checked=c?.lock_to_first_device??true;
@@ -20895,7 +20895,88 @@ if(saving||searching||!active(view)||$('f99fix-editor').hidden)return;const serv
 
 }finally{__f99LegacyWait?.end();}
 };
+ // F99R95-UNLIMITED-UNLINK: authentic selected record only, never editable defaults.
+ function unlinkEligible(c){
+   const own=(x,k)=>!!x&&Object.prototype.hasOwnProperty.call(x,k);
+   const object=x=>!!x&&typeof x==='object'&&!Array.isArray(x);
+   if(!object(c)||!['max_entries','lock_to_first_device','allowed_services','contract_template_id','config','locked_device_hash'].every(k=>own(c,k)))return false;
+   if(c.max_entries!==0||c.lock_to_first_device!==true||c.contract_template_id!==null||c.deleted_at)return false;
+   const excluded=['guidance_mortgage','contract','owner','admin','central'];
+   if(!Array.isArray(c.allowed_services)||!c.allowed_services.every(s=>typeof s==='string'&&!excluded.includes(s)))return false;
+   // An absent role inside a complete JSONB config defaults to customer, as f99d15_customer does.
+   const cfg=c.config;if(cfg!==null&&!object(cfg))return false;
+   if(cfg?.role!=null&&!['','customer'].includes(cfg.role))return false;
+   const ext=cfg?.f99x;if(ext!=null&&!object(ext))return false;
+   const protectedKeys=['f99o2-mortgage-guidance','f99o2-aqari-renew','f99o2-mortgage-renew'];
+   for(const key of ['store_package_key','effective_package_key']){
+     const value=ext?.[key];if(value!=null&&(typeof value!=='string'||protectedKeys.includes(value)))return false;
+   }
+   return true;
+ }
+ // F99R93-UNLINK-UI: one foreground operation; never piggyback on renewal/reset.
+ const unlinkUUID=v=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+ function unlinkReadProof(d){
+   // Current code-detail record is to_jsonb(access_codes): require its own explicit null.
+   // device_bound may veto a conflict, but cannot replace locked_device_hash as proof.
+   const c=d?.record;
+   if(!c||!Object.prototype.hasOwnProperty.call(c,'locked_device_hash')||c.locked_device_hash!==null)return false;
+   const checks=[];
+   for(const x of [d,d?.record])if(x&&Object.prototype.hasOwnProperty.call(x,'device_bound'))checks.push(x.device_bound===false);
+   return checks.every(Boolean);
+ }
+ async function unlinkDevice(){
+   const control=$('f99fix-renew-device');
+   // Excluded or incomplete rows retain the legacy deferred selection unchanged.
+   if(!unlinkEligible(selected))return;
+   control.value='0';
+   if(saving||searching||!active(view)||$('f99fix-editor').hidden||!selected||!currentId)return;
+   const before=selected,id=currentId,code=normalized(before.code),ticket=view;
+   if(!unlinkUUID(id)||before.id!==id||!code||normalized($('f99fix-code').value)!==code){status('تعذر اعتماد هوية الكود لفك الربط. لم يُرسل طلب.');return}
+   const session=finoCentralAdminToken,ownerRecord=activeAccess.record,page=$('f99fixCodePage'),editor=$('f99fix-editor');
+   let cancelled=false;
+   const isCurrent=()=>!cancelled&&active(ticket)&&!editor.hidden&&selected===before&&currentId===id&&normalized(selected?.code)===code&&normalized($('f99fix-code').value)===code&&finoCentralAdminToken===session&&activeAccess.record===ownerRecord;
+   // Remember a close/navigation even if the same page is reopened before the reply.
+   const observer=new MutationObserver(records=>{
+     for(const m of records){
+       if(m.target===editor&&(m.oldValue!==null||editor.hidden))cancelled=true;
+       if(m.target===page&&(!String(m.oldValue||'').split(/\s+/).includes('active')||!page.classList.contains('active')))cancelled=true;
+     }
+   });
+   observer.observe(editor,{attributes:true,attributeFilter:['hidden'],attributeOldValue:true});
+   observer.observe(page,{attributes:true,attributeFilter:['class'],attributeOldValue:true});
+   const wait=window.F99ServiceWait?.scope(()=>window.F99ServiceWait.target('#f99fixCodePage'),'generic');
+   saving=true;control.disabled=true;status('جارٍ فك ربط الجهاز السابق والتحقق المستقل من المركزية…');
+   try{
+     const r=await (wait?.touch(),api('f99v3_admin_action',{p_code_id:id,p_action:'unlink_device',p_unlock_device:true}));
+     if(!isCurrent())return;
+     const ack=r?.data;
+     if(r?.ok!==true||ack?.ok!==true||ack.action!=='unlink_device'||!unlinkUUID(ack.code_id)||ack.code_id!==id||ack.device_unlinked!==true||r.error)
+       throw Error('ACK_NOT_VERIFIED');
+     // Fresh, targeted owner RPC, not selected/cache/action response or a dashboard reload.
+     const read=await (wait?.touch(),api('f99v19_admin_code_detail',{p_code:code}));
+     if(!isCurrent())return;
+     const d=read?.data,c=d?.record;
+     if(read?.ok!==true||d?.ok!==true||read.error||!c||c.id!==id||normalized(c.code)!==code||c.deleted_at||d.status==='DELETED')
+       throw Error('READ_NOT_VERIFIED');
+     if(!unlinkReadProof(d))throw Error('BINDING_NOT_EXPLICITLY_CLEARED');
+     // Preserve unsaved form inputs and lifecycle values. This action only unlinks a device.
+     status('تم فك ربط الجهاز السابق وتأكدت حالته من المركزية.');
+   }catch(_){
+     // Never expose backend messages, IDs, tokens, hashes, or the customer code here.
+     if(isCurrent())status('تعذر تأكيد فك ربط الجهاز. لم يُعتمد نجاح؛ أعد فحص الكود من المركزية قبل المحاولة مجددًا.');
+   }finally{
+     observer.disconnect();saving=false;control.disabled=false;
+     if(ticket===view&&currentId===id&&normalized(selected?.code)===code)control.value='0';
+     wait?.end();
+   }
+ }
+ // No load, restoration, sync, or lifecycle action dispatches the new operation.
+ // Only a fresh explicit selector change in this owner editor can unlink an eligible code.
+ $('f99fix-renew-device').addEventListener('change',()=>{
+   if($('f99fix-renew-device').value==='1'&&unlinkEligible(selected))return unlinkDevice();
+ });
  window.f99fixCodeAction=async function(action){
+ if(action==='unlink_device')return; // New operation is selector-only, never an implicit lifecycle action.
 /* F99WAIT0736-LEGACY: f99fix-controller; inert until a named foreground await. */
 const __f99LegacyWait=window.F99ServiceWait?.scope(()=>window.F99ServiceWait.target("#f99fixCodePage"),'generic');
 try{
