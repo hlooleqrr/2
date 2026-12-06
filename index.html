@@ -6352,6 +6352,233 @@ body:has(#page1.active)>.app>.ambient { display:none !important; }
 </div>
 </div>
 </section>
+<style id="fino-owner-smart-policy-style">
+/* Strictly owner-scoped: mount/unmount owns .fos-owner-active on #smartPage. */
+#smartPage.fos-owner-active .fos-owner-hidden,
+#smartPage.fos-owner-active #fosOwnerFields [hidden] {
+  display: none !important;
+}
+
+#smartPage.fos-owner-active #fosOwnerFields {
+  direction: rtl;
+  margin-block: 0 14px;
+  padding: 14px;
+  border: 1px solid rgba(181, 145, 78, .36);
+  border-radius: 16px;
+  background: rgba(181, 145, 78, .045);
+  text-align: start;
+  min-inline-size: 0;
+}
+
+#smartPage.fos-owner-active #fosOwnerFields .fos-heading {
+  margin-block: 0 10px;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 800;
+  color: inherit;
+}
+
+#smartPage.fos-owner-active #fosKinds {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  direction: rtl;
+}
+
+#smartPage.fos-owner-active #fosKinds button {
+  box-sizing: border-box;
+  min-inline-size: 0;
+  min-block-size: 44px;
+  padding-block: 10px;
+  padding-inline: 8px;
+  margin: 0;
+  border: 1px solid rgba(181, 145, 78, .4);
+  border-radius: 12px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 750;
+  line-height: 1.5;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+#smartPage.fos-owner-active #fosKinds button[aria-pressed="true"] {
+  border-color: #a77d35;
+  background: rgba(181, 145, 78, .2);
+  box-shadow: inset 0 0 0 1px #a77d35;
+}
+
+#smartPage.fos-owner-active #fosKinds button:focus-visible,
+#smartPage.fos-owner-active #fosOwnerFields input:focus-visible,
+#smartPage.fos-owner-active #fosTitleSummary:focus-visible {
+  outline: 3px solid #b28a42;
+  outline-offset: 3px;
+}
+
+#smartPage.fos-owner-active #fosRegulatedFields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-block-start: 14px;
+}
+
+#smartPage.fos-owner-active #fosOwnerFields .fos-field {
+  min-inline-size: 0;
+  padding: 12px;
+  border: 1px solid rgba(181, 145, 78, .22);
+  border-radius: 12px;
+  text-align: start;
+}
+
+#smartPage.fos-owner-active #fosOwnerFields .fos-field > label,
+#smartPage.fos-owner-active #fosPctLabel {
+  display: block;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 750;
+  line-height: 1.65;
+  margin-block-end: 7px;
+}
+
+#smartPage.fos-owner-active #fosOwnerFields input[type="number"] {
+  box-sizing: border-box;
+  inline-size: 100%;
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 44px;
+  padding-block: 10px;
+  padding-inline: 11px;
+  border: 1px solid rgba(181, 145, 78, .4);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, .035);
+  color: inherit;
+  font: inherit;
+  font-size: 16px;
+  text-align: start;
+  direction: rtl;
+}
+
+#smartPage.fos-owner-active #fosOwnerFields input::placeholder {
+  opacity: .7;
+  color: inherit;
+}
+
+#smartPage.fos-owner-active #fosOwnerFields .fos-check-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-block-size: 44px;
+}
+
+#smartPage.fos-owner-active #fosOwnerFields .fos-check-row label {
+  display: flex;
+  align-items: center;
+  min-block-size: 44px;
+  flex: 1;
+  font-size: 13px;
+  font-weight: 750;
+  line-height: 1.65;
+  cursor: pointer;
+}
+
+#smartPage.fos-owner-active #fosOwnerFields input[type="checkbox"] {
+  flex: 0 0 auto;
+  inline-size: 22px;
+  block-size: 22px;
+  margin: 0;
+  accent-color: #a77d35;
+}
+
+#smartPage.fos-owner-active .fos-hint {
+  display: block;
+  margin-block: 7px 0;
+  font-size: 12px;
+  line-height: 1.9;
+  font-weight: 400;
+  opacity: .85;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+#smartPage.fos-owner-active #fosTitleDetails {
+  border: 1px solid rgba(181, 145, 78, .28);
+  border-radius: 12px;
+  padding-block: 2px 8px;
+  padding-inline: 12px;
+  margin-block-end: 10px;
+}
+
+#smartPage.fos-owner-active #fosTitleSummary {
+  min-block-size: 44px;
+  padding-block: 11px;
+  box-sizing: border-box;
+  font-size: 13px;
+  font-weight: 750;
+  line-height: 1.7;
+  cursor: pointer;
+  text-align: start;
+}
+
+#smartPage.fos-owner-active #fosTitleDetails > .smart-input-card {
+  margin-block-start: 10px;
+}
+
+#smartPage.fos-owner-active #smartDeductionPercent[readonly],
+#smartPage.fos-owner-active #fosPayroll[readonly] {
+  cursor: default;
+  opacity: .85;
+  background: rgba(128, 128, 128, .08);
+}
+
+/* Ignore stale .show state only while the owner adapter is mounted. */
+#smartPage.fos-owner-active #smartMortgageFields {
+  display: none !important;
+}
+
+#smartPage.fos-owner-active #smartMortgageFields.fos-mortgage-open {
+  display: block !important;
+}
+
+#smartPage.fos-owner-active #smartEligibilityPreview {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 2;
+  text-align: start;
+}
+
+#smartPage.fos-owner-active #smartEligibilityPreview[data-fos-state="pending"],
+#smartPage.fos-owner-active #smartEligibilityPreview[data-fos-state="incomplete"] {
+  color: inherit;
+  background: rgba(181, 145, 78, .07);
+  border-color: rgba(181, 145, 78, .3);
+}
+
+#smartPage.fos-owner-active #smartEligibilityPreview[data-fos-state="available"] {
+  color: inherit;
+  background: rgba(34, 139, 95, .07);
+  border-color: rgba(34, 139, 95, .4);
+}
+
+#smartPage.fos-owner-active #smartEligibilityPreview[data-fos-state="unavailable"] {
+  color: inherit;
+  background: rgba(188, 66, 66, .07);
+  border-color: rgba(188, 66, 66, .4);
+}
+
+@media (max-width: 600px) {
+  #smartPage.fos-owner-active #fosOwnerFields {
+    padding: 10px;
+  }
+  #smartPage.fos-owner-active #fosRegulatedFields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+</style>
 <section class="page" id="smartPage"><div class="viewport">
 <header class="header"><div class="brand"><div class="brand-mark">F</div><div class="brand-name">FINO99<small>SMART CALCULATOR</small></div></div>
 <a class="contact-mini" href="https://wa.me/966506214458" target="_blank"><span class="m">📱</span><span><small>إنجاز التمويل الشخصي</small><b>0506214458</b></span></a></header>
@@ -12713,6 +12940,7 @@ function selectSmartType(btn){
   document.querySelectorAll('#smartTypeGrid .smart-type-btn').forEach(x=>x.classList.remove('active'));
   btn.classList.add('active');
   smartCustomerType=btn.dataset.type||'government';
+  if(finoOwnerSmartActive()){updateSmartEligibilityPreview();return;}
   if(!smartDeductionManual)refreshSmartAutoDeduction(true);
 }
 function renderSmartBanks(){
@@ -13136,6 +13364,604 @@ function recalculateSmartFromResult(){
 
 
 
+// Owner-only eligibility adapter; the original renderer, funding and sharing functions are retained.
+function finoOwnerSmartPolicy(x) {
+  'use strict';
+  var empty = function (reason, field) {
+    return { valid: false, reason: reason, percent: 0, base: 0, deducted: 0,
+      available: 0, effective: 0, key: 'invalid', total: 0,
+      eligible: false, field: field || '', constraints: [] };
+  };
+  if (!x || typeof x !== 'object' || Array.isArray(x))
+    return empty('يلزم إدخال بيانات الحسبة.', 'input');
+  var kinds = ['free', 'personal', 'consumer', 'mortgage'];
+  if (kinds.indexOf(x.kind) < 0) return empty('نوع الحسبة غير صالح.', 'kind');
+  var moneyNames = ['net', 'salary', 'income', 'personal', 'other',
+    'mortgageNow', 'mortgageMax', 'payroll'];
+  var pctNames = ['pct', 'policyPct'];
+  var allNames = moneyNames.concat(pctNames);
+  var labels = {net:'صافي الدخل للمحاكاة الحرة',salary:'الراتب النظامي الموثق',
+    income:'إجمالي الدخل المؤهل الموثق',personal:'القسط الشخصي القائم',
+    other:'الالتزامات غير العقارية الأخرى',mortgageNow:'القسط العقاري الحالي',
+    mortgageMax:'القسط العقاري الأقصى',payroll:'الاستقطاع القائم من الراتب',
+    pct:'النسبة اليدوية',policyPct:'نسبة سياسة الممول الموثقة'};
+  var i, name, value;
+  for (i = 0; i < allNames.length; i++) {
+    name = allNames[i]; value = x[name];
+    if (value === undefined || (value === null && (name === 'payroll' || name === 'policyPct'))) continue;
+    if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 ||
+        value > (pctNames.indexOf(name) >= 0 ? 100 : Number.MAX_SAFE_INTEGER / 100))
+      return empty('قيمة غير صالحة: ' + labels[name] + '؛ أدخل رقماً محدوداً غير سالب ضمن النطاق.', name);
+  }
+  var bools = ['retired', 'supported', 'direct', 'hasMortgage'];
+  for (i = 0; i < bools.length; i++) {
+    name = bools[i];
+    if (x[name] !== undefined && typeof x[name] !== 'boolean')
+      return empty('يلزم اختيار واضح للحقل: ' + name + '.', name);
+  }
+  function required(name, positive) {
+    return typeof x[name] !== 'number' || (positive && x[name] <= 0);
+  }
+  for (i = 0; i < 2; i++) {
+    name = i ? 'other' : 'personal';
+    if (required(name, false)) return empty('يلزم إدخال ' + labels[name] + '، ولو صفراً.', name);
+  }
+  if (typeof x.hasMortgage !== 'boolean') return empty('يلزم تحديد وجود تمويل عقاري قائم.', 'hasMortgage');
+  if (x.hasMortgage && (required('mortgageNow', false) || required('mortgageMax', false)))
+    return empty('يلزم إدخال القسطين العقاريين الحالي والأقصى، ولو صفراً.', 'mortgageNow/mortgageMax');
+  if (!x.hasMortgage && ((x.mortgageNow || 0) > 0 || (x.mortgageMax || 0) > 0))
+    return empty('توجد أقساط عقارية موجبة مع اختيار عدم وجود عقاري؛ صحح البيانات.', 'hasMortgage');
+  var free = x.kind === 'free';
+  var direct = !free && (x.kind === 'personal' || x.direct === true);
+  if (free) {
+    if (required('net', false)) return empty('يلزم إدخال صافي الدخل للمحاكاة الحرة، ولو صفراً.', 'net');
+  } else {
+    if (required('income', true)) return empty('يلزم إجمالي الدخل المؤهل الموثق الموجب؛ صافي الإيداع لا يحل محله.', 'income');
+    if (x.kind !== 'personal' && typeof x.direct !== 'boolean')
+      return empty('يلزم تحديد هل التمويل الجديد باستقطاع مباشر من الراتب.', 'direct');
+    if (direct && required('salary', true))
+      return empty('يلزم الراتب النظامي الموثق الموجب لحد الاستقطاع؛ لا يستخدم صافي الإيداع بدلاً منه.', 'salary');
+    if (direct && typeof x.retired !== 'boolean') return empty('يلزم تحديد موظف أم متقاعد لحد الاستقطاع.', 'retired');
+    if (direct && required('payroll', false))
+      return empty('يلزم الاستقطاع القائم المباشر من الراتب ضمن الالتزامات، ولو صفراً؛ لا يفترض أنه صفر.', 'payroll');
+    if (x.kind === 'mortgage' && x.income <= 15000 && typeof x.supported !== 'boolean')
+      return empty('يلزم تحديد أهلية الدعم للتمويل العقاري الجديد عند دخل 15000 فأقل.', 'supported');
+    if (x.income >= 25000 && required('policyPct', false))
+      return empty('دخل 25000 فأكثر يتطلب نسبة صريحة موثقة لسياسة الممول؛ لا يطبق حد تلقائي.', 'policyPct');
+  }
+
+  // Exact decimal scaling, including exponential Number representations.
+  function parts(n) {
+    var a = String(n).toLowerCase().split('e');
+    var mantissa = a[0].split('.');
+    var digits = (mantissa[0] + (mantissa[1] || '')).replace(/^0+(?=\d)/, '');
+    var places = (mantissa[1] || '').length - Number(a[1] || 0);
+    return { digits: BigInt(digits), places: places };
+  }
+  var precision = 2;
+  for (i = 0; i < allNames.length; i++) {
+    value = x[allNames[i]];
+    if (typeof value === 'number') precision = Math.max(precision, parts(value).places);
+  }
+  var S = 10n ** BigInt(precision);
+  function amount(n) { var p = parts(n); return p.digits * 10n ** BigInt(precision - p.places); }
+  // Parse the scaled integer in one operation; neither large intermediates nor
+  // subnormal inputs can overflow before the decimal scale is applied.
+  function number(n) { return Number(n.toString() + 'e-' + precision); }
+  var personal = amount(x.personal), other = amount(x.other);
+  var mortgage = x.hasMortgage ? amount(Math.max(x.mortgageNow, x.mortgageMax)) : 0n;
+  var nonmort = personal + other, total = nonmort + mortgage;
+  if (total > amount(Number.MAX_SAFE_INTEGER / 100))
+    return empty('مجموع الالتزامات يتجاوز نطاق الدقة النقدية الآمنة.', 'total');
+  var payroll = typeof x.payroll === 'number' ? amount(x.payroll) : null;
+  if (payroll !== null && payroll > total)
+    return empty('الاستقطاع من الراتب جزء من الالتزامات القائمة ولا يجوز أن يتجاوز مجموعها.', 'payroll');
+  var rules = [];
+  function addRule(key, percent, base, deducted, label, eligibilityOnly) {
+    var b = amount(base), p = amount(percent);
+    var cap = b * p, room = cap - deducted * 100n * S;
+    rules.push({ key: key, percent: percent, base: base, deducted: number(deducted),
+      label: label, eligibilityOnly: !!eligibilityOnly,
+      _room: room, _cap: cap });
+  }
+  if (free) {
+    addRule('free', x.pct === undefined ? 0 : x.pct, x.net, total, 'محاكاة يدوية حرة وليست حداً معتمداً');
+  } else {
+    // Payroll rule is on gross statutory salary, never income/net; subtract
+    // only the documented payroll subset, NOT all existing obligations again.
+    if (direct) addRule('payroll', x.retired ? 25 : 33.33, x.salary, payroll,
+      x.retired ? 'حد الاستقطاع المباشر للمتقاعد 25% من الراتب النظامي الموثق' :
+        'حد الاستقطاع المباشر للموظف 33.33% من الراتب النظامي الموثق');
+    var high = x.income >= 25000;
+    var nonmortPct = high ? x.policyPct : 45;
+    var totalPct = high ? x.policyPct :
+      (x.income > 15000 || (x.kind === 'mortgage' && x.supported === true) ? 65 : 55);
+    if (x.kind !== 'mortgage') {
+      addRule('nonmort', nonmortPct, x.income, nonmort,
+        high ? 'سقف الالتزامات غير العقارية حسب سياسة الممول الموثقة' : 'سقف الالتزامات غير العقارية 45% من إجمالي الدخل المؤهل');
+    } else if (nonmort * 100n * S > amount(x.income) * amount(nonmortPct)) {
+      // No additional mortgage consumes this nonmortgage allowance, but an
+      // already-breached nonmortgage ceiling blocks new eligibility.
+      addRule('nonmort-existing', nonmortPct, x.income, nonmort,
+        'الالتزامات غير العقارية القائمة تتجاوز سقفها؛ لا أهلية إضافية قبل المعالجة', true);
+    }
+    addRule('total', totalPct, x.income, total,
+      high ? 'سقف مجموع الالتزامات حسب سياسة الممول الموثقة (مشترك محافظ)' :
+        'سقف مجموع الالتزامات ' + totalPct + '% من إجمالي الدخل المؤهل' +
+        (x.kind === 'mortgage' && x.income <= 15000 && x.supported ? ' لأهلية الدعم للتمويل العقاري الجديد' : ''));
+  }
+  var binding = rules[0];
+  for (i = 1; i < rules.length; i++) if (rules[i]._room < binding._room) binding = rules[i];
+  function cents(n) { return n <= 0n ? 0 : Number(n / (S * S)) / 100; }
+  var available = cents(binding._room);
+  var constraints = rules.map(function (r) {
+    return {key:r.key, percent:r.percent, base:r.base, deducted:r.deducted,
+      cap:cents(r._cap), available:cents(r._room), label:r.label,
+      eligibilityOnly:r.eligibilityOnly, exceeded:r._room < 0n};
+  });
+  return {
+    valid: true,
+    reason: binding.label + (available > 0 ? '؛ المتاح بعد خصم الالتزامات ذات الصلة مرة واحدة.' :
+      (free && binding.percent === 0 ? '؛ أدخل نسبة يدوية لإظهار أهلية موجبة إن سمحت الالتزامات.' :
+       '؛ لا يوجد قسط إضافي متاح ضمن هذا القيد.')),
+    percent: binding.percent, base: binding.base, deducted: binding.deducted,
+    available: available, effective: binding.base > 0 ? available / binding.base * 100 : 0,
+    key: binding.key, total: number(total), eligible: available > 0,
+    nonmort: number(nonmort), mortgage: number(mortgage),
+    payroll: payroll === null ? null : number(payroll), direct: direct,
+    cap: cents(binding._cap), manual: free,
+    policyApplied: !free && x.income >= 25000,
+    constraints: constraints,
+    bindingKeys: rules.filter(function (r) {return r._room === binding._room;})
+      .map(function (r) {return r.key;})
+  };
+}
+
+const finoOwnerSmartForm = (() => {
+  'use strict';
+  const names = Object.freeze({
+    free: 'حسبة عامة حرة', personal: 'تمويل شخصي',
+    consumer: 'تمويل استهلاكي', mortgage: 'تمويل عقاري'
+  });
+  let root = null;
+  let kind = 'free';
+  let manualPct = '0';
+  let directChoice = false;
+  let payrollEntry = '';
+  let records = [];
+  let inserted = [];
+  let listeners = [];
+  let titleCard = null;
+  let titleAnchor = null;
+  let previewChildren = [];
+  let initialPctValue = '';
+  let refs = {};
+  let requesting = false;
+
+  const byId = id => root ? root.querySelector('#' + id) : null;
+  const number = el => {
+    if (el && el.validity.badInput) return NaN;
+    if (!el || el.value.trim() === '') return undefined;
+    const n = Number(el.value);
+    return Number.isFinite(n) ? n : NaN;
+  };
+  const amount = id => number(byId(id)) ?? 0;
+  const isNumber = n => typeof n === 'number' && Number.isFinite(n);
+  const remember = el => {
+    if (!el || records.some(r => r.el === el)) return el;
+    records.push({ el, attrs: Array.from(el.attributes, a => [a.name, a.value]) });
+    return el;
+  };
+  const hideOriginal = el => {
+    if (el) remember(el).classList.add('fos-owner-hidden');
+  };
+  const node = (tag, attrs = {}, text) => {
+    const el = document.createElement(tag);
+    Object.entries(attrs).forEach(([key, value]) => el.setAttribute(key, String(value)));
+    if (text !== undefined) el.textContent = text;
+    return el;
+  };
+  const track = el => { inserted.push(el); return el; };
+  const listen = (el, type, fn, capture = false) => {
+    el.addEventListener(type, fn, capture);
+    listeners.push(() => el.removeEventListener(type, fn, capture));
+  };
+  const appendHint = (parent, id, text) => {
+    const hint = track(node('small', { id, class: 'fos-hint' }, text));
+    parent.append(hint);
+    return hint;
+  };
+  function describe(el, hintId) {
+    remember(el);
+    const ids = (el.getAttribute('aria-describedby') || '').split(/\s+/).filter(Boolean);
+    el.setAttribute('aria-describedby', [...new Set([...ids, hintId])].join(' '));
+  }
+  function field(id, labelText, hintText, placeholder, checkbox = false) {
+    const wrap = node('div', { id: id + 'Field', class: 'fos-field' });
+    const label = node('label', { for: id }, labelText);
+    const input = node('input', checkbox ? { id, type: 'checkbox' } : {
+      id, type: 'number', inputmode: 'decimal', min: '0', step: '0.01', placeholder,
+      autocomplete: 'off'
+    });
+    input.setAttribute('aria-describedby', id + 'Hint');
+    if (checkbox) {
+      const row = node('div', { class: 'fos-check-row' });
+      row.append(input, label);
+      wrap.append(row);
+    } else wrap.append(label, input);
+    wrap.append(node('small', { id: id + 'Hint', class: 'fos-hint' }, hintText));
+    refs[id] = input;
+    refs[id + 'Field'] = wrap;
+    return wrap;
+  }
+  function setVisible(id, visible, required = false) {
+    refs[id + 'Field'].hidden = !visible;
+    refs[id].disabled = !visible;
+    refs[id].required = visible && required;
+  }
+  function existingTotal() {
+    const mortgage = byId('smartHasMortgage').checked
+      ? Math.max(0, amount('smartMortgageCurrent'), amount('smartMortgageMax')) : 0;
+    return Math.max(0, amount('smartPersonalInstallment')) + Math.max(0, amount('smartExternal')) + mortgage;
+  }
+  function sync() {
+    if (!root) return;
+    const regulated = kind !== 'free';
+    const income = number(refs.fosIncome);
+    const direct = kind === 'personal' || (regulated && directChoice);
+    const existing = existingTotal();
+    refs.fosKinds.querySelectorAll('button').forEach(button => {
+      button.setAttribute('aria-pressed', String(button.dataset.fosKind === kind));
+    });
+    root.setAttribute('data-fos-kind', kind);
+    refs.fosModeHint.textContent = kind === 'free'
+      ? 'محاكاة يدوية تبدأ من 0%، وليست حدًا تمويليًا معتمدًا. تبقى النسبة التي تدخلها محفوظة عند تبديل النوع.'
+      : 'تُعرض النسبة من القيد الذي يحدد القسط فعليًا؛ لا تُستنتج من صافي الراتب، ولا تُطبّق سياسة ممول تلقائيًا.';
+    const pct = byId('smartDeductionPercent');
+    pct.readOnly = regulated;
+    pct.required = !regulated;
+    pct.max = regulated ? '100' : '80';
+    pct.setAttribute('aria-readonly', String(regulated));
+    if (!regulated && pct.value !== manualPct && document.activeElement !== pct) pct.value = manualPct;
+    refs.fosPctLabel.textContent = regulated ? 'نسبة القيد الحاكم (%) — للعرض' : 'نسبة المحاكاة اليدوية (%)';
+    refs.fosPctHint.textContent = regulated
+      ? 'حقل للقراءة فقط. يبقى فارغًا حتى تكتمل البيانات ويحدد محرك السياسة القيد الحاكم وأساسه.'
+      : 'أدخل نسبة من 0 إلى 80 فقط. لا تُقترح نسبة من الراتب أو جهة العمل، و0% لا يعطي قسطًا موجبًا.';
+    setVisible('fosIncome', regulated, true);
+    setVisible('fosDirect', regulated);
+    refs.fosDirect.checked = direct;
+    refs.fosDirect.disabled = !regulated || kind === 'personal';
+    refs.fosDirectHint.textContent = kind === 'personal'
+      ? 'التمويل الشخصي هنا مرتبط بالاستقطاع من الراتب أو المعاش؛ قيده ينطبق دائمًا، مع خصم المستقطع القائم.'
+      : 'فعّله فقط إذا كان التمويل الجديد مرتبطًا باستقطاع مباشر من الراتب أو المعاش؛ عندها يلزم الراتب الموثّق والمستقطع القائم.';
+    setVisible('fosSalary', regulated && direct, true);
+    setVisible('fosPolicy', regulated && isNumber(income) && income >= 25000, true);
+    const supportVisible = kind === 'mortgage' && isNumber(income) && income > 0 && income <= 15000;
+    setVisible('fosSupport', supportVisible);
+    setVisible('fosPayroll', regulated && direct, existing > 0);
+    refs.fosPayroll.readOnly = existing === 0;
+    refs.fosPayroll.value = existing > 0 ? payrollEntry : '0';
+    refs.fosPayroll.max = String(existing);
+    refs.fosPayrollHint.textContent = existing > 0
+      ? 'أدخل صراحةً الجزء المستقطع مباشرة من الراتب ضمن الأقساط القائمة المدخلة أعلاه، أو 0 إذا لا يوجد. هذا جزء من الالتزامات، وليس مبلغًا يضاف إليها مرة أخرى.'
+      : 'لا توجد أقساط قائمة مدخلة؛ المستقطع القائم = 0. عند إضافة التزامات يلزم إدخال الجزء المرتبط بالراتب صراحةً.';
+    refs.fosRegulatedFields.hidden = !regulated;
+    remember(byId('smartMortgageFields')).classList.toggle('fos-mortgage-open', byId('smartHasMortgage').checked);
+  }
+  function invalidate() {
+    if (!root) return;
+    const preview = byId('smartEligibilityPreview');
+    preview.textContent = 'تغيّرت البيانات؛ جارٍ تحديث القيد والمتاح. لا تعتمد المعاينة السابقة.';
+    preview.setAttribute('data-fos-state', 'pending');
+    if (kind !== 'free') byId('smartDeductionPercent').value = '';
+  }
+  function requestPreview() {
+    if (!root || requesting) return;
+    requesting = true;
+    try {
+      // The parent owns this function and must supply an owner-only branch.
+      if (typeof updateSmartEligibilityPreview === 'function') updateSmartEligibilityPreview();
+    } finally { requesting = false; }
+  }
+  function onBeforeChange(event) {
+    if (!root || !event.target.matches('input, select, textarea')) return;
+    if (event.target.id === 'smartDeductionPercent' && kind === 'free') manualPct = event.target.value;
+    if (event.target.id === 'fosDirect' && kind !== 'personal') directChoice = event.target.checked;
+    if (event.target.id === 'fosPayroll' && !event.target.readOnly) payrollEntry = event.target.value;
+    invalidate();
+    sync();
+  }
+  function onAfterChange() { if (root) { sync(); requestPreview(); } }
+  function relevantClick(event) {
+    const button = event.target.closest('button');
+    return !!button && (byId('smartTypeGrid').contains(button) || refs.obligationsSection.contains(button));
+  }
+  function mount() {
+    if (root) return true;
+    const page = document.getElementById('smartPage');
+    const ids = [
+      'smartFinanceKind', 'smartTitleOptions', 'smartHasMortgage', 'smartDeductionPercent',
+      'smartDeductionDesc', 'smart80RatioNote', 'smartSalary', 'smartTypeGrid',
+      'smartPersonalInstallment', 'smartExternal', 'smartMortgageCurrent', 'smartMortgageMax',
+      'smartMortgageFields', 'smartEligibilityPreview'
+    ];
+    if (!page || ids.some(id => !page.querySelector('#' + id))) {
+      throw new Error('finoOwnerSmartForm: original smartPage markup is incomplete; nothing was mounted.');
+    }
+    if (page.querySelector('[id^="fos"]')) {
+      throw new Error('finoOwnerSmartForm: fos IDs already exist; do not mount a second owner form.');
+    }
+    root = page;
+    records = []; inserted = []; listeners = []; refs = {};
+    kind = 'free'; manualPct = '0'; directChoice = false; payrollEntry = '';
+    root.classList.add('fos-owner-active');
+    const pct = remember(byId('smartDeductionPercent'));
+    initialPctValue = pct.value;
+    const preview = remember(byId('smartEligibilityPreview'));
+    previewChildren = Array.from(preview.childNodes);
+    preview.setAttribute('role', 'status');
+    preview.setAttribute('aria-live', 'polite');
+    preview.setAttribute('aria-atomic', 'true');
+    // Hide original content via reversible classes; retain its actual nodes and text.
+    const financeCard = byId('smartFinanceKind').closest('.smart-input-card');
+    hideOriginal(financeCard);
+    hideOriginal(root.querySelector('.smart-title p'));
+    hideOriginal(financeCard.closest('.smart-section').querySelector('.smart-section-head small'));
+    hideOriginal(byId('smartDeductionDesc'));
+    hideOriginal(byId('smart80RatioNote'));
+    hideOriginal(byId('smartHasMortgage').closest('label').querySelector('small'));
+    hideOriginal(byId('smartTypeGrid').closest('.smart-section').querySelector('.smart-section-head small'));
+    const owner = track(node('div', { id: 'fosOwnerFields', class: 'fos-owner-fields', dir: 'rtl' }));
+    owner.append(node('h2', { id: 'fosKindLabel', class: 'fos-heading' }, 'نوع التمويل الجديد'));
+    refs.fosKinds = node('div', { id: 'fosKinds', class: 'fos-kind-grid', role: 'group', 'aria-labelledby': 'fosKindLabel' });
+    Object.entries(names).forEach(([key, text]) => {
+      refs.fosKinds.append(node('button', { id: 'fosKind-' + key, type: 'button', 'data-fos-kind': key, 'aria-pressed': String(key === kind) }, text));
+    });
+    refs.fosModeHint = node('p', { id: 'fosModeHint', class: 'fos-hint' });
+    owner.append(refs.fosKinds, refs.fosModeHint);
+    refs.fosRegulatedFields = node('div', { id: 'fosRegulatedFields', class: 'fos-field-grid' });
+    refs.fosRegulatedFields.append(
+      field('fosIncome', 'إجمالي الدخل الشهري المؤهّل الموثّق (ريال)', 'الدخل المحتسب وفق مستندات التمويل وسياسة الجهة، وليس تلقائيًا صافي المبلغ المودع. أدخله مستقلاً؛ لا ننقل صافي الراتب إليه.', 'أدخل إجمالي الدخل المؤهّل'),
+      field('fosDirect', 'التمويل الجديد باستقطاع مباشر من الراتب أو المعاش', '', '', true),
+      field('fosSalary', 'الراتب أو المعاش الموثّق لقيد الاستقطاع (ريال)', 'أدخل أساس الراتب أو المعاش الموثّق بالتعريف النظامي للجهة. لا تفترض أن صافي المبلغ المودع هو الراتب الإجمالي أو الموثّق.', 'أدخل الراتب الموثّق'),
+      field('fosPolicy', 'نسبة سياسة الممول الموثّقة (%)', 'لدخل 25,000 ريال فأكثر: أدخل سقفًا موثّقًا من الجهة لمجموع الالتزامات؛ إن اختلفت حدود المنتج فاستعمل الأقل المنطبق كسقف محافظ. لا نسبة تلقائية، ويبقى قيد الراتب عند انطباقه.', 'أدخل نسبة السياسة الموثّقة'),
+      field('fosSupport', 'التمويل الجديد عقاري مدعوم مؤهّل', 'لمنتج عقاري جديد ودخل مؤهّل 15,000 ريال فأقل فقط: تأكد من الاستفادة المؤهّلة من وزارة الإسكان أو صندوق التنمية العقارية. العقاري القائم وحده لا يعني وجود دعم.', '', true),
+      field('fosPayroll', 'المستقطع القائم مباشرة من الراتب ضمن الالتزامات (ريال)', '', 'أدخل المبلغ صراحةً أو 0')
+    );
+    refs.fosDirectHint = refs.fosDirectField.querySelector('small');
+    refs.fosPayrollHint = refs.fosPayrollField.querySelector('small');
+    refs.fosPolicy.max = '100';
+    owner.append(refs.fosRegulatedFields);
+    financeCard.before(owner);
+    // Move the existing title card, without cloning or reinitializing title controls.
+    titleCard = byId('smartTitleOptions').closest('.smart-input-card');
+    titleAnchor = document.createComment('fos original title card position');
+    titleCard.before(titleAnchor);
+    const titleDetails = track(node('details', { id: 'fosTitleDetails', class: 'fos-title-details' }));
+    titleDetails.append(node('summary', { id: 'fosTitleSummary' }, 'خيارات مسمى النتيجة والصورة'));
+    titleDetails.append(node('p', { class: 'fos-hint' }, 'يبقى العنوان المخصص متاحًا في النتيجة والصورة. كما في السابق، يحدد المسمى العقاري سقف المدة العقارية؛ وقد تحدّ المدة إعدادات الجهة.'));
+    titleAnchor.after(titleDetails);
+    titleDetails.append(titleCard);
+    // Reuse the real engine fields. Suppress only the old inline auto-percent handlers.
+    pct.removeAttribute('oninput');
+    pct.min = '0'; pct.max = '80'; pct.step = '0.01';
+    pct.value = manualPct;
+    hideOriginal(pct.parentElement.querySelector('label'));
+    refs.fosPctLabel = track(node('label', { id: 'fosPctLabel', for: 'smartDeductionPercent' }));
+    pct.before(refs.fosPctLabel);
+    refs.fosPctHint = appendHint(pct.parentElement, 'fosPctHint', '');
+    describe(pct, 'fosPctHint');
+    const net = remember(byId('smartSalary'));
+    net.removeAttribute('oninput');
+    net.required = true; net.min = '0'; net.step = '0.01';
+    net.setAttribute('aria-label', 'صافي الراتب الشهري المودع — مطلوب للحسبة');
+    appendHint(net.parentElement, 'fosNetHint', 'هذا صافي الراتب المودع المستخدم في محرك الحسبة. يبقى مطلوبًا في جميع الأنواع، ولا يُستخدم بدلاً من إجمالي الدخل أو الراتب الموثّق في الحقول أعلاه.');
+    describe(net, 'fosNetHint');
+    remember(byId('smartHasMortgage')).removeAttribute('onchange');
+    appendHint(byId('smartHasMortgage').closest('label'), 'fosMortgageHint', 'هذا قرض عقاري قائم، وليس اختيارًا لنوع التمويل الجديد أو إثباتًا للدعم. يُحتسب الأعلى من القسط الحالي وأعلى قسط متوقع مرة واحدة.');
+    describe(byId('smartHasMortgage'), 'fosMortgageHint');
+    appendHint(byId('smartTypeGrid').closest('.smart-section'), 'fosRetiredHint', 'حدد حالة العميل الفعلية. التقاعد يؤثر في قيد الاستقطاع المباشر عند انطباقه، ولا يغيّر نسبة المحاكاة الحرة.');
+    refs.obligationsSection = byId('smartExternal').closest('.smart-section');
+    appendHint(refs.obligationsSection, 'fosExistingHint', 'أدخل الأقساط القائمة في حقولها الأصلية فقط. خانة الالتزامات الأخرى هي إجمالي بنودها؛ لا تُكرر الشخصي أو العقاري، ولا تضف المستقطع من الراتب مرة ثانية.');
+    listen(root, 'input', onBeforeChange, true);
+    listen(root, 'change', onBeforeChange, true);
+    listen(root, 'input', onAfterChange);
+    listen(root, 'change', onAfterChange);
+    listen(refs.fosKinds, 'click', event => {
+      const button = event.target.closest('[data-fos-kind]');
+      if (button) setKind(button.dataset.fosKind);
+    });
+    // Parent must owner-guard refreshSmartAutoDeduction/updateSmartDeductionUi:
+    // original selectSmartType() is retained and may call the old auto-percent path.
+    // Invalidate before old row/button handlers, refresh after they have updated the DOM.
+    listen(root, 'click', event => { if (relevantClick(event)) invalidate(); }, true);
+    listen(root, 'click', event => { if (relevantClick(event)) { sync(); requestPreview(); } });
+    sync(); invalidate(); requestPreview();
+    return true;
+  }
+  function unmount() {
+    if (!root) return false;
+    listeners.forEach(remove => remove());
+    listeners = [];
+    if (titleCard && titleAnchor && titleAnchor.parentNode) titleAnchor.replaceWith(titleCard);
+    // Restore original preview child nodes (not a serialized or cloned replacement).
+    byId('smartEligibilityPreview').replaceChildren(...previewChildren);
+    byId('smartDeductionPercent').value = initialPctValue;
+    inserted.reverse().forEach(el => el.remove());
+    records.reverse().forEach(({ el, attrs }) => {
+      Array.from(el.attributes).forEach(attr => el.removeAttribute(attr.name));
+      attrs.forEach(([name, value]) => el.setAttribute(name, value));
+    });
+    root.classList.remove('fos-owner-active');root.removeAttribute('data-fos-kind');
+    root = null; refs = {}; records = []; inserted = [];
+    titleCard = null; titleAnchor = null; previewChildren = [];
+    return true;
+  }
+  function read() {
+    if (!root) return null;
+    const regulated = kind !== 'free';
+    const income = regulated ? number(refs.fosIncome) : undefined;
+    const direct = kind === 'personal' || (regulated && directChoice);
+    const rawPct = kind === 'free' ? number(byId('smartDeductionPercent')) : undefined;
+    const pct = kind !== 'free' ? undefined : rawPct === undefined ? 0
+      : (!isNumber(rawPct) || rawPct < 0 || rawPct > 80) ? NaN : rawPct;
+    const hasMortgage = byId('smartHasMortgage').checked;
+    return {
+      kind,
+      retired: !!byId('smartTypeGrid').querySelector('[data-type="retired"].active'),
+      // Net is policy-relevant only in free. It remains REQUIRED in the real
+      // engine field for all modes; paint also refuses a missing/invalid net.
+      net: kind === 'free' ? number(byId('smartSalary')) : undefined,
+      salary: direct ? number(refs.fosSalary) : undefined,
+      income,
+      pct,
+      policyPct: regulated && isNumber(income) && income >= 25000 ? (number(refs.fosPolicy) ?? null) : null,
+      supported: kind === 'mortgage' && isNumber(income) && income > 0 && income <= 15000 && refs.fosSupport.checked,
+      direct,
+      personal: number(byId('smartPersonalInstallment')),
+      // The legacy list already synchronizes its SUM into smartExternal. Never add it twice.
+      other: number(byId('smartExternal')),
+      hasMortgage,
+      mortgageNow: hasMortgage ? number(byId('smartMortgageCurrent')) : undefined,
+      mortgageMax: hasMortgage ? number(byId('smartMortgageMax')) : undefined,
+      payroll: direct ? (existingTotal() > 0 ? (number(refs.fosPayroll) ?? null) : 0) : null
+    };
+  }
+  function money(value) {
+    // Deliberately return plain locale text, even if a legacy money helper emits HTML.
+    return new Intl.NumberFormat('ar-SA', { maximumFractionDigits: 2 }).format(value) + ' ريال';
+  }
+  function paint(e) {
+    if (!root) return;
+    sync();
+    const preview = byId('smartEligibilityPreview');
+    const pctInput = byId('smartDeductionPercent');
+    const net = number(byId('smartSalary'));
+    const manual = number(pctInput);
+    let inputError = !isNumber(net) || net <= 0 ? 'أدخل صافي الراتب المودع بقيمة صحيحة وموجبة؛ هذا الحقل مطلوب لمحرك الحسبة في جميع الأنواع.' : '';
+    if (kind === 'free' && manual !== undefined && (!isNumber(manual) || manual < 0 || manual > 80)) {
+      inputError = 'نسبة المحاكاة الحرة يجب أن تكون رقمًا من 0 إلى 80 فقط؛ لا تُقرب أو تُخفض تلقائيًا.';
+    }
+    if (inputError || !e || e.valid !== true) {
+      if (kind !== 'free') pctInput.value = '';
+      preview.setAttribute('data-fos-state', 'incomplete');
+      preview.textContent = inputError || String(e?.reason || 'أكمل البيانات المطلوبة لتحديد القيد الحاكم والقسط المتاح.');
+      return;
+    }
+    if (kind !== 'free') pctInput.value = isNumber(e.percent) ? String(e.percent) : '';
+    if (![e.percent, e.cap, e.base, e.deducted, e.available, e.effective].every(isNumber)) {
+      if (kind !== 'free') pctInput.value = '';
+      preview.setAttribute('data-fos-state', 'incomplete');
+      preview.textContent = String(e.reason || 'لم يكتمل بيان القيد الحاكم؛ أكمل البيانات المطلوبة ولا تعتمد نتيجة سابقة.');
+      return;
+    }
+    preview.setAttribute('data-fos-state', e.available > 0 ? 'available' : 'unavailable');
+    const percent = new Intl.NumberFormat('ar-SA', { maximumFractionDigits: 4 }).format(e.percent) + '% — ';
+    const baseLabel = e.key === 'free' ? 'صافي الراتب المودع' : e.key === 'payroll'
+      ? 'الراتب أو المعاش النظامي الموثّق' : 'إجمالي الدخل المؤهّل الموثّق';
+    const availableRatio = '؛ المتاح بعد الالتزامات كنسبة من أساس القيد: '
+      + new Intl.NumberFormat('ar-SA', { maximumFractionDigits: 4 }).format(e.effective) + '%';
+    preview.textContent = (kind === 'free' ? 'محاكاة يدوية غير معتمدة — ' : '')
+      + 'نسبة سقف القيد ومبلغه: ' + percent + money(e.cap)
+      + '؛ السبب: ' + String(e.reason) + '؛ الأساس (' + baseLabel + '): ' + money(e.base)
+      + ' ← الالتزامات المحتسبة لهذا القيد: ' + money(e.deducted)
+      + ' ← المتاح لقسط جديد: ' + money(e.available)
+      + availableRatio
+      + (e.available <= 0 ? '؛ لا يوجد قسط موجب متاح بهذه البيانات.' : '؛ تقديري ويخضع لاعتماد الجهة.');
+  }
+  function setKind(next) {
+    if (!Object.prototype.hasOwnProperty.call(names, next)) throw new RangeError('Unknown owner finance kind: ' + next);
+    if (!root) { kind = next; return; }
+    if (kind === 'free') manualPct = byId('smartDeductionPercent').value;
+    kind = next;
+    invalidate(); sync(); requestPreview();
+  }
+  return { mount, unmount, read, paint, get kind() { return kind; }, get name() { return names[kind]; }, setKind };
+})();
+
+// Private to an explicitly owner-launched visit; merely opening smartPage or
+// calling its shared calculation from the portal does not activate this policy.
+let finoOwnerSmartVisit = null;
+function finoOwnerSmartIdentity() {
+  return activeAccess?.record?.central === true && activeAccess.record.owner === true &&
+    window.F99OwnerDesktop?.isOwner?.() === true;
+}
+function finoOwnerSmartActive() {
+  return !!finoOwnerSmartVisit && finoOwnerSmartVisit.token === finoCentralAdminToken &&
+    finoOwnerSmartIdentity() && !!document.querySelector('#smartPage.active,#smartResultPage.active');
+}
+function finoOwnerSmartLeave() {
+  const visit = finoOwnerSmartVisit;
+  if (!visit) return;
+  finoOwnerSmartVisit = null;
+  visit.watch.disconnect(); window.removeEventListener('pagehide',finoOwnerSmartLeave);
+  window.removeEventListener('f99owner:destroyed',finoOwnerSmartLeave);
+  finoOwnerSmartForm.unmount();
+  document.getElementById('smartHasMortgage').checked=visit.legacyMortgageChecked;
+  if (smartLastResult?.ownerSmartPolicy) {
+    // An owner-only result must not stand in for a restored portal/customer result.
+    const sameOwner = visit.token === finoCentralAdminToken && finoOwnerSmartIdentity();
+    smartLastResult = sameOwner ? visit.beforeResult : null;
+    const el = document.getElementById('smartResults');
+    if (visit.beforeDom) el?.replaceChildren(...(sameOwner ? visit.beforeDom : []));
+    if (sameOwner) {
+      document.getElementById('smartResultPageTitle').textContent = visit.beforeTitle;
+      document.getElementById('smartResultPageSub').textContent = visit.beforeSub;
+    }
+  }
+}
+function finoOwnerSmartEnter() {
+  if (!finoOwnerSmartIdentity() || !document.querySelector('#smartPage.active')) return;
+  if (finoOwnerSmartActive()) return;
+  if (finoOwnerSmartVisit) finoOwnerSmartLeave();
+  const watch = new MutationObserver(() => { if (!finoOwnerSmartActive()) finoOwnerSmartLeave(); });
+  finoOwnerSmartVisit = {token:finoCentralAdminToken,watch,beforeResult:smartLastResult,beforeDom:null,legacyMortgageChecked:document.getElementById('smartHasMortgage').checked,
+    beforeTitle:document.getElementById('smartResultPageTitle').textContent,
+    beforeSub:document.getElementById('smartResultPageSub').textContent};
+  for (const id of ['smartPage','smartResultPage']) watch.observe(document.getElementById(id),{attributes:true,attributeFilter:['class']});
+  window.addEventListener('pagehide',finoOwnerSmartLeave);
+  window.addEventListener('f99owner:destroyed',finoOwnerSmartLeave);
+  finoOwnerSmartForm.mount(); updateSmartEligibilityPreview();
+}
+function finoOwnerSmartMoney(value) {
+  return Number(value).toLocaleString('en-US',{maximumFractionDigits:2})+' ريال';
+}
+function finoOwnerSmartBaseName(e) {
+  return e.key==='free'?'صافي الراتب':(e.key==='payroll'?'الراتب أو المعاش الموثّق':'إجمالي الدخل المؤهل الموثّق');
+}
+function finoOwnerSmartRatioHtml(e, installment) {
+  const baseName=finoOwnerSmartBaseName(e), effective=100*installment/e.base;
+  return `<div class="smart-result-ratio" data-fos-result><span>سقف ${portalEsc(baseName)} المطبق</span><b data-fos-cap>${fmt(e.percent)}%</b></div>
+    <div class="smart-result-ratio" data-fos-result><span>القسط الفعلي كنسبة من ${portalEsc(baseName)} (${finoOwnerSmartMoney(e.base)})</span><b data-fos-effective>${fmt(effective)}%</b></div>`;
+}
+// The optional impact panel compares the same policy with and without existing
+// obligations. It never feeds its explanatory figures back into eligibility.
+function finoOwnerSmartImpact(x,e,months,factor,fees) {
+  const clear = finoOwnerSmartPolicy({...x,personal:0,other:0,hasMortgage:false,mortgageNow:0,mortgageMax:0,payroll:0});
+  const full = clear.available, delta=Math.max(0,full-e.available), principal = amount => amount*months/factor;
+  const relevant=e.deducted;
+  return {ownerSmart:true,affected:delta>0.005,allowedExternalWithoutImpact:Math.max(0,relevant-delta),excess:delta,
+    personalCap:full,actualInstallment:e.available,installmentReduction:delta,principalWithoutImpact:principal(full),
+    principalActual:principal(e.available),principalReduction:principal(delta),netWithoutImpact:principal(full)*(1-fees.totalRate),
+    netActual:principal(e.available)*(1-fees.totalRate),netReduction:principal(delta)*(1-fees.totalRate),total:e.total};
+}
+function finoOwnerSmartImpactText(info) {
+  return `إجمالي الالتزامات القائمة ${finoOwnerSmartMoney(info.total)}. القسط المتاح قبلها ${finoOwnerSmartMoney(info.personalCap)} وبعدها ${finoOwnerSmartMoney(info.actualInstallment)}؛ الفرق ${finoOwnerSmartMoney(info.installmentReduction)} شهرياً.`;
+}
+function finoOwnerSmartImpactPanel(markup,info) {
+  // Retain the original edit/apply/share controls and their handlers; label the
+  // owner scenario rather than presenting a different calculator's thresholds.
+  const template=document.createElement('template');template.innerHTML=markup;
+  const title=template.content.querySelector('.obligation-owner-title');if(title)title.textContent='أثر الالتزامات القائمة على الحسبة';
+  const grid=template.content.querySelector('.obligation-owner-grid');if(grid){
+    grid.replaceChildren();
+    for(const [label,value] of [['مجموع الالتزامات القائمة',info.total],['القسط المتاح دون التزامات',info.personalCap],['القسط المتاح بعد الالتزامات',info.actualInstallment],['النقص في القسط الشهري',info.installmentReduction],['الحد التمويلي قبل الرسوم دون التزامات',info.principalWithoutImpact],['الحد التمويلي قبل الرسوم مع الالتزامات',info.principalActual]]){
+      const row=document.createElement('div');row.className='obligation-owner-item';const small=document.createElement('small'),b=document.createElement('b');small.textContent=label;b.textContent=finoOwnerSmartMoney(value);row.append(small,b);grid.append(row);
+    }
+  }
+  return template.innerHTML;
+}
+
 function setSmartFinanceKind(kind,btn=null){
   if(activeAccess?.record?.central&&!activeAccess?.record?.owner){
     const choice=fino99ActivePackage().calculator;
@@ -13170,7 +13996,7 @@ function smartConsumerCompanyEligibility(data={}){
 }
 function normalizeSmartTermMonths(value){
   const n=Math.floor(Number(value||60));
-  const kind=smartTitleMode==='mortgage'?'mortgage':(smartFinanceKind==='consumer'?'consumer':'personal');
+  const kind=smartTitleMode==='mortgage'?'mortgage':((finoOwnerSmartActive()?finoOwnerSmartForm.kind:smartFinanceKind)==='consumer'?'consumer':'personal');
   const defaultCap=kind==='mortgage'?360:60;
   const capSetting=Number(window.F99CFinanceSettings?.max_terms?.[kind]);
   const cap=Number.isFinite(capSetting)&&capSetting>=1?Math.min(defaultCap,capSetting):defaultCap;
@@ -13193,19 +14019,20 @@ function setSmartTitleMode(mode,btn=null){
   smartTitleMode=mode||'personal';
   document.querySelectorAll('#smartTitleOptions .smart-title-option').forEach(x=>x.classList.toggle('active',x.dataset.mode===smartTitleMode));
   document.getElementById('smartCustomTitleWrap')?.classList.toggle('show',smartTitleMode==='custom');
-  if(smartLastResult){smartLastResult.displayTitle=smartEffectiveTitle();const t=document.getElementById('smartResultPageTitle');if(t)t.textContent=smartShortTitle();}
+  if(smartLastResult&&(!finoOwnerSmartActive()||smartLastResult.ownerSmartPolicy)){smartLastResult.displayTitle=smartEffectiveTitle();const t=document.getElementById('smartResultPageTitle');if(t)t.textContent=smartShortTitle();}
 }
 function setSmartCustomTitle(v){smartCustomTitle=String(v||'').trim()}
 function setSmartHasMortgage(v){
   if(!fino99ActiveCodeHasFeature('allowMortgage'))return;
   smartHasMortgage=!!v;
-  smartDeductionManual=false;
+  if(!finoOwnerSmartActive())smartDeductionManual=false;
   document.getElementById('smartMortgageFields')?.classList.toggle('show',smartHasMortgage);
   if(!smartHasMortgage){smartMortgageCurrent=0;smartMortgageMax=0;}
   refreshSmartAutoDeduction(true);
   updateSmartEligibilityPreview();
 }
 function setSmartDeductionPercent(v,manual=true){
+  if(finoOwnerSmartActive()){updateSmartEligibilityPreview();return;}
   const n=Number(v);
   if(Number.isFinite(n)&&n>=0&&n<=80){smartDeductionPercent=n;if(manual)smartDeductionManual=true;}
   updateSmartDeductionUi();
@@ -13216,6 +14043,7 @@ smartTermMonths=normalizeSmartTermMonths(v);
   if(a&&Number(a.value)!==smartTermMonths)a.value=String(smartTermMonths);
 }
 function refreshSmartAutoDeduction(force=false){
+  if(finoOwnerSmartActive()){updateSmartEligibilityPreview();return;}
   const salary=Number(document.getElementById('smartSalary')?.value||0);
   if(force||!smartDeductionManual){
     smartDeductionPercent=smartAutoDeductionPercent(salary);
@@ -13224,6 +14052,7 @@ function refreshSmartAutoDeduction(force=false){
   updateSmartDeductionUi();
 }
 function updateSmartDeductionUi(){
+  if(finoOwnerSmartActive()){updateSmartEligibilityPreview();return;}
   const salary=Number(document.getElementById('smartSalary')?.value||0);
   const desc=document.getElementById('smartDeductionDesc');
   if(desc)desc.textContent=smartHasMortgage
@@ -13244,6 +14073,7 @@ function smartTotalExistingObligations(){
   return Math.max(0,external)+smartMortgageObligation();
 }
 function updateSmartEligibilityPreview(){
+  if(finoOwnerSmartActive()){const x=finoOwnerSmartForm.read();if(x)finoOwnerSmartForm.paint(finoOwnerSmartPolicy(x));return;}
   const el=document.getElementById('smartEligibilityPreview');
   if(!el)return;
   const salary=Number(document.getElementById('smartSalary')?.value||0);
@@ -13294,6 +14124,7 @@ function smartEligibilityForData(data={}){
   return {salary,pct,cap,external,mortgageUsed,obligations,available:cap-obligations};
 }
 function smartRatio80NoteText(r=smartLastResult){
+  if(r?.ownerSmartPolicy)return '';
   return Number(r?.salary||0)>=25000
     ?'تنويه: بعض الجهات قد تسمح بنسبة استقطاع تصل إلى 80% للرواتب من 25,000 ريال فأكثر حسب المنتج وسياسة الجهة الممولة.'
     :'';
@@ -13316,6 +14147,7 @@ function canRunSmartCalculator(){
   return Array.isArray(services)&&services.includes('smart');
 }
 async function calculateSmartPersonal(fromResult=false,f99InheritedWait0736=null){
+  const ownerVisit=finoOwnerSmartActive()&&!f99InheritedWait0736?finoOwnerSmartVisit:null;
   const quotaContext=f99QuotaCapture();
   const f99Wait0736=f99InheritedWait0736||f99CalcWait0736('calc',()=>f99CalcCurrent0736(quotaContext),'smart');
   let f99WaitDone0736=false;
@@ -13323,6 +14155,7 @@ async function calculateSmartPersonal(fromResult=false,f99InheritedWait0736=null
   if(typeof window.F99V32BeforeFinance==='function' && !(await window.F99V32BeforeFinance('smart')))return false;
   if(!f99QuotaIsCurrent(quotaContext))return false;
   if(!canRunSmartCalculator())return;
+  if(ownerVisit && (!finoOwnerSmartActive()||ownerVisit!==finoOwnerSmartVisit))return false;
   const preservedSmartControls=fromResult?captureSmartResultControls():null;
 
   const salary=Number(document.getElementById('smartSalary')?.value||0);
@@ -13340,15 +14173,26 @@ async function calculateSmartPersonal(fromResult=false,f99InheritedWait0736=null
   if(earlySettlement<0 || external<0){alert('القيم لا يمكن أن تكون أقل من صفر');return}
 
   refreshSmartAutoDeduction();
-  const deductionPercent=Math.max(0,Math.min(80,Number(smartDeductionPercent||0)));
-  if(!fino99ActiveCodeHasFeature('allowMortgage'))smartHasMortgage=false;
+  const ownerInputs=ownerVisit?finoOwnerSmartForm.read():null;
+  const ownerPolicy=ownerVisit?finoOwnerSmartPolicy(ownerInputs):null;
+  if(ownerPolicy&&(!ownerPolicy.valid||!ownerPolicy.eligible)){alert(ownerPolicy.reason);return false;}
+  const deductionPercent=ownerPolicy?ownerPolicy.percent:Math.max(0,Math.min(80,Number(smartDeductionPercent||0)));
+  if(!ownerInputs&&!fino99ActiveCodeHasFeature('allowMortgage'))smartHasMortgage=false;
+  if(!ownerInputs){
   smartPersonalInstallment=Number(document.getElementById('smartPersonalInstallment')?.value||smartPersonalInstallment||0);
   smartMortgageCurrent=Number(document.getElementById('smartMortgageCurrent')?.value||smartMortgageCurrent||0);
   smartMortgageMax=Number(document.getElementById('smartMortgageMax')?.value||smartMortgageMax||0);
-  const mortgageObligation=smartHasMortgage?Math.max(0,smartMortgageCurrent,smartMortgageMax):0;
+  }
+  const hasExistingMortgage=ownerInputs?ownerInputs.hasMortgage:smartHasMortgage;
+  const mortgageObligation=ownerPolicy?ownerPolicy.mortgage:(smartHasMortgage?Math.max(0,smartMortgageCurrent,smartMortgageMax):0);
 
   let existingObligations,deductionCap,totalCap,personalCap,availableAfterOther,installment,consumerEligibility=null;
-  if(['consumer','company'].includes(smartFinanceKind)){
+  if(ownerPolicy){
+    existingObligations=ownerPolicy.total; deductionCap=ownerPolicy.cap;
+    totalCap=ownerPolicy.constraints.find(rule=>rule.key==='total')?.cap??deductionCap;
+    personalCap=ownerPolicy.constraints.find(rule=>rule.key==='payroll')?.cap??deductionCap;
+    availableAfterOther=ownerPolicy.available; installment=availableAfterOther;
+  }else if(['consumer','company'].includes(smartFinanceKind)){
     consumerEligibility=smartConsumerCompanyEligibility({
       salary,personalInstallment:smartPersonalInstallment,external,
       hasMortgage:smartHasMortgage,mortgageCurrent:smartMortgageCurrent,mortgageMax:smartMortgageMax,
@@ -13452,7 +14296,7 @@ async function calculateSmartPersonal(fromResult=false,f99InheritedWait0736=null
   const gross=principal*factor;
   const finalInstallment=gross/months;
   const profit=gross-principal;
-  const obligationImpact=obligationImpactInfo(
+  const obligationImpact=ownerPolicy?finoOwnerSmartImpact(ownerInputs,ownerPolicy,months,factor,feeRates):obligationImpactInfo(
     salary,external,smartCustomerType,rate,months,commodityEnabled
   );
 
@@ -13475,13 +14319,17 @@ async function calculateSmartPersonal(fromResult=false,f99InheritedWait0736=null
     const accepted=await window.F99V21ConsumeCalculation('smart',quotaIntent);
     if(!accepted||!f99QuotaIsCurrent(quotaContext))return false;
   }
+  if(ownerVisit && (!finoOwnerSmartActive()||ownerVisit!==finoOwnerSmartVisit))return false;
   const calcPreviousSmart=smartLastResult;
   smartLastResult={
     salary,rate,earlySettlement,external,commodityEnabled,
-    hasMortgage:smartHasMortgage,deductionPercent,
-    financeKind:smartFinanceKind,financeKindName:smartFinanceKindName(),
-    personalInstallment:smartPersonalInstallment,
-    mortgageCurrent:smartMortgageCurrent,mortgageMax:smartMortgageMax,mortgageObligation,
+    hasMortgage:hasExistingMortgage,deductionPercent:ownerPolicy?100*finalInstallment/ownerPolicy.base:deductionPercent,
+    ...(ownerPolicy?{ownerSmartPolicy:ownerPolicy}:{}),
+    financeKind:ownerPolicy?'owner-'+ownerInputs.kind:smartFinanceKind,
+    financeKindName:ownerPolicy?finoOwnerSmartForm.name:smartFinanceKindName(),
+    personalInstallment:ownerInputs?ownerInputs.personal:smartPersonalInstallment,
+    mortgageCurrent:ownerInputs?(ownerInputs.mortgageNow??0):smartMortgageCurrent,
+    mortgageMax:ownerInputs?(ownerInputs.mortgageMax??0):smartMortgageMax,mortgageObligation,
     existingObligations,consumerEligibility,
     displayTitle:smartEffectiveTitle(),titleMode:smartTitleMode,
     totalCap,personalCap,availableAfterOther,eligibleMaximumInstallment,
@@ -13503,6 +14351,7 @@ async function calculateSmartPersonal(fromResult=false,f99InheritedWait0736=null
     smartLastResult=committed.data.payload.print.result;
   }
   const result=document.getElementById('smartResults');
+  if(ownerVisit && !ownerVisit.beforeDom)ownerVisit.beforeDom=Array.from(result.childNodes);
   const pageTitle=document.getElementById('smartResultPageTitle');
   const pageSub=document.getElementById('smartResultPageSub');
   if(pageTitle)pageTitle.textContent=smartShortTitle();
@@ -13522,7 +14371,7 @@ async function calculateSmartPersonal(fromResult=false,f99InheritedWait0736=null
     </div>
 
     ${obligationImpact.affected
-      ? obligationOwnerSummaryHtml(
+      ? (ownerPolicy?(...args)=>finoOwnerSmartImpactPanel(obligationOwnerSummaryHtml(...args),obligationImpact):obligationOwnerSummaryHtml)(
           obligationImpact,
           external,
           'smartExternalObligationEdit',
@@ -13551,15 +14400,15 @@ async function calculateSmartPersonal(fromResult=false,f99InheritedWait0736=null
       </div>
     </div>
 
-    ${smartOwnerShowsDeduction()?`<div class="smart-result-ratio">
+    ${ownerPolicy?(smartOwnerShowsDeduction()?finoOwnerSmartRatioHtml(ownerPolicy,finalInstallment):''):smartOwnerShowsDeduction()?`<div class="smart-result-ratio">
       <span>نسبة الاستقطاع المستخدمة في الحسبة${smartHasMortgage?' • يوجد عقاري قائم':''}</span>
       <b>${fmt(deductionPercent)}%</b>
     </div>`:''}
-    ${['consumer','company'].includes(smartFinanceKind)?`<div class="smart-eligibility-box">${smartFinanceKindName()} • قسط الشخصي القائم ${money(smartPersonalInstallment)} • الالتزامات الأخرى ${money(external)}${smartHasMortgage?` • أعلى قسط عقاري ${money(mortgageObligation)}`:''} • المتاح للقسط الجديد ${money(availableAfterOther)}</div>`:(smartHasMortgage?`<div class="smart-eligibility-box">القسط العقاري المحتسب: ${money(mortgageObligation)} • الالتزامات الأخرى: ${money(external)} • المتاح للقسط الجديد: ${money(availableAfterOther)}</div>`:'')}
-    ${smartOwnerShowsDeduction()&&salary>=25000?`<div class="smart-ratio-note">${portalEsc(smartRatio80NoteText({salary}))}</div>`:''}
+    ${ownerPolicy?`<div class="smart-eligibility-box">${portalEsc(finoOwnerSmartForm.name)} • مجموع الالتزامات القائمة ${finoOwnerSmartMoney(ownerPolicy.total)} • المحتسب ضمن القيد المحدّد للقسط ${finoOwnerSmartMoney(ownerPolicy.deducted)} • أعلى قسط متاح ${finoOwnerSmartMoney(availableAfterOther)}${smartOwnerShowsDeduction()?' • '+portalEsc(ownerPolicy.reason):''}</div>`:['consumer','company'].includes(smartFinanceKind)?`<div class="smart-eligibility-box">${smartFinanceKindName()} • قسط الشخصي القائم ${money(smartPersonalInstallment)} • الالتزامات الأخرى ${money(external)}${smartHasMortgage?` • أعلى قسط عقاري ${money(mortgageObligation)}`:''} • المتاح للقسط الجديد ${money(availableAfterOther)}</div>`:(smartHasMortgage?`<div class="smart-eligibility-box">القسط العقاري المحتسب: ${money(mortgageObligation)} • الالتزامات الأخرى: ${money(external)} • المتاح للقسط الجديد: ${money(availableAfterOther)}</div>`:'')}
+    ${!ownerPolicy&&smartOwnerShowsDeduction()&&salary>=25000?`<div class="smart-ratio-note">${portalEsc(smartRatio80NoteText({salary}))}</div>`:''}
 
     <div class="finance-details">
-      <div class="finance-detail key"><small>القسط الشهري المحتسب</small><b>${money(finalInstallment)}</b></div>
+      <div class="finance-detail key"><small>القسط الشهري المحتسب</small><b>${ownerPolicy?finoOwnerSmartMoney(finalInstallment):money(finalInstallment)}</b></div>
       <div class="finance-detail debt"><small>الالتزامات الشهرية الأخرى</small><b>${money(external)}</b></div>
       <div class="finance-detail"><small>مدة التمويل</small><b>${months} شهر</b></div>
 
@@ -14048,7 +14897,7 @@ async function ownerLogout(){
 }
 function ownerOpenSmartPortal(){openFINOSmartPortal(false)}
 function ownerOpenBuyout(){openFINOSmartPortal(false);setTimeout(()=>startFINOPortalBuyout(),40)}
-function ownerOpenSmartCalculator(){renderSmartBanks();showPage('smartPage');setTimeout(()=>document.getElementById('smartSalary')?.focus(),100)}
+function ownerOpenSmartCalculator(){renderSmartBanks();showPage('smartPage');finoOwnerSmartEnter();setTimeout(()=>document.getElementById('smartSalary')?.focus(),100)}
 function ownerOpenAdminSection(section){
   if(section==='contracts'||section==='archive'){window.f99v4OpenContracts?.(section==='archive'?'archive':'templates');return;}
   if(section==='full'){window.f99fixOpenAdmin?.();return;}
@@ -16253,8 +17102,8 @@ ${smartOwnerShowsRate()?`📈 هامش الربح: ${englishNumber(r.rate,2)}%
 • صافي الراتب: ${englishMoney(r.salary)}
 • الحد الأعلى للتمويل ${r.requestedNetMode?'الصافي بعد الرسوم':'قبل الرسوم'}: ${englishMoney(r.requestedNetMode?r.maxNetBeforeDebt:r.maxPrincipal)}
 ${smartCustomAmountEnabled?`• مبلغ التمويل المحدد: ${englishMoney(r.requested)} (${r.requestedNetMode?'صافي بعد الرسوم':'قبل الرسوم'})
-`:''}• القسط الشهري: ${englishMoney(r.installment)}
-${smartOwnerShowsDeduction()?`• نسبة الاستقطاع المستخدمة: ${englishNumber(r.deductionPercent,2)}%
+`:''}• القسط الشهري: ${r.ownerSmartPolicy?finoOwnerSmartMoney(r.installment):englishMoney(r.installment)}
+${smartOwnerShowsDeduction()?`• ${r.ownerSmartPolicy?'القسط كنسبة من '+finoOwnerSmartBaseName(r.ownerSmartPolicy):'نسبة الاستقطاع المستخدمة'}: ${englishNumber(r.deductionPercent,2)}%
 `:''}• مدة التمويل: ${r.months} شهر${r.months===60?' (5 سنوات)':''}
 • إجمالي التمويل مع الأرباح: ${englishMoney(r.gross)}
 • صافي التمويل قبل الرسوم: ${englishMoney(r.principal)}
@@ -16265,7 +17114,7 @@ ${smartOwnerShowsDeduction()?`• نسبة الاستقطاع المستخدمة
 ${r.commodityEnabled?`• رسوم فرق السلعة: ${englishMoneyExact(r.commodityFee)} (قد لا توجد في بعض جهات التمويل أو بعض السلع)
 `:''}${r.earlySettlement>0?`• السداد المبكر للمديونية السابقة: ${englishMoney(r.earlySettlement)}
 `:''}${r.external>0?`• الالتزامات الشهرية الأخرى: ${englishMoney(r.external)}
-`:''}${includeSmartObligationImpactForClient()&&r.obligationImpact?.affected?`🔴 أثر الالتزامات: ${obligationImpactText(r.obligationImpact,n)}
+`:''}${includeSmartObligationImpactForClient()&&r.obligationImpact?.affected?`🔴 أثر الالتزامات: ${(r.ownerSmartPolicy?finoOwnerSmartImpactText(r.obligationImpact):obligationImpactText(r.obligationImpact,n))}
 `:''}${r.customerType==='military'?`🔴 تنويه للعسكري: ${smartMilitaryNoticeText()}
 `:''}${r.customerType==='private'?`🔴 تنويه القطاع الخاص: ${smartPrivateNoticeText()}
 `:''}${note?`🔴 ملاحظة: ${note}
@@ -17057,7 +17906,7 @@ async function createSmartResultPngBlob(){
   const smartCompactMeta=[
     r.financeKindName||'الحاسبة الذكية',
     `${r.months} شهر`,
-    ...(smartOwnerShowsDeduction()?[`استقطاع ${englishNumber(r.deductionPercent,2)}%`]:[]),
+    ...(smartOwnerShowsDeduction()?[`${r.ownerSmartPolicy?(r.ownerSmartPolicy.key==='free'?'قسط/الصافي':r.ownerSmartPolicy.key==='payroll'?'قسط/الراتب':'قسط/الدخل'):'استقطاع'} ${englishNumber(r.deductionPercent,2)}%`]:[]),
     ...(r.hasMortgage?['عقاري قائم']:[])
   ].join(' • ');
   ctx.fillText(smartCompactMeta,980,378);
@@ -17079,7 +17928,7 @@ async function createSmartResultPngBlob(){
   ctx.fillText('صافي التمويل بعد الرسوم',980,720);
   ctx.fillStyle='#173042';
   ctx.font='900 31px Cairo, Arial, sans-serif';
-  ctx.fillText(englishMoney(r.installment),490,770);
+  ctx.fillText((r.ownerSmartPolicy?finoOwnerSmartMoney(r.installment):englishMoney(r.installment)),490,770);
   ctx.fillText(englishMoney(r.netBeforeDebt),980,770);
 
   canvasRoundRect(ctx,70,825,940,195,20,'#f7fbfe','#d7e7f1');
@@ -17181,7 +18030,7 @@ async function createSmartDetailedPngBlob(){
   const smartDetailMeta=[
     r.financeKindName||smartTypeName(),
     englishMoney(r.salary),
-    ...(smartOwnerShowsDeduction()?[`استقطاع ${englishNumber(r.deductionPercent,2)}%`]:[]),
+    ...(smartOwnerShowsDeduction()?[`${r.ownerSmartPolicy?(r.ownerSmartPolicy.key==='free'?'قسط/الصافي':r.ownerSmartPolicy.key==='payroll'?'قسط/الراتب':'قسط/الدخل'):'استقطاع'} ${englishNumber(r.deductionPercent,2)}%`]:[]),
     ...(r.hasMortgage?['عقاري قائم']:[])
   ].join(' • ');
   ctx.fillText(smartDetailMeta,610,infoY+62);
@@ -17216,7 +18065,7 @@ async function createSmartDetailedPngBlob(){
   ctx.fillText(englishMoney(r.cashAfterDebt),980,cashY+120);
 
   const boxes=[
-    ['القسط الشهري',englishMoney(r.installment),false],
+    ['القسط الشهري',(r.ownerSmartPolicy?finoOwnerSmartMoney(r.installment):englishMoney(r.installment)),false],
     ...(r.earlySettlement>0?[['السداد المبكر',englishMoney(r.earlySettlement),false]]:[]),
     ['إجمالي التمويل مع الأرباح',englishMoney(r.gross),false],
     ['صافي التمويل قبل الرسوم',englishMoney(r.principal),false],
@@ -17226,7 +18075,7 @@ async function createSmartDetailedPngBlob(){
     ['ضريبة الرسوم الإدارية',englishMoneyExact(r.adminVat),false],
     ...(r.commodityEnabled?[['رسوم فرق السلعة 1%',englishMoneyExact(r.commodityFee),true]]:[]),
     ['مدة الحسبة',`${r.months} شهر`,false],
-    ...(smartOwnerShowsDeduction()?[['نسبة الاستقطاع',`${englishNumber(r.deductionPercent,2)}%`,false]]:[]),
+    ...(smartOwnerShowsDeduction()?[[r.ownerSmartPolicy?'القسط / '+finoOwnerSmartBaseName(r.ownerSmartPolicy):'نسبة الاستقطاع',`${englishNumber(r.deductionPercent,2)}%`,false]]:[]),
     ['قسط الشخصي القائم',englishMoney(r.personalInstallment||0),false]
   ];
 
@@ -17250,7 +18099,7 @@ async function createSmartDetailedPngBlob(){
     canvasRoundRect(ctx,70,y,940,120,16,'#fffafa','#efcaca');
     ctx.fillStyle='#a12626';
     ctx.font='900 15px Cairo, Arial, sans-serif';
-    drawWrappedArabic(ctx,`أثر الالتزامات: ${obligationImpactText(r.obligationImpact,currentClientName())}`,980,y+32,850,27,4);
+    drawWrappedArabic(ctx,`أثر الالتزامات: ${(r.ownerSmartPolicy?finoOwnerSmartImpactText(r.obligationImpact):obligationImpactText(r.obligationImpact,currentClientName()))}`,980,y+32,850,27,4);
     y+=140;
   }
 
@@ -33781,9 +34630,12 @@ if(d.readyState==='loading')d.addEventListener('DOMContentLoaded',mount,{once:tr
       if (!window.F99OwnerDesktop?.isOwner?.()) { clean(); return; }
       e.preventDefault(); e.stopImmediatePropagation(); clean(); window.showPage('ownerHub'); window.requestAnimationFrame(scroll);
     };
-    const observer = new MutationObserver(() => { if (!page.classList.contains('active')) clean(); });
+    // The result and its Edit action belong to this same owner-only shortcut visit.
+    const resultPage=d.getElementById('smartResultPage');
+    const observer = new MutationObserver(() => { if (!page.classList.contains('active')&&!resultPage?.classList.contains('active')) clean(); });
     back.textContent='العودة إلى رئيسية المالك'; back.dataset.owner101Back=''; back.addEventListener('click',returnHome,true);
     observer.observe(page,{attributes:true,attributeFilter:['class']});
+    if(resultPage)observer.observe(resultPage,{attributes:true,attributeFilter:['class']});
     window.addEventListener('f99owner:destroyed',clean); window.addEventListener('pagehide',clean); releaseShortcut=clean;
   }
   function ownerShortcuts(grid) {
