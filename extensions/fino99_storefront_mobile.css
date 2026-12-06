@@ -1,0 +1,66 @@
+/* FINO99 — guest browse cards only. A touch phone, not a desktop breakpoint.
+   No rule creates a state, opens a hidden control or changes an image source. */
+@media screen and (max-width: 600px) and (any-pointer: coarse),
+       screen and (min-width: 601px) and (max-width: 932px) and (orientation: landscape) and (any-pointer: coarse) and (max-device-width: 932px) {
+  body:has(#page1.active #f99l-root.f1402-public:not([hidden])):not(:has(#ownerHub.active)) #f99s-modal:has(> .f99s-sheet > .f99v6-tiles) { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; scroll-behavior: auto !important; }
+  body:has(#page1.active #f99l-root.f1402-public:not([hidden])):not(:has(#ownerHub.active)) #f99s-modal:has(> .f99s-sheet > .f99v6-tiles) > .f99s-sheet {
+    box-sizing: border-box !important; width: 100% !important; max-width: 100% !important;
+    padding: 0 max(10px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left)) !important;
+    background: #f5f7fa !important; color: #102c49 !important;
+  }
+  body:has(#page1.active #f99l-root.f1402-public:not([hidden])):not(:has(#ownerHub.active)) #f99s-modal:has(> .f99s-sheet > .f99v6-tiles) .f99v6-h { min-height: 78px !important; gap: 4px !important; margin: 0 0 12px !important; padding: 12px 44px !important; border-radius: 0 0 14px 14px !important; }
+  body:has(#page1.active #f99l-root.f1402-public:not([hidden])):not(:has(#ownerHub.active)) #f99s-modal:has(> .f99s-sheet > .f99v6-tiles) .f1402-store-title { font-size: 18px; line-height: 1.45; margin: 0 2px 10px; }
+  body:has(#page1.active #f99l-root.f1402-public:not([hidden])):not(:has(#ownerHub.active)) #f99s-modal:has(> .f99s-sheet > .f99v6-tiles) .f99v6-tiles {
+    direction: rtl; display: grid !important; grid-template-columns: repeat(2,minmax(0,1fr)) !important;
+    grid-auto-rows: 1fr; align-items: stretch !important; gap: 10px 8px !important;
+    width: 100% !important; min-width: 0; margin: 0 !important; padding: 0 !important;
+  }
+  body:has(#page1.active #f99l-root.f1402-public:not([hidden])):not(:has(#ownerHub.active)) #f99s-modal:has(> .f99s-sheet > .f99v6-tiles) .f99v6-tiles > article.f99v6-tile {
+    display: flex !important; flex-direction: column !important; align-items: stretch !important;
+    box-sizing: border-box !important; width: 100% !important; min-width: 0 !important; min-height: 0 !important; max-width: none !important;
+    margin: 0 !important; padding: 5px !important; gap: 0 !important; border: 1px solid #d8e0e9 !important;
+    border-radius: 14px !important; background: #fff !important; color: #102c49 !important; box-shadow: 0 2px 6px #102c4910 !important;
+  }
+  body:has(#page1.active #f99l-root.f1402-public:not([hidden])):not(:has(#ownerHub.active)) #f99s-modal:has(> .f99s-sheet > .f99v6-tiles) .f99v6-tiles > article.f99v6-tile > img {
+    display: block; box-sizing: border-box; width: 100% !important; height: auto !important;
+    min-height: 0 !important; max-height: none !important; max-width: 100% !important; aspect-ratio: 5 / 6 !important;
+    object-fit: contain !important; object-position: 50% 50% !important; flex: none; margin: 0 !important; padding: 0 !important;
+    border: 0 !important; border-radius: 0 !important; background: #fff !important;
+  }
+  body:has(#page1.active #f99l-root.f1402-public:not([hidden])):not(:has(#ownerHub.active)) #f99s-modal:has(> .f99s-sheet > .f99v6-tiles) .f99v6-tiles > article.f99v6-tile > div:not(.f28-product-placeholder):not(.o3-product-media) {
+    flex: 1 1 auto !important; display: flex !important; flex-direction: column !important; min-width: 0 !important;
+    padding: 7px 3px 3px !important; gap: 5px !important; text-align: start;
+  }
+  body:has(#page1.active #f99l-root.f1402-public:not([hidden])):not(:has(#ownerHub.active)) #f99s-modal:has(> .f99s-sheet > .f99v6-tiles) .f99v6-tile h3 {
+    order: -2; margin: 0 !important; padding: 0 !important; font-size: clamp(14px,3.6vw,16px) !important;
+    line-height: 1.45 !important; font-weight: 800 !important; color: #102c49 !important; overflow-wrap: anywhere;
+  }
+  body:has(#page1.active #f99l-root.f1402-public:not([hidden])):not(:has(#ownerHub.active)) #f99s-modal:has(> .f99s-sheet > .f99v6-tiles) .f99v6-tile .f99v6-price {
+    order: -1; display: flex !important; flex-wrap: wrap; align-items: baseline; justify-content: flex-start; gap: 2px 6px;
+    margin: 0 !important; padding: 0 !important; font-size: clamp(16px,4.2vw,19px) !important;
+    line-height: 1.4 !important; color: #102c49 !important; font-weight: 800 !important;
+  }
+  body:has(#page1.active #f99l-root.f1402-public:not([hidden])):not(:has(#ownerHub.active)) #f99s-modal:has(> .f99s-sheet > .f99v6-tiles) .f99v6-tile .f99v6-price s { display: inline !important; order: 1; margin: 0 !important; font-size: 12px !important; color: #526175 !important; }
+  body:has(#page1.active #f99l-root.f1402-public:not([hidden])):not(:has(#ownerHub.active)) #f99s-modal:has(> .f99s-sheet > .f99v6-tiles) .f99v6-tile .f99s-small, body:has(#page1.active #f99l-root.f1402-public:not([hidden])):not(:has(#ownerHub.active)) #f99s-modal:has(> .f99s-sheet > .f99v6-tiles) .f99v6-tile .f99v6-features {
+    font-size: clamp(12px,3vw,13px) !important; line-height: 1.48 !important;
+    margin: 0 !important; padding: 0 !important; color: #40556a !important; white-space: normal !important; overflow-wrap: anywhere;
+  }
+  body:has(#page1.active #f99l-root.f1402-public:not([hidden])):not(:has(#ownerHub.active)) #f99s-modal:has(> .f99s-sheet > .f99v6-tiles) .f99v6-tile .f99v11-promo { margin: 0 !important; padding: 5px 6px !important; background: #fbf8ef !important; border: 1px solid #e9dfc6 !important; border-radius: 8px !important; }
+  body:has(#page1.active #f99l-root.f1402-public:not([hidden])):not(:has(#ownerHub.active)) #f99s-modal:has(> .f99s-sheet > .f99v6-tiles) .f99v6-tile .f64-code-entry { margin: 0 !important; padding: 0 !important; min-width: 0 !important; }
+  body:has(#page1.active #f99l-root.f1402-public:not([hidden])):not(:has(#ownerHub.active)) #f99s-modal:has(> .f99s-sheet > .f99v6-tiles) .f99v6-tile button { box-sizing: border-box !important; min-height: 44px !important; min-width: 0 !important; max-width: 100% !important; margin-inline: 0 !important; line-height: 1.45 !important; }
+  body:has(#page1.active #f99l-root.f1402-public:not([hidden])):not(:has(#ownerHub.active)) #f99s-modal:has(> .f99s-sheet > .f99v6-tiles) .f99v6-tile .f99v6-primary, body:has(#page1.active #f99l-root.f1402-public:not([hidden])):not(:has(#ownerHub.active)) #f99s-modal:has(> .f99s-sheet > .f99v6-tiles) .f99v6-tile .f64-primary {
+    align-self: stretch; width: 100% !important; padding: 7px 3px !important; font-size: 14px !important;
+    color: #fff !important; background: #102f4c !important; border: 1px solid #b99143 !important; border-radius: 10px !important;
+  }
+  body:has(#page1.active #f99l-root.f1402-public:not([hidden])):not(:has(#ownerHub.active)) #f99s-modal:has(> .f99s-sheet > .f99v6-tiles) .f99v6-tile .f99v6-primary { margin-top: auto !important; }
+  body:has(#page1.active #f99l-root.f1402-public:not([hidden])):not(:has(#ownerHub.active)) #f99s-modal:has(> .f99s-sheet > .f99v6-tiles) .f99v6-tile .f64-toggle { width: 100% !important; font-size: 13px !important; padding: 6px 3px !important; border: 1px solid #b9c9d8 !important; border-radius: 9px !important; background: #f4f7fa !important; color: #183b5b !important; }
+  body:has(#page1.active #f99l-root.f1402-public:not([hidden])):not(:has(#ownerHub.active)) #f99s-modal:has(> .f99s-sheet > .f99v6-tiles) .f99v6-tile .f99r70-soldout { margin: auto 0 0 !important; padding: 10px 3px !important; min-height: 44px !important; border-radius: 10px !important; background: #edf0f3 !important; color: #475667 !important; border-color: #d5dce2 !important; }
+  body:has(#page1.active #f99l-root.f1402-public:not([hidden])):not(:has(#ownerHub.active)) #f99s-modal:has(> .f99s-sheet > .f99v6-tiles) .f99v6-tile .f64-client-fields { max-width: 100%; min-width: 0; box-sizing: border-box; }
+  body:has(#page1.active #f99l-root.f1402-public:not([hidden])):not(:has(#ownerHub.active)) #f99s-modal:has(> .f99s-sheet > .f99v6-tiles) .f99v6-tile .f64-hint { margin: 2px 0 4px !important; font-size: 12px !important; line-height: 1.45 !important; }
+  body:has(#page1.active #f99l-root.f1402-public:not([hidden])):not(:has(#ownerHub.active)) #f99s-modal:has(> .f99s-sheet > .f99v6-tiles) .f99v6-tiles input:not([type=checkbox]):not([type=radio]) {
+    box-sizing: border-box !important; min-width: 0 !important; max-width: 100% !important; width: 100% !important; min-height: 44px !important;
+    font-size: 16px !important; line-height: 1.4 !important; padding: 5px 6px !important; border: 1px solid #819ab0 !important;
+    border-radius: 9px !important; color: #102c49 !important; background: #fff !important; margin: 0 !important; scroll-margin-block: 12px;
+  }
+  body:has(#page1.active #f99l-root.f1402-public:not([hidden])):not(:has(#ownerHub.active)) #f99s-modal:has(> .f99s-sheet > .f99v6-tiles) .f99v6-tiles input:focus { outline: 2px solid #ad802a; outline-offset: 0; }
+}
