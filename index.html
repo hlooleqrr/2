@@ -9005,7 +9005,7 @@ async function finoRpc(fn,args={},timeoutMs=12000){
         'Content-Type':'application/json',
         'Accept':'application/json',
         // Only these existing owner APIs bind the body token to this device on the server.
-        ...((fn==='f99r107_owner_online'||fn==='f99r107_owner_push'||fn==='f99r107_native_personal_cas'||fn==='f99legacy_owner'||fn==='f99v74_owner_feedback'||fn==='f99v74_owner_feedback_moderate'||fn==='f99v74_owner_review_display'||fn==='f99r97_owner_usage_evidence'||fn==='f99r97_owner_discount_report'||fn==='f99g98_owner'||fn==='f99g98_owner_scan')&&
+        ...((fn==='f99r107_owner_online'||fn==='f99r107_owner_push'||fn==='f99r107_native_personal_cas'||fn==='f99legacy_owner'||fn==='f99v74_owner_feedback'||fn==='f99v74_owner_feedback_moderate'||fn==='f99v74_owner_review_display'||fn==='f99r97_owner_usage_evidence'||fn==='f99u_owner'||fn==='f99u_catalog'||fn==='f99u_list'||fn==='f99r97_owner_discount_report'||fn==='f99g98_owner'||fn==='f99g98_owner_scan')&&
           window.F99S12Runtime?.owner?.()===true&&!!finoCentralAdminToken&&
           (fn==='f99r107_owner_online'||fn==='f99r107_owner_push'?args?.p_admin_token:args?.p_token)===finoCentralAdminToken
           ?{'x-f99maint-device-id':finoCentralDeviceId()}:{})
@@ -10118,6 +10118,7 @@ function showPortalWorkTypes(mode){
     {label:'قطاع خاص',onclick:`chooseFINOPortalType('private')`},
     {label:'متقاعد',onclick:`chooseFINOPortalType('retired')`}
   ]));
+  if(mode==='buyout'){try{window.F99Usage103?.note?.('form_started',{service:'buyout',step:'work_type'})}catch(_){}}
 }
 
 function finoFreeSettingsDefaults(mode){
@@ -10292,6 +10293,7 @@ function startFINOPortalSmart(){
 
 function restartFINOSmartWithEdit(kind){
   if(!finoScopeAllows('smart'))return;
+  try{if(finoPortal.mode==='smart'&&(finoPortal.data.smartTitleMode||smartTitleMode)==='personal'&&(finoPortal.data.financeKind||smartFinanceKind)==='general'&&finoPortal.data.settlement===0)window.F99Usage103?.note?.('form_started',{service:'personal',bank:finoPortal.data.bankId,step:'edit_'+kind});}catch(_){}
   if(kind==='salary'){
     finoPortal.step='smart_salary';
     portalAssistant('اكتب صافي الراتب الصحيح.');
@@ -10463,6 +10465,7 @@ function chooseFINOPortalBank(id){
   finoPortal.step=finoPortal.mode==='buyout'?'buyout_salary':'smart_salary';
   portalAssistant(`${cleanClientName(clientName)?`يا ${cleanClientName(clientName)}، `:''}اذكر صافي الراتب الشهري.`);
   setPortalInput(true,'مثال: 7800','number');
+  if(finoPortal.mode==='buyout'){try{window.F99Usage103?.note?.('select',{service:'buyout',bank:bank.id,step:'salary_bank'})}catch(_){}}
 }
 function portalParseNumber(v){
   const s=String(v??'').trim()
@@ -10654,6 +10657,7 @@ async function runFINOPortalBuyout(){
   const beforeRank=lastRankList();
   portalAssistant(`تمت الحسبة، وطلع لك ${out.length} ${out.length===1?'ترشيح':'ترشيحات'} متاحة. اختر البنك اللي تبي تشوف تفاصيله كاملة.${renderFINOPortalRankings(out)}${finoPortal.freeConversationSettings?.customAmountAfterResult?'<div class="portal-note">التحكم بمبلغ التمويل مفعّل: بعد اختيار البنك افتح الحسبة النهائية لتحديد مبلغ أقل من الحد الأعلى.</div>':''}`);
   const shown=lastRankList();if(shown && shown!==beforeRank && shown.querySelectorAll('.portal-rank').length===out.length && f99QuotaIsCurrent(quotaContext))window.F99CalcCommit?.didPresent?.(out);
+  if(shown&&shown!==beforeRank&&shown.querySelectorAll('.portal-rank').length===out.length&&f99QuotaIsCurrent(quotaContext)){try{window.F99Usage103?.note?.('display',{service:'buyout',step:'rankings'})}catch(_){}}
   archiveFINOPortalConversation({kind:'buyout-calculation',rankingCount:out.length});
   // Closed local build gate keeps ORIGINAL R106 save timing; enabled candidate commits inside calculate.
   if(window.F99CalcCommit?.enabled!==true&&activeAccess?.record?.central){
@@ -10774,6 +10778,7 @@ function restartFINOPortalBuyout(){
   finoPortal.mode='buyout';
   finoPortal.step=null;
   finoPortal.data={};
+  try{window.F99Usage103?.note?.('restart',{service:'buyout',step:'ui_form_reset'})}catch(_){}
   const chat=document.getElementById('finoBotChat');
   if(chat)chat.innerHTML='';
   {const back=window.__F99WelcomeBackPending;window.__F99WelcomeBackPending=false;if(back!=='other')portalAssistant(`حياك الله من جديد${name?` يا ${name}`:''}.`);}
@@ -10844,6 +10849,7 @@ function openFINOPortalImageOverlay(title,url,type,index,waitOp=null){
     note.textContent=`⚠️ ${n?`يا ${n}، `:''}إذا فتح واتساب بعد نسخ الصورة، افتح محادثة العميل واضغط لصق ثم إرسال.`;
   }
   overlay?.classList.add('show');
+  if(window.F99CalcCommit?.enabled===true&&finoPortal.mode==='buyout'&&overlay?.classList.contains('show')){try{window.F99Usage103?.note?.('open',{service:'buyout',bank:(latestResults||[])[Number(index)]?.key,step:type==='detail'?'detailed_card':'compact_card'})}catch(_){}}
   const op=waitOp||window.F99WaitCards.previewStart();
   window.F99WaitCards.image(img,op,()=>overlay?.classList.contains('show'),()=>portalAssistant('<div class="portal-alert">تعذر تحميل صورة البطاقة؛ التفاصيل النصية محفوظة.</div>'));
 }
@@ -10975,14 +10981,17 @@ function portalOpenInquiry(index,kind){
 function portalShareBuyoutText(i){
   prepareFINOPortalShare(i);
   openSharePhone('portal-text');
+  try{window.F99Usage103?.note?.('share_request',{service:'buyout',bank:(latestResults||[])[i]?.key,step:'text_phone_prompt'})}catch(_){}
 }
 function portalShareDetailedImage(i){
   prepareFINOPortalShare(i);
   openSharePhone('portal-detail');
+  try{window.F99Usage103?.note?.('share_request',{service:'buyout',bank:(latestResults||[])[i]?.key,step:'detailed_phone_prompt'})}catch(_){}
 }
 function portalShareCompactImage(i){
   prepareFINOPortalShare(i);
   openSharePhone('portal-compact');
+  try{window.F99Usage103?.note?.('share_request',{service:'buyout',bank:(latestResults||[])[i]?.key,step:'compact_phone_prompt'})}catch(_){}
 }
 
 async function createFINOPortalCompactPngBlob(model=null){
@@ -11286,6 +11295,7 @@ function chooseFINOPortalSmartDebt(hasDebt){
     portalAssistant('كم مبلغ السداد المبكر للمديونية؟');
     setPortalInput(true,'مثال: 30000','number');
   }else askFINOPortalSmartTerm();
+  try{if(!hasDebt&&finoPortal.mode==='smart'&&(finoPortal.data.smartTitleMode||smartTitleMode)==='personal'&&(finoPortal.data.financeKind||smartFinanceKind)==='general')window.F99Usage103?.note?.('form_started',{service:'personal',bank:finoPortal.data.bankId,step:'no_debt_confirmed'});}catch(_){}
 }
 function askFINOPortalSmartTerm(){
   finoPortal.step='smart_term';
@@ -11409,7 +11419,8 @@ async function runFINOPortalSmart(){
   f99WaitDone0736=true;f99Wait0736.end(()=>f99CalcVisible0736(document.querySelector('#finoBotChat .portal-result:last-child'))||f99CalcVisible0736(document.getElementById('finoBotChat')?.lastElementChild));
   }finally{if(!f99WaitDone0736)f99Wait0736.fail();}
 }
-function portalOpenOriginalSmart(){if(smartLastResult)showPage('smartResultPage')}
+function portalOpenOriginalSmart(){if(smartLastResult)showPage('smartResultPage')
+  try{if(smartLastResult?.titleMode==='personal'&&smartLastResult?.financeKind==='general'&&smartLastResult?.earlySettlement===0)window.F99Usage103?.note?.('open',{service:'personal',bank:smartLastResult.bank?.id,step:'original_result'});}catch(_){}}
 
 /* ---------- Specialist edit mode ---------- */
 function startFINOPortalAdmin(){
@@ -12677,6 +12688,7 @@ function openSmartPersonalCalculator(){
   renderSmartBanks();
   showPage('smartPage');
   const term=document.getElementById('smartTermInputMain');if(term)term.value=String(normalizeSmartTermMonths(smartTermMonths||60));
+  try{if(smartTitleMode==='personal'&&smartFinanceKind==='general'&&Number(document.getElementById('smartEarlySettlement')?.value||0)===0)window.F99Usage103?.note?.('open',{service:'personal',step:'calculator'});}catch(_){}
   document.querySelectorAll('#smartFinanceKind button').forEach(x=>x.classList.toggle('active',x.dataset.kind===smartFinanceKind));
   const pi=document.getElementById('smartPersonalInstallment');if(pi)pi.value=String(smartPersonalInstallment||0);
   const mortgage=document.getElementById('smartHasMortgage');if(mortgage)mortgage.checked=smartHasMortgage;
@@ -12718,6 +12730,7 @@ function selectSmartBank(id){
   if(!b)return;
   smartSelectedBank=id;
   renderSmartBanks();
+  try{if(smartTitleMode==='personal'&&smartFinanceKind==='general'&&Number(document.getElementById('smartEarlySettlement')?.value||0)===0)window.F99Usage103?.note?.('select',{service:'personal',bank:id,step:'financier'});}catch(_){}
 }
 function updateSmartCommodityText(){
   const enabled=!!document.getElementById('smartCommodityToggle')?.checked;
@@ -13728,7 +13741,8 @@ async function calculateSmartPersonal(fromResult=false,f99InheritedWait0736=null
   }
 
   showPage('smartResultPage');
-  f99WaitDone0736=true;if(!f99InheritedWait0736)f99Wait0736.end(()=>f99CalcVisible0736(result));
+  f99WaitDone0736=true;
+  try{if(smartLastResult?.titleMode==='personal'&&smartLastResult?.financeKind==='general'&&smartLastResult?.earlySettlement===0)window.F99Usage103?.note?.('display',{service:'personal',bank:smartLastResult.bank?.id,step:'result'});}catch(_){}if(!f99InheritedWait0736)f99Wait0736.end(()=>f99CalcVisible0736(result));
   return true;
   }finally{if(!f99WaitDone0736)f99Wait0736.fail();}
 }
@@ -16296,12 +16310,15 @@ function handleShareToClient(){
 
   if(shareMode==='smart-image'){
     closePhoneModal();
+  try{if(smartLastResult?.titleMode==='personal'&&smartLastResult?.financeKind==='general'&&smartLastResult?.earlySettlement===0)window.F99Usage103?.note?.('share_request',{service:'personal',bank:smartLastResult.bank?.id,step:'smart-image'});}catch(_){}
     shareSmartResultImageDirect(phone);
   }else if(shareMode==='smart-detail'){
     closePhoneModal();
+  try{if(smartLastResult?.titleMode==='personal'&&smartLastResult?.financeKind==='general'&&smartLastResult?.earlySettlement===0)window.F99Usage103?.note?.('share_request',{service:'personal',bank:smartLastResult.bank?.id,step:'smart-detail'});}catch(_){}
     shareSmartDetailedImageDirect(phone);
   }else if(shareMode==='smart-text'){
     const msg=buildSmartWhatsAppMessage();
+  try{if(smartLastResult?.titleMode==='personal'&&smartLastResult?.financeKind==='general'&&smartLastResult?.earlySettlement===0)window.F99Usage103?.note?.('share_request',{service:'personal',bank:smartLastResult.bank?.id,step:'smart-text'});}catch(_){}
     closePhoneModal();
     openWhatsappToClient(phone,msg);
   }else if(shareMode==='portal-detail'){
@@ -18785,17 +18802,18 @@ const b=e.target.closest('[data-f99x]');if(!b)return;const a=b.dataset.f99x;if(a
 function handleChange(e){}
 function deviceName(){const a=navigator.userAgent||'';if(/iPhone/i.test(a))return 'آيفون — نوع الجهاز الدقيق غير مؤكد';if(/iPad/i.test(a))return 'آيباد';if(/Android/i.test(a))return 'أندرويد';if(/Mac/i.test(a))return 'ماك';if(/Windows/i.test(a))return 'ويندوز';return 'متصفح / جهاز غير معروف'}
 function sessionEntry(){try{return finoCentralRestoreEntry()}catch{return null}}
-function logEvent(kind,details={}){const e=sessionEntry();if(!e?.entryToken||!state.clientConsent||!state.clientCode?.config?.f99x?.event_log)return;
+function logEvent(kind,details={}){const e=sessionEntry();state.clientConsent=window.F99Usage103?.legacyAllowed?.()===true;if(!e?.entryToken||!state.clientConsent||state.clientCode?.config?.f99x?.event_log!==true)return;
  void finoRpc('f99x_client_event',{p_entry_token:e.entryToken,p_device_id:e.deviceId||finoCentralDeviceId(),p_event_type:kind,p_details:details,p_consented:true}).catch(console.warn)}
 function clientTheme(code){const ext=code?.config?.f99x||{};state.clientCode=code;if(ext.title)document.title='FINO99';
  const target=by('identityCard');if(target&&ext.title){let h=by('f99x-package-title');if(!h){h=makeNode('h2',{id:'f99x-package-title'});h.style.cssText='font-size:19px;font-weight:900;text-align:center;margin:0 0 8px;color:#14577d';target.prepend(h)}h.textContent=ext.title;}
  if(ext.theme){const hues={bronze:'#ad7549',silver:'#8793a5',gold:'#b08a32',platinum:'#5c748c',custom:'#116d96'};document.documentElement.style.setProperty('--f99x-client-accent',hues[ext.theme]||'#116d96');const title=by('f99x-package-title');if(title)title.style.color=hues[ext.theme]||'#116d96';}
  const current=sessionEntry()?.entryToken||'';if(current&&state.lastSeenEntry!==current){state.clientConsent=false;state.lastSeenEntry=current;}
  if(ext.event_log||ext.capture_location)showConsent();}
-function showConsent(){const e=sessionEntry();if(!e?.entryToken)return;const key='f99x-consent-'+e.entryToken;const previous=sessionStorage.getItem(key);if(previous==='yes'){state.clientConsent=true;return}if(previous==='no'){state.clientConsent=false;return}
- let root=by('f99x-consent');if(!root){root=makeNode('div',{id:'f99x-consent'});root.innerHTML=`<div class="f99x-consent-box"><h2>خصوصيتك وبيانات الاستخدام</h2><p>قد نسجّل نوع الخدمة المستخدمة ووقت العملية وبيانات المتصفح التقريبية لتمكين المتابعة. مشاركة الموقع اختيارية وتتطلب إذنًا مستقلاً، وتستطيع رفض تسجيل الأحداث.</p><div style="display:flex;flex-wrap:wrap;gap:9px"><button id="f99x-yes">أوافق على سجل الاستخدام</button><button class="secondary" id="f99x-no">لا أوافق</button><button class="secondary" id="f99x-location">مشاركة موقعي لهذه المعاملة</button></div></div>`;document.body.append(root)}
- root.hidden=false;by('f99x-location').style.display=state.clientCode?.config?.f99x?.capture_location?'':'none';by('f99x-location').onclick=()=>shareGeo();
- by('f99x-yes').onclick=()=>{sessionStorage.setItem(key,'yes');state.clientConsent=true;root.hidden=true;logEvent('open',{service:'entry'})};by('f99x-no').onclick=()=>{sessionStorage.setItem(key,'no');state.clientConsent=false;root.hidden=true};}
+function showConsent(){
+ // CONSENT103: reuse the existing privacy heading inside the active service, never a blocking dialog.
+ state.clientConsent=false;const root=by('f99x-consent');if(root)root.hidden=true;
+ try{window.F99Usage103?.refresh?.();}catch(_){}
+}
 async function shareGeo(){
 /* F99WAIT0736-LEGACY: f99x-script; inert until a named foreground await. */
 const __f99LegacyWait=window.F99ServiceWait?.scope(()=>window.F99ServiceWait.target("#f99x-consent"),'generic');
@@ -20458,6 +20476,8 @@ function openWork(compare=false,owner=false){if(owner&&!isOwner()){alert('تتط
  workClient=!owner;workCompare=compare;lastResult=null;
  const d=modal('f99m-work');d.hidden=false;d.innerHTML=`<div class="f99m-shell"><header class="f99m-head"><div><strong>${compare?'مقارنة التمويل العقاري':'حاسبة التمويل العقاري'}</strong><small>${owner?'مساحة عمل المالك — لا تُغيّر الإعدادات':'الخدمة المتاحة لك حسب كود اشتراكك'}</small></div><button class="f99m-btn secondary" type="button" data-close>رجوع</button></header><div class="f99m-body"><div id="f99m-input"></div><p class="f99m-message" id="f99m-msg" role="status"></p><div id="f99m-results"></div></div></div>`;
  if(!d.dataset.bound){d.addEventListener('click',workClick);d.addEventListener('change',workChange);d.dataset.bound='1'}
+ try{window.F99Usage103?.enter(compare?'mortgage_compare':'mortgage_quote',d.querySelector('.f99m-body'));}catch(_){}
+      try{if(workClient) window.F99Usage103?.note?.('open',{service:'mortgage',step:workCompare?'legacy_compare':'legacy_quote'});}catch(_f99u103){}
  if(!owner&&window.F99CombinedReceipt?.enabled){window.F99CombinedReceipt.reopen(compare?'mortgage_compare':'mortgage_quote').then(saved=>{if(saved)applyCombinedMortgage(saved);else loadClient().then(()=>{workBanks=workContext?.finance?.banks||[];renderWork()}).catch(e=>err(e.message));}).catch(e=>err(e.message));return;}
  if(owner){loadOwner().then(()=>{workBanks=cfg.banks.filter(b=>b.enabled!==false);workContext=null;renderWork()}).catch(e=>err(e.message));}
  else loadClient().then(()=>{workBanks=workContext?.finance?.banks||[];renderWork()}).catch(e=>{err(e.message);$('f99m-input').innerHTML='';});
@@ -20563,6 +20583,7 @@ function applyCombinedMortgage(data){const saved=data.payload.print,s=saved.sele
  const o=s.o;const fields={'f99m-sector':'sector','f99m-scheme':'pensionScheme','f99m-rank':'rank','f99m-hbirth':'birthHijri','f99m-employ':'employmentHijri','f99m-retireage':'retirementAge','f99m-pension':'verifiedPension','f99m-basic':'basicSalary','f99m-net':'netSalary','f99m-gross':'grossSalary','f99m-months':'months','f99m-property':'propertyPrice','f99m-principal':'requestedFinance','f99m-cap':'maxMonthlyInstallment','f99m-down':'downPayment','f99m-personal':'personalInstallment','f99m-personalmonths':'personalMonths','f99m-other':'otherInstallment','f99m-mortgageold':'currentMortgageInstallment','f99m-grant':'upfrontSupport','f99m-monthlysupport':'supportMonthly','f99m-supportmonths':'supportMonths','f99m-payplan':'paymentMode'};
  Object.entries(fields).forEach(([id,k])=>{if($(id))$(id).value=o[k]??''});const flags={'f99m-supported':'supported','f99m-personaladjust':'hasPersonal','f99m-advance':'advanceSupport','f99m-increasing':'increasing','f99m-decreasing':'decreasing','f99m-pilot':'pilot'};Object.entries(flags).forEach(([id,k])=>{if($(id))$(id).checked=!!o[k]});if($('f99m-selected-bank'))$('f99m-selected-bank').value=s.banks[0]?.key||'';
  renderResults(lastResult.res,lastResult.o);try{window.dispatchEvent(new CustomEvent('f99m:result',{detail:{res:lastResult.res,o:lastResult.o,cfg,client:workClient,compare:workCompare,banks:structuredClone(s.banks)}}))}catch(_){}if(data.meter?.left!==undefined)err('الإعادات المتبقية بعد هذه الحسبة: '+data.meter.left);
+      try{if(s.client===true && !!data.receipt) window.F99Usage103?.note?.('display',{service:'mortgage',op_id:'calc:'+String(data.receipt||''),step:'legacy_committed_replay'});}catch(_f99u103){}
 }
 function bankLogo(key){try{if(typeof bankData==='function'){const b=bankData(key);if(b&&b.logo)return `<img class="f99m-result-logo" src="${esc(b.logo)}" alt="شعار ${esc(b.name)}">`;}}catch(e){}return '';}
 function stat(name,value){return `<div class="f99m-stat"><small>${esc(name)}</small><strong>${esc(value)}</strong></div>`;}
@@ -25908,7 +25929,7 @@ window.F99V47ApplyVisualMode=async()=>{if(window.F99PersonalOnDemand?.hasActive(
   if(!waitOp.current()){waitOp.cancel();return;}
   const url=URL.createObjectURL(blob),id=ident(blob);const card=document.createElement('div');card.className='f47-inline-image f38-image-wrap';
   const caption=document.createElement('p');caption.textContent='صورة الحسبة المبدئية — '+name;const img=document.createElement('img');img.alt='صورة حسبة التمويل المقدرة';img.src=url;
-  const actions=document.createElement('div');actions.className='f47-image-actions';for(const [text,fn] of [['حفظ الصورة',()=>window.F99V47SaveImage(id)],['مشاركة الصورة',()=>window.F99V47ShareImage(id)]]){const button=document.createElement('button');button.type='button';button.textContent=text;button.onclick=fn;actions.append(button)}
+  const actions=document.createElement('div');actions.className='f47-image-actions';for(const [text,fn] of [['حفظ الصورة',()=>window.F99V47SaveImage(id)],['مشاركة الصورة',()=>window.F99V47ShareImage(id)]]){const button=document.createElement('button');button.type='button';button.textContent=text;button.onclick=fn;button.addEventListener('click',()=>{if(text==='حفظ الصورة'){try{window.F99Usage103?.note?.('download_request',{service:'buyout',bank:bank.key,step:'personal_inline_image'})}catch(_){}}if(text==='مشاركة الصورة'){try{window.F99Usage103?.note?.('share_request',{service:'buyout',bank:bank.key,step:'personal_inline_image'})}catch(_){}}});actions.append(button)}
   card.append(caption,img,actions);const detail=result.querySelector('.portal-detail-lines');if(detail)detail.before(card);else result.append(card);
   result.classList.add('f47-mode-photo');window.F99WaitCards.image(img,waitOp,null,()=>{result.classList.remove('f47-mode-photo');result.removeAttribute('data-f47-processed')});setTimeout(()=>URL.revokeObjectURL(url),240000);
  }catch(e){waitOp.fail();result.removeAttribute('data-f47-processed');result.classList.remove('f47-mode-photo');console.warn('FINO99 V47 picture fallback',e?.message||e)}
@@ -30293,6 +30314,7 @@ function disclosures(p,m={}){p.append(lines(m.terms||''));p.append(EL('p','ال�
 function frozenDocument(p,c){p.append(EL('h3',c.title||'عقد'));p.append(lines(c.body||''));disclosures(p,c.contract||{});}
 function printReceipt(c){
  if(!c.receipt?.recorded_at||!c.receipt?.consent||c.receipt.stage!=='acceptance_pending_identity')throw Error('لا توجد موافقة خادمية موثقة لهذا السجل');
+ try{window.F99Usage103?.note?.('download_request',{service:'contracts',op_id:'contracts:v60:'+c.case_id,step:'s4_receipt_print'});}catch(_){}
  const w=window.open('','_blank');if(!w)throw Error('اسمح بنافذة الطباعة أولًا');w.opener=null;
  const h=s=>String(s??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
  const text=[c.body,c.contract?.terms,'الأتعاب: '+c.contract?.fee_text,'العربون: '+c.contract?.deposit_text,
@@ -30472,6 +30494,7 @@ const w=window.open('about:blank','_blank');if(!w)return note('اسمح بفتح
    const bytes=Uint8Array.from(atob(d.content_base64),x=>x.charCodeAt(0));const digest=await (__f99LegacyWait?.touch(),crypto.subtle.digest('SHA-256',bytes));const hash=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');
    if(d.case_id!==c.case_id||d.template_version!==c.template_version||d.sha256!==hash||hash!==c.pdf_sha256)throw Error('بصمة PDF أو نسخته تغيرت؛ أعد قراءة العقد');
    const url=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));w.location.replace(url);setTimeout(()=>URL.revokeObjectURL(url),60000);pdfRead=true;pdfSha=hash;syncAccept();
+   try{window.F99Usage103?.note?.('open',{service:'contracts',op_id:'contracts:v60:'+c.case_id,step:'s4_pdf'});}catch(_){}
   }catch(e){w.close();note(e.message,true);syncAccept()}
 }finally{__f99LegacyWait?.end();}
 });}
@@ -30496,6 +30519,9 @@ const w=window.open('about:blank','_blank');if(!w)return note('اسمح بفتح
  for(const r of c.replies||[])p.append(EL('p','رد المالك: '+r.note,'f73-owner-reply'));
  button(actions(p),'إعادة قراءة الحالة دون إرسال قرار',()=>void popupClient(true));
  p.append(EL('p','سجل الموافقة والنص والإصدار محفوظة في V60. PDF المرفق محفوظ بحسب نسخته؛ نسخة PDF الناتجة من طباعة المتصفح لا تُؤرشف تلقائيًا. لا تحقق هوية رسمي أو إشعار أو واتساب مرسل.','f73-muted'));
+ try{window.F99Usage103?.enter('contracts',p);}catch(_){}
+ try{window.F99Usage103?.note?.('display',{service:'contracts',op_id:'contracts:v60:'+c.case_id,step:'s4_contract'});}catch(_){}
+ ctl.addEventListener('input',()=>{try{window.F99Usage103?.note?.('form_started',{service:'contracts',op_id:'contracts:v60:'+c.case_id,step:'s4_decision'});}catch(_){}},{once:true,passive:true});
 }
 const bridgeClientEntry=()=>popupClient(true);bridgeClientEntry._f68=true;
 window.F99V60OpenClientContract=bridgeClientEntry;
@@ -32427,9 +32453,9 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 <script src="./extensions/fino99_re42_engine.js?v=r107-6d67837143523763"></script>
 <script src="./extensions/fino99_review_native107.js?v=r107-993fda3303483cce"></script>
 <link rel="stylesheet" href="./extensions/fino99_mortgage_journey.723f4d63558206ab.css">
-<script src="./extensions/fino99_re42.85ee60d0e0756416.js"></script>
+<script src="./extensions/fino99_re42.37ff0c5805bba8cd.js"></script>
 <script src="./extensions/fino99_r65.js?v=20261121r80"></script>
-<script src="./extensions/fino99_r67.ab6dc48492455977.js"></script>
+<script src="./extensions/fino99_r67.f939e85c473b038f.js"></script>
 <style id="f99r104-style">
 .f104-hint{display:block;margin-top:6px;font-size:.88em;font-weight:700;color:#5f7888}
 .f104-notices>div+div{margin-top:4px}
@@ -33031,7 +33057,7 @@ w.F99R104={personalSource,personalPlans,version:'R106',start,submit,answer,notic
 </script>
  <script src="./extensions/fino99_personal_render_model.js?v=f2030-f6e37870b7205962"></script>
 <script>window.F99PersonalOnDemandBuildEnabled=true; /* Issuance OFF; dual readers remain available after rollback. */</script>
-<script src="./extensions/fino99_personal_ondemand.d577f8e62f74e937.js"></script>
+<script src="./extensions/fino99_personal_ondemand.685bbef3d4efa9ef.js"></script>
 <!-- R23 presentation-only enhancement: no calculator, inventory, or session modifications. -->
 <script src="extensions/fino99_review_owner107.js?v=0d6ba64247d5fc17"></script>
 <script src="extensions/fino99_review_push107.js?v=r107-e9f9a795ba4a3758"></script>
@@ -33818,11 +33844,12 @@ if(d.readyState==='loading')d.addEventListener('DOMContentLoaded',mount,{once:tr
 <link rel="stylesheet" href="./extensions/fino99_feedback_owner88.css?v=owner88-1">
 <script src="./extensions/fino99_feedback_owner88.js?v=owner88-1"></script>
 
-<script src="./extensions/fino99_reports97_print.js?v=4b66cd0378ddab2e"></script>
+<script src="./extensions/fino99_reports97_print.js?v=7a48174b79e0ffc0"></script>
 <link rel="stylesheet" media="screen" href="./extensions/fino99_owner_prints101.css?v=1e295ec0b70ee3f7">
-<script src="./extensions/fino99_reports97_usage.js?v=d9bf4b63b4191b9d"></script>
+<script src="./extensions/fino99_reports97_usage.js?v=7b99570f5ee4a329"></script>
 <script src="./extensions/fino99_reports97_discount.js?v=6446b77750336643"></script>
 <script defer src="./extensions/g98/center.js?v=9eb5046c1dd85252"></script>
 <link rel="stylesheet" media="screen" href="./extensions/fino99_storefront_mobile.css?v=3177fe176e2c6ab5">
+<script src="./extensions/fino99_usage103_client.js?v=152954c6d7fc8a78"></script>
 </body>
 </html>

@@ -13,7 +13,7 @@
 })(typeof window !== 'undefined' ? window : globalThis, function (w) {
   'use strict';
   const ABSENT = 'غير مسجل';
-  const RP = 'f99v76_owner_code_print', RC = 'f99v76_owner_used_codes';
+  const RP = 'f99v76_owner_code_print', RC = 'f99u_list';
   const OWN = (x,k) => x != null && Object.prototype.hasOwnProperty.call(x,k);
   const obj = x => x && typeof x === 'object' && !Array.isArray(x) ? x : {};
   const arr = x => Array.isArray(x) ? x : [];
@@ -348,8 +348,234 @@
     if(extraContextSignature({ok:true,...fresh})!==extraContextSignature({ok:true,...report})||stable(fresh.extras)!==stable(report.extras))throw Error('REPORT_CHANGED');
   }
 
+  /* Usage103: owner-only, read-only forward scope. IDs are joins, never UI text. */
+  const RU='f99u_owner', CU='f99u_catalog';
+  const SERVICES={personal:'التمويل الشخصي',smart:'التمويل الشخصي — الحاسبة الذكية',quote:'عرض تمويل شخصي',buyout:'شراء المديونية الشخصية',mortgage:'التمويل العقاري',mortgage_quote:'عرض تمويل عقاري',mortgage_compare:'مقارنة التمويل العقاري',deduct:'فحص الاستقطاع العقاري',transfer:'شراء المديونية العقارية',contracts:'العقود الإلكترونية',contract:'العقد الإلكتروني',compare:'مقارنة التمويل',guidance_personal:'الإرشاد للتمويل الشخصي',guidance_mortgage:'الإرشاد للتمويل العقاري',custom_service:'خدمة مخصصة'};
+  const STAGES={entered:'تم الدخول',identity:'مرحلة الهوية',started:'بدأت الخدمة',form_started:'بدأ إدخال البيانات',input:'إدخال البيانات',inputs:'إدخال البيانات',results:'ظهرت النتائج',results_shown:'ظهرت النتائج',completed:'مكتملة حسب المصدر',complete:'مكتملة حسب المصدر',calculated:'اعتمدت الحسبة',saved:'تم الحفظ حسب المصدر',draft:'مسودة',pending:'قيد الإجراء',signed:'موقّع حسب المصدر',accepted:'مقبول حسب المصدر',rejected:'مرفوض حسب المصدر',active:'نشط',expired:'منتهي',closed:'مغلق',cancelled:'ملغى',not_started:'لم تبدأ الخدمة حسب المصدر'};
+  const UEVENTS={entry:'دخول مسجل',entry_started:'دخول مسجل',login:'دخول مسجل',activated:'تفعيل الكود',activation:'تفعيل الكود',renewal:'تجديد مسجل',renewed:'تجديد مسجل',calculation:'اعتماد حسبة أصلية',operation:'عملية مسجلة',form_started:'بدأ إدخال البيانات',results_shown:'عرض النتائج حسب الحدث المسجل',bank_open:'طلب استعراض تفاصيل جهة',bank_select:'اختيار جهة مسجل',share_request:'طلب مشاركة — ليس إثبات إرسال',download_request:'طلب تنزيل — ليس إثبات اكتمال التنزيل',saved:'حفظ مسجل',restart:'إعادة بدء مسجلة',exit_request:'طلب خروج مسجل',geo_consent:'قرار موافقة الموقع',geo_granted:'تسجيل موقع بعد الموافقة',geo_denied:'رفض / تخطي الموقع',geo_unavailable:'الموقع غير متاح'};
+  const ULABELS={...BUSINESS_LABELS,
+    entry_no:'رقم الدخول التجاري الأصلي',started_at:'وقت بداية الدخول الأصلي',last_seen_at:'آخر نشاط للدخول الأصلي',restarts_used:'عدد إعادات البدء الأصلي',client_end:'خروج صريح مسجل',renewal_at:'وقت التجديد الأصلي',cycle:'دورة التجديد الأصلية',new_duration_minutes:'المدة الجديدة بالدقائق',previous_duration_minutes:'المدة السابقة بالدقائق',
+    holder:'صاحب الكود كما أُدخل',beneficiary:'المستفيد كما أُدخل',phone:'رقم الجوال كما أُدخل',mobile:'رقم الجوال كما أُدخل',client_name:'اسم العميل كما أُدخل',clientName:'اسم العميل كما أُدخل',code_owner_name:'اسم صاحب الكود كما أُدخل',beneficiary_name:'اسم المستفيد كما أُدخل',beneficiaryName:'اسم المستفيد كما أُدخل',fullName:'الاسم كما أُدخل',person:'الاسم كما أُدخل',subject_name:'اسم المستفيد كما أُدخل',
+    net_salary:'صافي الراتب',monthlySalary:'الراتب الشهري',salaryBank:'بنك الراتب',employerName:'جهة العمل',requestedAmount:'مبلغ التمويل المطلوب',desiredInstallment:'القسط المطلوب',desiredMonths:'المدة المطلوبة بالأشهر',early_settlement:'السداد المبكر',earlyPayment:'السداد المبكر',settlementAmount:'مبلغ السداد المبكر',otherObligations:'الالتزامات الأخرى',otherCommitments:'الالتزامات الأخرى',
+    bankName:'اسم البنك',financier_name:'اسم الجهة التمويلية',ranking:'الترتيب المحفوظ',profitRate:'هامش الربح كما سُجل',annualProfitRate:'هامش الربح السنوي كما سُجل',apr:'معدل النسبة السنوي APR كما سُجل',APR:'معدل النسبة السنوي APR كما سُجل',annualPercentageRate:'معدل النسبة السنوي كما سُجل',monthlyInstallment:'القسط الشهري',payment:'القسط المسجل',periodMonths:'المدة بالأشهر',financeAmount:'مبلغ التمويل',totalRepayment:'إجمالي السداد',netCash:'صافي الكاش',surplus:'الفائض',feeAmount:'الأتعاب المسجلة',selectedBank:'البنك المختار صراحة',chosenBank:'البنك المختار صراحة',selectedRank:'الترتيب المختار صراحة',selectedOffer:'العرض المختار صراحة',selection:'الاختيار المسجل',
+    stage:'المرحلة المسجلة',status:'الحالة المسجلة',decision:'القرار المسجل',contract_title:'عنوان العقد',contract_name:'اسم العقد',contract_type:'نوع العقد',party_name:'اسم الطرف كما أُدخل',party_phone:'جوال الطرف كما أُدخل',parties:'الأطراف المسجلة',accepted_at:'وقت القبول المسجل',signed_at:'وقت التوقيع المسجل',created_at:'وقت الإنشاء المسجل',updated_at:'وقت التحديث المسجل',activated_at:'وقت التفعيل المسجل',expires_at:'وقت الانتهاء المحدد',duration_minutes:'المدة بالدقائق',renewal_cycle:'دورة التجديد الأصلية',renewed_at:'وقت التجديد المسجل',previous_expiry:'الانتهاء السابق',new_expiry:'الانتهاء بعد التجديد',additional_minutes:'الدقائق المضافة',calculations_added:'الحسبات المضافة',max_entries:'حد الدخولات الأصلي',max_calculations:'حد الحسبات الأصلي',calculated_at:'وقت الحسبة الأصلي',calculatedAt:'وقت الحسبة الأصلي',inputs:'المدخلات الأصلية',parameters:'المعاملات الأصلية',amountRequired:'المبلغ المطلوب',requested_amount:'المبلغ المطلوب',desired_installment:'القسط المطلوب',requestedInstallment:'القسط المطلوب',requestedMonths:'المدة المطلوبة بالأشهر',age:'العمر كما سُجل',score:'التقييم الأصلي',note:'ملاحظة محفوظة',currency:'العملة كما سُجلت',unit:'الوحدة كما سُجلت'};
+  const LITERAL=new Set([...FREE_TEXT,'holder','beneficiary','phone','mobile','client_name','clientName','code_owner_name','beneficiary_name','beneficiaryName','fullName','person','subject_name','party_name','party_phone','contract_title','contract_name','employerName','bankName','financier_name']);
+  const uService=v=>!present(v)?null:SERVICES[String(v)]||SERVICES[String(v).split(':')[0]]||'خدمة محفوظة غير مصنفة';
+  const uStage=v=>!present(v)?null:STAGES[String(v)]||(!/^[\x20-\x7e]+$/.test(String(v))?v:'مرحلة محفوظة غير مصنفة');
+  function uScalar(c,k,v){if(!present(v))return ABSENT;if(k==='calculation_for'&&v==='self')return 'لنفس مُجري الحسبة — ليس إثبات ملكية الكود';if(LITERAL.has(k))return c.text(v);if(k==='stage'||k==='status')return uStage(v);if(typeof v==='string'&&UENUM[v])return UENUM[v];return businessScalar(c,k,v);}
+  function uBusiness(c,x,depth=0){
+    if(depth>30)return c.message('تجاوزت البيانات عمق العرض الآمن؛ لم تُطبع بيانات تقنية.');
+    if(x===null||x===undefined)return c.message('غير متاح من المصدر؛ لا تعني هذه العبارة صفرًا.');
+    if(Array.isArray(x))return x.length?'<ol>'+x.map(v=>'<li>'+(v&&typeof v==='object'?uBusiness(c,v,depth+1):c.message(uScalar(c,'value',v)))+'</li>').join('')+'</ol>':c.message('قائمة محفوظة فارغة.');
+    if(typeof x!=='object')return c.message('لا توجد حقول أعمال معروفة قابلة للعرض.');
+    const pairs=[],nested=[];
+    for(const [k,v] of Object.entries(x)){if(!OWN(ULABELS,k)){if(TECHNICAL_KEY.test(k))continue;if((typeof v==='number'&&Number.isFinite(v))||(typeof v==='string'&&/^[+-]?\d+(?:\.\d+)?$/.test(v)))pairs.push(['قيمة رقمية إضافية غير مصنفة — بوحدة المصدر دون تحويل',v]);else nested.push(c.message('يوجد حقل أعمال غير مصنف لم يُعرض حفاظًا على الخصوصية؛ لا يُدعى اكتمال تفسير تفاصيله.'));continue;}if(v&&typeof v==='object')nested.push('<h3>'+escape(ULABELS[k])+'</h3>'+uBusiness(c,v,depth+1));else pairs.push([ULABELS[k],uScalar(c,k,v)]);}
+    return (pairs.length?c.kv(pairs):'')+nested.join('')||c.message('لا توجد حقول أعمال معروفة قابلة للعرض؛ المعرفات والحقول التقنية لا تُعرض.');
+  }
+  function uResults(c,x){
+    const list=offers(x);
+    if(!list.items.length)return uBusiness(c,x);
+    const rest=!Array.isArray(x)&&LIST_KEYS.some(k=>Array.isArray(x?.[k]))?Object.fromEntries(Object.entries(x).filter(([k])=>!LIST_KEYS.includes(k))):{};
+    const independent=Object.keys(rest).length&&!list.items.some(v=>stable(v)===stable(rest));
+    return c.message('ترتيب النتائج وقيمها ووحداتها كما حُفظت، دون إعادة تقييم أو تحويل الكسور إلى نسب مئوية. وجود ترشيح لا يثبت اختياره.')+(independent?'<h3>النتيجة الرئيسية / القيم المستقلة المحفوظة</h3>'+uBusiness(c,rest):'')+'<table><thead><tr><th>عنصر قائمة الترشيحات حسب المصدر</th><th>تفاصيل الترشيح الأصلية</th></tr></thead><tbody>'+list.items.map((v,i)=>'<tr><th scope="row">'+(i+1)+'</th><td>'+uBusiness(c,v)+'</td></tr>').join('')+'</tbody></table>';
+  }
+  function uGeo(c,g){
+    const x={...obj(g.status),...obj(g.location),...obj(g.data),...obj(g)},kind=x.kind||(typeof x.status==='string'?x.status:null);
+    const unavailable=['geo_denied','denied','geo_unavailable','unavailable','declined','skipped'].includes(kind)||['declined','skipped','permission_denied'].includes(x.reason);
+    const reasons={declined:'رفض العميل التوثيق الاختياري',skipped:'تخطّى العميل طلب الموقع',permission_denied:'رفض إذن المتصفح',timeout:'انتهت مهلة طلب الموقع',unsupported:'المتصفح لا يدعم تحديد الموقع',insecure_context:'السياق لا يتيح تحديد الموقع',position_unavailable:'تعذر تحديد الموقع',invalid_position:'الموقع المبلغ عنه غير صالح',browser_error:'تعذر طلب الموقع'};
+    const pairs=[['وقت تسجيل دليل الموقع',c.when(g.at)],['وقت قياس الموقع المبلغ عنه',c.when(x.captured_at)],['الخدمة',uService(x.service)],['حالة توثيق الموقع',unavailable?'الموقع غير متاح':kind==='geo_consent'?(x.accepted===true?'موافقة صريحة مسجلة':x.accepted===false?'لم يوافق العميل':'قرار الموافقة غير مسجل'):'بيانات موقع مسجلة'],['سبب عدم التوفر',present(x.reason)?reasons[x.reason]||'سبب محفوظ غير مصنف':null]];
+    const a=pick(x,['accuracy','accuracy_m','uncertainty_m']),lat=pick(x,['latitude','lat']),lon=pick(x,['longitude','lng','lon']);
+    const finite=v=>typeof v==='number'&&Number.isFinite(v);
+    // Do not equate an OS precision permission with the uncertainty from the fix.
+    // Approximate rounding is a presentation guard, not a replacement measurement.
+    if(!unavailable&&kind!=='geo_consent'){
+      pairs.push(['وصف المكان بإفادة العميل — لم يتحقق منه الجهاز',x.place_source==='customer_declared'?'إفادة العميل المسجلة، وليست نتيجة قياس الجهاز':'غير متاح']);
+      for(const [label,key]of [['الدولة بإفادة العميل','country'],['المنطقة بإفادة العميل','region'],['المدينة بإفادة العميل','city'],['الحي بإفادة العميل','district']])pairs.push([label,x.place_source==='customer_declared'&&present(x[key])?x[key]:'غير متاح']);
+      pairs.push(['المصدر المبلّغ عنه',({browser_geolocation:'واجهة تحديد الموقع بالمتصفح',gps:'مصدر GPS كما ورد',network:'مصدر الشبكة كما ورد',ip:'عنوان الشبكة — موقع تقريبي'}[x.source]||(!present(x.source)?null:'مصدر محفوظ غير مصنف'))]);
+      if(finite(a)&&a>=0&&finite(lat)&&Math.abs(lat)<=90&&finite(lon)&&Math.abs(lon)<=180){
+        const digits=a===0?6:Math.max(0,Math.min(6,Math.floor(-Math.log10(a/111320))));
+        const fix=v=>Number(v.toFixed(digits)).toString();
+        pairs.push(['هامش عدم اليقين المبلغ عنه بالمتر',a],['خط العرض — عرض مقرب وفق عدم اليقين',fix(lat)],['خط الطول — عرض مقرب وفق عدم اليقين',fix(lon)],['وصف الدقة المبلغ عنها',a<=100?'هامش عدم يقين لا يتجاوز 100 متر حسب القياس، وليس إثبات دقة نظام التشغيل':'موقع تقريبي حسب هامش عدم اليقين المبلغ عنه']);
+      }else pairs.push(['الإحداثيات','غير متاحة للعرض الآمن؛ لا يوجد زوج صالح مع هامش دقة مبلّغ عنه']);
+    }
+    return c.kv(pairs)+c.message('لا يُستنتج مكان أو حركة أو وضع «الموقع الدقيق» في نظام التشغيل. دقة الأرقام المعروضة لا تتجاوز هامش القياس؛ لا خرائط خارجية ولا بحث عن العنوان.');
+  }
+  function validateUnified(x,code){
+    if(x?.ok!==true||typeof x.applies!=='boolean'||(present(x.code)&&x.code!==code))throw Error('UNIFIED_UNAVAILABLE');
+    if(x.applies===false)return x;
+    if(epoch(x.from)===null||!x.context||typeof x.context!=='object'||Array.isArray(x.context)||['operations','meters','events','geo'].some(k=>!Array.isArray(x[k])))throw Error('INVALID_UNIFIED');
+    const from=epoch(x.from),ids=new Set(),refs=new Set();
+    for(const k of ['operations','events','geo']){
+      ids.clear();
+      for(const row of x[k]){
+        if(!row||typeof row!=='object'||Array.isArray(row))throw Error('INVALID_UNIFIED');
+        if(k!=='geo'&&(!present(row.id)||!['string','number'].includes(typeof row.id)||ids.has(String(row.id))))throw Error('INVALID_UNIFIED');
+        if(present(row.id)){if(ids.has(String(row.id)))throw Error('INVALID_UNIFIED');ids.add(String(row.id));}
+        if(epoch(row.at)===null||epoch(row.at)<from)throw Error('UNIFIED_SCOPE');
+        if(k==='operations'&&present(row.r97_id)){if(!['string','number'].includes(typeof row.r97_id)||refs.has(String(row.r97_id)))throw Error('INVALID_UNIFIED');refs.add(String(row.r97_id));}
+        if(k==='operations'&&!present(row.service))throw Error('INVALID_UNIFIED');
+      }
+    }
+    for(const m of x.meters){if(!m||typeof m!=='object'||!present(m.label))throw Error('INVALID_UNIFIED');for(const k of ['entitled','used','remaining'])if(OWN(m,k)&&m[k]!==null&&!(typeof m[k]==='number'&&Number.isFinite(m[k])&&m[k]>=0)&&!(typeof m[k]==='string'&&/^\d+(?:\.\d+)?$/.test(m[k])))throw Error('INVALID_UNIFIED');}
+    return x;
+  }
+  function unifiedSignature(x){const y={...obj(x)},ctx={...obj(y.context)};delete y.as_of;delete ctx.as_of;y.context=ctx;return stable(y);}
+  function joinR97(data){
+    const u=data.unified;if(u?.applies!==true)return new Map();
+    const all=new Map(arr(data.extras).map(e=>[String(e.row_id),e])),out=new Map();
+    for(const op of u.operations){if(!present(op.r97_id))continue;const e=all.get(String(op.r97_id));if(!e||!['calculation','mortgage_archive'].includes(e.kind)||epoch(e.at)===null||epoch(e.at)<epoch(u.from)||(present(op.entry_id)&&present(e.entry_id)&&String(op.entry_id)!==String(e.entry_id)))throw Error('R97_LINK');out.set(String(op.id),e);}
+    return out;
+  }
+  async function loadUnified(deps,code,live){
+    live();let x;try{x=await deps.admin(RU,{p_code:code});}catch(e){live();throw Error('UNIFIED_UNAVAILABLE');}live();return validateUnified(x,code);
+  }
+  async function enrichCatalog(deps,items,live){
+    if(!items.length)return new Map();
+    if(items.length>50)throw Error('INVALID_UNIFIED');
+    const codes=items.map(e=>{if(typeof e.code!=='string'||!e.code.length||e.code.length>200)throw Error('INVALID_UNIFIED');return e.code;});if(new Set(codes).size!==codes.length)throw Error('INVALID_UNIFIED');
+    live();let x;try{x=await deps.admin(CU,{p_codes:codes});}catch(e){live();throw Error('UNIFIED_UNAVAILABLE');}live();
+    if(x?.ok!==true||!Array.isArray(x.items)||x.items.length>codes.length)throw Error('UNIFIED_UNAVAILABLE');
+    const result=new Map();for(const e of x.items){if(!e||!codes.includes(e.code)||result.has(e.code))throw Error('INVALID_UNIFIED');if(e.eligible===true)result.set(e.code,e);}return result;
+  }
+  function renderNativeRenewal(c,ctx,from){
+    const r=obj(ctx.renewal),start=epoch(from);
+    const rows=arr(r.completed_redemptions).filter(x=>epoch(x?.redeemed_at)!==null&&start!==null&&epoch(x.redeemed_at)>=start);
+    return c.section('دورة التجديد ودليل الاسترداد الأصلي',c.kv([['دورة التجديد الأصلية — معرّف دورة وليس عدد التجديدات',ctx.renewal_cycle]])+c.message('الدورة الأصلية ليست عدد مرات التجديد. يعرض هذا القسم فقط دليل استرداد مكتمل في النطاق الجديد، دون قسيمة أو عرض أو دفعة، ولا يعاد بناء التاريخ السابق. لا يُجمع مع العمليات أو الاستهلاك.')+(rows.length?rows.map(x=>c.kv([['وقت الاسترداد المكتمل الأصلي',c.when(x.redeemed_at)]])).join(''):c.message('لا يوجد دليل استرداد مكتمل مسترجع في النطاق؛ هذا ليس إثباتًا لعدم التجديد.'))+(r.truncated===true?c.message('سجل الاسترداد مقطوع عند حد القراءة؛ لا يُدعى اكتماله.'):''));
+  }
+  function renderUnified(data){
+    const u=validateUnified(data.unified,validCode(data.code?.code)),c=uContext(data),ctx=u.context,linked=joinR97(data),legacyCode=obj(data.code);
+    let html=STYLE+'<article class="f99u97-report" dir="rtl" lang="ar"><h1>برنت الاستخدام الموحّد — FINO99</h1>';
+    html+='<p class="f99u97-note">توثيق الاستخدامات الجديدة فقط من تاريخ النطاق أدناه، ويشمل الاستخدام الجديد لكود قديم. لا إعادة بناء للتاريخ ولا إعادة احتساب. الأحداث والعمليات والعدادات أدلة مختلفة ولا تُجمع كمرات استخدام إضافية.</p>';
+    html+=completenessHtml(c,u);
+    if(u.namespace==='f99k')html+=c.message('هذا كود خزنة عقد مستقل، وليس كود باقة. ارتباط الأحداث أمامي لحظة الإدراج فقط. التاريخ السابق وأسماء الأطراف ومحتوى العقود والتوقيعات والموقع الاختياري غير مسترجعة؛ إعادة الإصدار لا تمنح تاريخ الكود السابق.');
+    html+=c.section('ملخص الكود والهوية وحدود التوثيق',c.kv([[u.namespace==='f99k'?'كود خزنة العقد المستقل':'الكود التجاري',legacyCode.code],['اسم الباقة الأصلي المثبت',ctx.package_name],['اسم الكود في المصدر',ctx.code_name??legacyCode.name],['صاحب الكود — المصدر الأصلي المثبت',ctx.holder],['اسم مسجل في المصدر — الصفة غير مثبتة',ctx.name],['من أفاد أن الحسبة لنفسه — ليس إثبات ملكية الكود',ctx.self_declarant],['المستفيد المسجل صراحة في السياق — لا يُنسب لعملية',ctx.beneficiary],['جوال مسجل في المصدر — لا يثبت أنه جوال صاحب الكود',ctx.phone],['حالة الكود حسب المصدر',uCodeStatus(ctx,legacyCode)],['الخدمات المسجلة في المصدر — لا تثبت التفويض',arr(ctx.service_labels).length?arr(ctx.service_labels).filter(x=>typeof x==='string').join('، '):uService(ctx.service)],['الحالة الزمنية للكود — مستقلة عن التفعيل',({scheduled:'لم يبدأ الوقت المحدد',expired:'انتهت الصلاحية المحددة',no_recorded_time_block:'لا يوجد مانع زمني مسجل؛ ليس إثبات حق أو تفويض'}[ctx.code_time_status]||null)],['بداية نطاق توثيق الاستخدام — لا يشمل إعادة بناء التاريخ',c.when(u.from)],['وقت استخراج المعاينة',c.when(data.exported_at)],['وقت التفعيل الأصلي',c.when(ctx.activated_at)],['أول دخول أصلي مسجل',c.when(ctx.first_entry)],['آخر نشاط موثق',c.when(ctx.last_activity)],['عدد الدخولات — من العداد الأصلي',ctx.entries],['انتهاء الصلاحية المحدد — ليس إثبات خروج',c.when(ctx.expiry)],['مدة الصلاحية الأصلية بالدقائق',ctx.duration],['مرحلة الخدمة / النشاط الموثق — مستقلة عن حالة الكود',uStage(ctx.stage)]]));
+    html+=c.section('الاستحقاق والاستخدام والمتبقي — من العدادات الأصلية',u.meters.length?'<table><thead><tr><th>نوع الاستحقاق</th><th>المستحق</th><th>المستخدم</th><th>المتبقي</th></tr></thead><tbody>'+u.meters.map(m=>'<tr>'+[uLabel(c,m.label),m.entitled,m.used,m.remaining].map(v=>'<td>'+escape(present(v)?c.text(v):'غير متاح')+'</td>').join('')+'</tr>').join('')+'</tbody></table>'+c.message('صفر قيمة مسجلة، أما «غير متاح» فغياب حقل من المصدر. لا نحسب المتبقي بالطرح ولا ندمج وحدات الحسبات والعقود والدخولات.'):c.message('العدادات الأصلية غير متاحة؛ لا يعني ذلك استحقاقًا أو استخدامًا يساوي صفرًا.'));
+    html+=c.section('كل عملية مستقلة ضمن النطاق الجديد',u.operations.length?u.operations.map((op,i)=>{
+      const r=linked.get(String(op.id));let body=c.kv([['وقت العملية الأصلي',c.when(op.at)],['الخدمة',uService(op.service)],['صاحب الكود وفق الدور الأصلي الموثق للعملية',op.holder],['المستفيد كما سُجل لهذه العملية',op.beneficiary],['اسم العميل في العملية كما أُدخل',op.name],['الجوال كما أُدخل لهذه العملية',op.phone],['المرحلة الأصلية',uStage(op.stage)]]);
+      body+=c.message('الهوية لا تُستنتج من اسم صاحب الدخول أو من أول ترشيح. القيم المالية ووحداتها كما وردت دون تحويل أو تقريب.');
+      if(r){body+=c.message('التفاصيل المالية أدناه مرتبطة صراحة بدليل الاعتماد الأصلي؛ ليست حسبة إضافية ولا نتيجة معاد إنشاؤها.')+'<h3>المدخلات الأصلية المرتبطة</h3>'+uBusiness(c,r.input)+'<h3>المعاملات الأصلية المرتبطة</h3>'+uBusiness(c,r.parameters)+'<h3>النتائج والترشيحات الأصلية المرتبطة</h3>'+uResults(c,r.results);
+        if(present(op.inputs))body+='<h3>حقول العملية كما وثقها مصدرها</h3>'+uBusiness(c,op.inputs);
+        if(present(op.results))body+='<h3>تفاصيل إضافية محفوظة في العملية</h3>'+uResults(c,op.results);
+      }else body+='<h3>المدخلات الأصلية</h3>'+uBusiness(c,op.inputs)+'<h3>النتائج والترشيحات الأصلية</h3>'+uResults(c,op.results);
+      body+='<h3>الجهات المستبعدة والأسباب الأصلية</h3>'+uBusiness(c,op.excluded);
+      return c.section('العملية '+(i+1)+' — '+c.text(uService(op.service)),body,'f99u103-op-'+i);
+    }).join(''):c.message('لا توجد عمليات موثقة في النطاق الجديد؛ قد يوجد دخول أو بدء غير مكتمل في الأحداث والمرحلة، ولا يُستنتج عدم استخدام الخدمة قبل هذا النطاق.'));
+    html+=c.section('التسلسل الزمني للإجراءات — مجموعات الدخول الموثقة',renderUTimeline(c,u,data));
+    html+=c.section('الموقع الاختياري بحسب الدليل المسجل',u.geo.length?u.geo.map(g=>uGeo(c,g)).join(''):c.message('الموقع غير متاح في السجل؛ لا نفترض موافقة العميل أو رفضه ولا نطلب موقعًا من جهاز المالك.'));
+    html+=renderNativeRenewal(c,ctx,u.from);
+    if(present(ctx.renewals))html+=c.section('التجديدات الأصلية من مصدر الخدمة',uBusiness(c,ctx.renewals));
+    if(present(ctx.entry_records))html+=c.section('دليل الدخول الأصلي من مصدر الخدمة',uBusiness(c,ctx.entry_records));
+    // Historical reports remain byte-identical under applies:false. Do not dump
+    // their old snapshots into the forward report or repeat R97-linked finance.
+    if(data.legacy_evidence===true){
+      const ids=new Set(u.operations.filter(x=>present(x.entry_id)).map(x=>String(x.entry_id))),from=epoch(u.from);
+      const snapshots=arr(data.snapshots).filter(s=>(epoch(s.recorded_at)??-Infinity)>=from);
+      if(snapshots.length)html+=c.section('أدلة حفظ أصلية مستقلة ضمن النطاق — ليست عمليات إضافية',c.message('هذه لقطات أصلية حديثة مستقلة؛ لم تُربط بأي عملية لقرب التوقيت ولم تُجمع في عداد الاستهلاك. لا تتضمن لقطات تاريخية سابقة لبداية النطاق.')+snapshots.map((s,i)=>c.section('دليل حفظ مستقل '+(i+1),c.kv([['وقت الحفظ الأصلي',c.when(s.recorded_at)]])+'<h3>المدخلات المحفوظة في هذا الدليل وحده</h3>'+uBusiness(c,s.input_data)+'<h3>النتيجة الرئيسية والترشيحات المحفوظة في هذا الدليل وحده</h3>'+uResults(c,s.result_data))).join(''));
+      const entries=arr(data.entries).filter(e=>ids.has(String(e.id))||(epoch(e.started_at)??-Infinity)>=from||(epoch(e.last_seen_at)??-Infinity)>=from);
+      if(!present(ctx.entry_records)&&entries.length)html+=c.section('دليل الدخول الأصلي المرتبط — ليس عمليات إضافية',entries.map(e=>c.kv([['رقم الدخول التجاري الأصلي',e.entry_no],['اسم صاحب الدخول كما سُجل — لا يثبت المستفيد',e.client_name],['الجوال الأصلي كما سُجل',e.phone],['بداية الدخول الأصلية',c.when(e.started_at)],['آخر نشاط أصلي مسجل للدخول',c.when(e.last_seen_at)],['انتهاء الدخول المحدد — ليس إثبات خروج',c.when(e.expires_at)],['حالة الدخول الأصلية',enumText('status',e.status)],['إعادات البدء الأصلية في الدخول',e.restarts_used],['نوع الجهاز من معلومات المتصفح — ليس هوية الجهاز',device(e.user_agent)]])).join(''));
+      const restarts=arr(data.restarts_events).filter(e=>(epoch(e.occurred_at)??-Infinity)>=from);
+      if(restarts.length)html+=c.section('إعادات البدء الأصلية ضمن النطاق',restarts.map(e=>c.kv([['وقت التسجيل الأصلي',c.when(e.occurred_at)],['دورة التجديد الأصلية',e.renewal_cycle]])).join(''));
+      html+=c.message('السجل التاريخي الأصلي محفوظ دون إعادة بناء. لم تُنسخ لقطاته السابقة إلى العمليات الجديدة، والتفاصيل المالية المرتبطة عُرضت مرة واحدة أعلاه.');
+    }
+    html+=c.section('حدود العرض والخصوصية',c.message('الحقول المعروفة فقط تُعرض. الأسرار ومعرفات الأجهزة والجلسات والطلبات والروابط والحقول التقنية لا تُطبع. الأسماء والجوالات نصوص حرفية آمنة وليست HTML ولا رموز حالات. لا تُستنتج هوية المستفيد ولا توقيع أو إرسال أو اختيار نهائي غير مسجل. بيانات التاريخ السابق لا تُعاد صناعتها. جميع الأوقات الصالحة بتوقيت الرياض حتى الثانية.'));
+    return html+'</article>';
+    }
+  function render(data){if(data?.unified?.applies===true)return renderUnified(data);const html=renderLegacy(data);return data?.unified?.completeness&&completenessState(data.unified).partial?html.replace('</article>',completenessHtml(context(data),data.unified)+'</article>'):html;}
+  Object.assign(STAGES,{committed:'حسبة معتمدة أصليًا',archived:'نتيجة مؤرشفة أصليًا',input_conflict:'تعارض في المدخلات — ليس حسبة ناجحة',disabled:'موقوف',scheduled:'مجدول للبدء',activity_recorded:'يوجد نشاط موثق',no_forward_activity:'لا نشاط موثق في النطاق الجديد',offer_visible:'عرض العقد ظاهر حسب المصدر',interest_received:'تم تسجيل الاهتمام',awaiting_acceptance:'بانتظار القبول',acceptance_pending_identity:'قبول بانتظار الهوية',agency_requested:'طلب وكالة مسجل',agency_declined:'رفض الوكالة مسجل',bank_info_pending:'بانتظار بيانات البنك',declined:'عدم رغبة مسجل',OK:'اكتمل الفحص حسب المصدر'});
+  Object.assign(SERVICES,{dbr_check:'فحص الاستقطاع العقاري',mortgage_buyout:'شراء المديونية العقارية',bot_mortgage_buyout:'شراء المديونية العقارية',bot_mortgage_quote:'عرض التمويل العقاري','quote:ref':'العقاري المرجعي','quote:custom':'العقاري المخصص'});
+  Object.assign(UEVENTS,{service_open:'فتح واجهة الخدمة',contract_shown:'عرض العقد',form_option_select:'اختيار ضمن مدخلات النموذج'});
+  Object.assign(UEVENTS,{open:'فتح خدمة مسجل',calculate:'إشارة احتساب مسجلة — ليست إثبات اعتماد',chat_step:'خطوة محادثة أصلية',select:'اختيار محفوظ — ليس إثبات إرسال',selection_saved:'حفظ اختيار أصلي',saved_selection:'اختيار جهة محفوظ',meter_recorded:'تسجيل عداد أصلي',contract_view:'عرض عقد مسجل',contract_decision:'قرار عقد مسجل',offer_prepared:'إعداد عرض عقد',quote_published:'نشر عرض عقد',interest:'طلب مراجعة العقد',acknowledge:'إقرار داخلي — ليس توقيعًا موثقًا',decline:'عدم رغبة مسجلة',request_agency:'طلب وكالة داخلي',skip_agency:'تجاوز طلب الوكالة',s4_decline:'رفض عقد مسجل',s4_question:'طلب توضيح محفوظ',s4_reply:'رد مالك محفوظ'});
+  Object.assign(ULABELS,{
+    instalments:'الأقساط الأصلية',income_entered:'الدخل كما أُدخل',has_support:'يوجد دعم حسب المصدر',later:'الدعم لاحق حسب المصدر',counted:'حالة احتساب الدعم الأصلية',included:'حالة إدراج الدعم الأصلية',max_overage:'أقصى تجاوز مسجل',rows:'صفوف نتيجة الاستقطاع الأصلية',ratio:'نسبة الاستقطاع بوحدة المصدر',overage:'التجاوز المسجل',available:'متاح حسب الفحص الأصلي',support_included:'تم إدراج الدعم حسب الأصل',
+    verifiedPension:'المعاش المتحقق منه كما سُجل',basicSalary:'الراتب الأساسي',personalMonths:'أشهر التمويل الشخصي',otherInstallment:'القسط الآخر',supportMonthly:'الدعم الشهري',supportMonths:'أشهر الدعم',hasPersonal:'يوجد تمويل شخصي',advanceSupport:'دعم مقدم حسب الأصل',increasing:'متزايد حسب الأصل',decreasing:'متناقص حسب الأصل',pensionScheme:'نظام المعاش المسجل',birthHijri:'تاريخ الميلاد الهجري الأصلي',employmentHijri:'تاريخ بداية الخدمة الهجري الأصلي',todayISO:'التاريخ المرجعي الأصلي',serviceMonths:'مدة الخدمة بالأشهر',retirementDate:'تاريخ التقاعد الأصلي',notice:'التنبيه الأصلي',
+    seller_name:'اسم البائع كما أُدخل',item:'وصف المبيع كما حُفظ',price:'الثمن الأصلي — لا يُعاد احتسابه',accepted:'القبول المسجل صراحة',fee_amount:'الأتعاب الأصلية',recorded_at:'وقت التسجيل الأصلي',base_fee:'الأتعاب الأساسية',discount_pct:'نسبة الخصم بوحدة المصدر',discount_amount:'مبلغ الخصم الأصلي',final_fee:'الأتعاب النهائية الأصلية',coupon_used:'استخدام قسيمة حسب المصدر'
+  });
+  for(const k of ['seller_name','item','notice'])LITERAL.add(k);
+  const UENUM={yes:'نعم',no:'لا',unknown:'غير معلوم من المصدر',true:'نعم',false:'لا',plain:'الحالة الأساسية',with:'مع الدعم حسب الأصل',without:'دون الدعم حسب الأصل',t1_general:'القاعدة العامة للفئة الأولى',t1_supported:'قاعدة الفئة الأولى المدعومة',t1_beneficiary:'قاعدة المستفيد في الفئة الأولى',t2:'قاعدة الفئة الثانية',sale_offer:'عرض بيع',purchase_agreement:'اتفاق شراء',service_followup:'متابعة خدمة',custom:'مخصص',SUPPORT_GE_INCOME:'الدعم أكبر من الدخل أو يساويه حسب المصدر',INSTALMENTS_GT_INCOME:'الأقساط تتجاوز الدخل حسب المصدر'};
+  const TECHNICAL_KEY=/(?:^|_)(?:id|key|token|hash|secret|password|nonce|receipt|request|session|device|version|revision|schema|signature|authorization|source|rules_rev)(?:$|_)/i;
+  function completenessState(u){
+    const m=obj(u?.completeness),sources=Array.isArray(m.sources)?m.sources:Object.entries(obj(m.sources)).map(([service,v])=>({...obj(v),service:obj(v).service||service})),notes=[];let blocked=false;
+    const anyTrue=x=>x===true||(x&&typeof x==='object'&&Object.values(x).some(anyTrue));
+    if(m.client_events_complete===false){blocked=true;notes.push('الأحداث المرصودة من العميل مقطوعة بحد القراءة؛ لا يمكن إصدار برنت كامل.');}
+    if(m.context_complete===false)notes.push('لم يؤكد المصدر اكتمال سياق الكود؛ قد تكون بعض المصادر الأصلية غير متاحة أو القراءة محدودة.');
+    for(const s of sources){
+      const clipped=anyTrue(s.reported_truncated)||anyTrue(s.truncated)||s.rows_clipped===true;
+      if(clipped){blocked=true;notes.push(catalogService(s.service)+' — يوجد اقتطاع صريح في صفوف المصدر؛ الطباعة محظورة.');}
+      else if(s.complete===false||s.complete===null)notes.push(catalogService(s.service)+' — لا يوجد تأكيد اكتمال لهذا المصدر؛ لا يُفسّر الغياب بأنه صفر أو عدم تصرف.');
+    }
+    if(u?.context?.truncated===true||u?.context?.renewal?.truncated===true||m.context_truncated===true||m.context_rows_clipped===true||anyTrue(obj(u?.context).coverage?.truncated)){blocked=true;notes.push('سياق الدخول / النشاط مقطوع صراحة؛ الطباعة محظورة.');}
+    if(m.complete===false&&!notes.length)notes.push('المصدر يعلن أن الأدلة المتاحة جزئية؛ لا يُدعى اكتمالها.');
+    if(!OWN(m,'complete'))notes.push('لم يقدّم المصدر مؤشر اكتمال صريحًا؛ هذا عرض للأدلة المسترجعة فقط.');
+    return {blocked,partial:m.complete!==true||blocked,notes};
+  }
+  function catalogService(s){return SERVICES[String(s)]||'مصدر خدمة محفوظ';}
+  function completenessHtml(c,u){
+    const state=completenessState(u),m=obj(u?.completeness);
+    return c.section('حدود اكتمال الأدلة المسترجعة',c.message(state.blocked?'معاينة جزئية فقط — الطباعة وPDF محظوران لوجود صفوف مقطوعة.':state.partial?'تقرير بالأدلة المتاحة فقط — الاكتمال غير مؤكد؛ عدم توفر دليل ليس قيمة صفر.':'المصادر تؤكد اكتمال الاسترجاع ضمن حدود النطاق المعلن، وليس اكتمال كل تصرف واقعي.')+state.notes.map(c.message).join('')+(present(m.client_events_limit)?c.kv([['الحد المعلن لأحداث العميل في القراءة',m.client_events_limit]]):'')+c.message('المصدر غير المتاح بطبيعته يختلف عن الصفوف المقطوعة؛ لا تُنشأ بيانات بديلة لأي منهما.'));
+  }
+  function catalogUsage(c,e){
+    const usage=obj(e.usage),parts=[];
+    if(present(e.entries))parts.push('الدخولات الأصلية للكود: '+c.text(e.entries));
+    for(const [key,label]of [['shared','الحسبات المشتركة — الدورة الحالية'],['deduct','فحوص الاستقطاع — كامل السجل'],['mortgage_reference','العداد العقاري المرجعي — قد يتداخل مع المشترك']]){
+      const m=obj(usage[key]);if(m.complete===true&&present(m.used))parts.push(label+': '+c.text(m.used));
+    }
+    if(!parts.some(x=>x.includes('الحسبات')||x.includes('فحوص')||x.includes('العداد')))parts.push('تظهر تفاصيل العمليات في البرنت؛ لا يُعمم عداد خدمة واحدة على جميع الخدمات.');
+    if(e.complete===false)parts.push('تغطية المصادر جزئية أو غير متاحة؛ لا يُستنتج اكتمال السجل.');
+    return parts.join(' • ');
+  }
+  /* Renderer103 identity + explicit usage consent presentation only. */
+  Object.assign(UEVENTS,{identity_declared:'إفادة هوية مسجلة — ليست إثبات ملكية الكود',usage_consent:'قرار الموافقة الاختيارية على توثيق الاستخدام'});
+  Object.assign(ULABELS,{
+    holder:'اسم في حقل صاحب الكود — الصفة لا تثبت بهذا الحقل وحده',
+    code_owner_name:'اسم في حقل صاحب الكود — الصفة لا تثبت بهذا الحقل وحده',
+    client_name:'اسم العميل كما أُدخل — الصفة غير مثبتة',clientName:'اسم العميل كما أُدخل — الصفة غير مثبتة',
+    self_declarant:'من أفاد أن الحسبة لنفسه — ليس إثبات ملكية الكود',
+    calculation_for:'لمن أُجريت الحسبة حسب الاختيار الأصلي — لا يثبت ملكية الكود'
+  });
+  LITERAL.add('self_declarant');
+  const IDENTITY_ROLES={entered_name:'اسم مُدخل — الصفة غير مثبتة',self:'إفادة: الحسبة لنفسي — ليست إثبات ملكية الكود',beneficiary:'مستفيد مُسمّى بإفادة العميل'};
+  function uCodeStatus(ctx,code={}){
+    const states={assigned:'مخصّص لطرف عقد حسب سجل الخزنة',revoked:'مُلغى حسب سجل الخزنة',expired:'انتهت صلاحيته حسب سجل الخزنة',enabled:'مفعّل في سجل الكود فقط — لا يثبت حقًا أو تفويضًا',disabled:'غير مفعّل في سجل الكود',deleted:'محذوف حسب المصدر',unknown:'حالة التفعيل غير متاحة'};
+    if(OWN(states,ctx.code_status))return states[ctx.code_status];
+    if(code.enabled===false)return states.disabled;
+    if(code.enabled===true)return states.enabled;
+    return 'غير متاحة كحالة مستقلة من المصدر؛ النشاط وحده لا يثبت سريان الكود';
+  }
+  function uIdentityEvent(c,e){
+    if(e.kind!=='identity_declared')return '';
+    const x=obj(e.identity),sources={re42_initial:'بطاقة الاسم الأولى في المسار الأصلي',re42_other:'الاسم المقبول بعد اختيار الحسبة لشخص آخر',re42_self:'اختيار الحسبة لنفسي بعد استعادة الاسم الأصلي',re42_name_edit:'تعديل اسم مقبول — الصفة غير مثبتة',r67_name_accepted:'الاسم المقبول في فحص الاستقطاع'};
+    return c.kv([
+      ['الاسم كما أُدخل حرفيًا',typeof x.name==='string'?x.name:null],
+      ['صفة الإفادة',IDENTITY_ROLES[x.role]||'صفة غير مثبتة من المصدر'],
+      ['مصدر الإفادة',sources[x.source]||'مصدر إفادة غير مصنف'],
+      ['حدود الربط',x.binding==='timeline_only_no_operation_receipt'?'إقرار في الخط الزمني — غير منسوب لعملية مالية':'الربط بعملية مالية غير مثبت'],
+      ['حدود التحقق','إفادة عميل؛ ليست تحققًا مستقلاً من الهوية أو ملكية الكود']
+    ]);
+  }
+  function uUsageConsent(c,e){
+    if(e.kind!=='usage_consent')return '';
+    // Generated owner.sql projects data minus service into status. No fallback
+    // to e.accepted, e.data, location consent, event presence or truthy strings.
+    const status=obj(e.status),decision=status.accepted===true?'موافقة صريحة مسجلة':status.accepted===false?'رفض / سحب موافقة مسجل':'قرار الموافقة غير مسجل بصيغة صالحة';
+    return c.kv([['قرار توثيق الاستخدام الاختياري',decision]])+c.message('هذا قرار موافقة للخدمة والدخول والجيل الأصلي فقط؛ لا يثبت استعمال الخدمة أو تنفيذ إجراء مالي، ولا يمنح موافقة الموقع. عدم وجود قرار لا يعني موافقة أو رفضًا.');
+  }
+  function renderUTimeline(c,u,data){
+    const byOp=new Map(u.operations.map((op,i)=>[String(op.id),{op,number:i+1}])),groups=new Map(),entryRows=arr(data.entries);
+    for(const e of u.events){const op=e.kind==='identity_declared'?null:byOp.get(String(e.op_id||'')),id=present(e.entry_id)?String(e.entry_id):present(op?.op.entry_id)?String(op.op.entry_id):null,key=id||'unlinked';if(!groups.has(key))groups.set(key,{id,items:[]});groups.get(key).items.push(e);}
+    if(!groups.size)return c.message('أحداث منفصلة غير مسجلة ضمن النطاق الجديد.');
+    let n=0,out='';for(const group of groups.values()){
+      const entry=group.id?entryRows.find(x=>String(x.id)===group.id):null;
+      const title=group.id?'أحداث دخول موثق '+(present(entry?.entry_no)?c.text(entry.entry_no):++n):'أحداث بلا ربط دخول صريح';
+      out+='<h3>'+escape(title)+'</h3><ol class="f99u97-timeline">'+group.items.map((e,i)=>({e,i})).sort((a,b)=>epoch(a.e.at)-epoch(b.e.at)||a.i-b.i).map(({e})=>{const o=e.kind==='identity_declared'?null:byOp.get(String(e.op_id||''));return '<li>'+c.kv([['وقت الحدث المسجل',c.when(e.at)],['الإجراء',UEVENTS[e.kind]||'حدث محفوظ غير مصنف'],['الوصف المسجل',e.label],['الخدمة',uService(e.service??o?.op.service)],['الجهة كما سُجلت',e.bank],['العملية المرتبطة صراحة',e.kind!=='identity_declared'&&present(e.op_id)?o?.number??'غير متاحة في النطاق الحالي':null],['المرحلة / الخطوة المسجلة',typeof e.step==='number'?e.step:uStage(e.step)]])+uIdentityEvent(c,e)+uUsageConsent(c,e)+'</li>';}).join('')+'</ol>';
+    }
+    return out+c.message('جُمّعت الأحداث بحسب رابط الدخول الصريح فقط، ورُتبت أوقات كل مجموعة. آخر نشاط موثق ليس سجلًا لكل ضغطة، وطلب المشاركة أو التنزيل لا يثبت نجاحه.');
+  }
+
+  function uLabel(c,v){return typeof v==='string'?c.text(v).replace(/\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}(?::?\d{2})?)/g,x=>c.when(x)):v;}
+  function uContext(data){const c=context(data);c.kv=pairs=>'<dl class="f99u97-kv">'+pairs.map(([k,v])=>'<dt>'+escape(k)+'</dt><dd><bdi dir="'+(/جوال|رقم التواصل/.test(k)?'ltr':'auto')+'">'+escape(c.text(v))+'</bdi></dd>').join('')+'</dl>';return c;}
+
   const STYLE='<style>.f99u97-report{direction:rtl;text-align:right;color:#142f42;font:14px/1.8 Tahoma,Arial,sans-serif;overflow-wrap:anywhere}.f99u97-report h1{font-size:25px}.f99u97-report h2{font-size:19px;color:#154e66}.f99u97-report h3{font-size:16px}.f99u97-section{border:1px solid #cbd8df;border-radius:10px;padding:14px;margin:14px 0;background:#fff}.f99u97-kv{display:grid;grid-template-columns:minmax(140px,35%) 1fr;margin:10px 0}.f99u97-kv dt,.f99u97-kv dd{padding:5px 8px;border-bottom:1px solid #e1e8ed;margin:0;white-space:pre-wrap}.f99u97-kv dt{font-weight:bold;background:#f2f6f8}.f99u97-chat li,.f99u97-timeline li{margin:9px 0}.f99u97-note{padding:12px;border-right:4px solid #bd8b29;background:#fff9ea}.f99u97-report a{color:#175575}.f99u97-record{break-before:auto}.f99u97-report table{border-collapse:collapse;width:100%}@media(max-width:540px){.f99u97-kv{grid-template-columns:1fr}.f99u97-kv dd{padding-bottom:10px}}@media print{.f99u97-section{border-radius:0;padding:10px}.f99u97-report h2,.f99u97-report h3{break-after:avoid}.f99u97-kv dt,.f99u97-kv dd{break-inside:avoid}.f99u97-report a{color:inherit;text-decoration:none}}</style>';
-  function render(data) {
+  function renderLegacy(data) {
     data=obj(data);const c=context(data),code=obj(data.code),entries=arr(data.entries);const entryMap=new Map(entries.filter(e=>present(e.id)).map((e,i)=>[String(e.id),{row:e,index:i}]));
     let html=STYLE+'<article class="f99u97-report" dir="rtl" lang="ar"><h1>سجل استخدام الكود — FINO99</h1>';
     html+='<p class="f99u97-note">هذا تقرير من الحقول المحفوظة في استعلام المالك الحالي، لا إعادة احتساب ولا استعادة بأثر رجعي. عدد اللقطات ليس عدد الحسبات المستهلكة؛ لا تُربط اللقطة بعملية احتساب بمجرد قرب التوقيت. الأرقام كما حُفظت، دون تقريب أو تغيير نسبة أو توليد نتيجة.</p>';
@@ -382,6 +608,7 @@
       body+='<h3>النتائج والترشيحات الأصلية</h3>';
       if(list.items.length)body+=c.message(list.ranked?'القائمة مرتبة كما حُفظت في سجل الترشيحات؛ لا نعيد ترتيبها أو تقييمها.':'هذه قائمة نتائج محفوظة؛ ترتيب العناصر لا يثبت أنها أفضل الترشيحات إلا إذا سُجل ترتيب صريح.')+list.items.map((o,i)=>'<h3>عنصر القائمة '+(i+1)+'</h3>'+fields(c,o,RESULT_FIELDS,11)).join('');
       else body+=c.message('قائمة ترشيحات منفصلة: غير مسجلة. النتيجة المفردة المحفوظة لا تُحوّل إلى ثلاثة ترشيحات ولا تثبت اختيار العميل.')+fields(c,result,RESULT_FIELDS,11);
+      if(list.items.length){const primary=Object.fromEntries(Object.entries(result).filter(([k])=>!LIST_KEYS.includes(k)));if(RESULT_FIELDS.some(([,keys])=>keys.some(k=>present(primary[k])))&&!list.items.some(v=>stable(v)===stable(primary)))body+='<h3>النتيجة الرئيسية الأصلية — مستقلة عن قائمة الترشيحات</h3>'+fields(c,primary,RESULT_FIELDS); }
       body+='<h3>ما اختاره العميل صراحة</h3>'+selection(c,result,input);
       body+='<h3>الأسئلة والإجابات والإجراءات بالترتيب المحفوظ</h3>'+chat(c,s.chat_log);
       body+='<h3>البطاقات المرجعية المحفوظة</h3>'+c.message('تعرض الحقول المالية المعروفة فقط، لا صورة بديلة ولا HTML أو بيانات صور أو روابط قد تحمل صلاحية وصول. الصور الأصلية لا تُحمّلها هذه الإضافة.');
@@ -406,11 +633,11 @@
     return '{'+Object.keys(x).sort().map(k=>JSON.stringify(k)+':'+stable(x[k])).join(',')+'}';
   }
   function signature(x) {
-    const y={...obj(x)};for(const k of ['snapshots','snapshots_offset','exported_at','timezone','extras','extras_total','code_context'])delete y[k];
+    const y={...obj(x)};for(const k of ['snapshots','snapshots_offset','exported_at','timezone','extras','extras_total','code_context','unified'])delete y[k];
     return stable(y);
   }
   function validCode(value) {const x=String(value||'').trim().toUpperCase();if(!/^[A-Z0-9-]{8,32}$/.test(x))throw Error('INVALID_CODE');return x;}
-  async function loadReport(deps,value,progress=()=>{}) {
+  async function loadLegacyReport(deps,value,progress=()=>{}) {
     const code=validCode(value),live=access(deps);live();
     const first=await deps.admin(RP,{p_code:code,p_offset:0,p_limit:100});live();
     if(first?.ok!==true || String(first.code?.code||'').toUpperCase()!==code || !Array.isArray(first.snapshots))throw Error('INVALID_REPORT');
@@ -430,15 +657,25 @@
     const extra=await loadExtras(deps,code,live,progress);live();
     return {...first,snapshots:all,snapshots_offset:0,...extra,exported_at:new Date().toISOString(),timezone:'Asia/Riyadh'};
   }
+  async function loadReport(deps,value,progress=()=>{}) {
+    const code=validCode(value),live=access(deps);
+    // A failed new read is NOT the same as applies:false. Never hide it behind
+    // an apparently complete legacy fallback, including for an old code.
+    const unified=await loadUnified(deps,code,live);live();
+    const needsLegacy=unified.namespace!=='f99k'&&(unified.applies===false||unified.operations.some(op=>present(op.r97_id)));
+    const legacy=needsLegacy?await loadLegacyReport(deps,code,progress):{code:{code,name:pick(unified.context,['package_name','code_name'])},exported_at:new Date().toISOString(),timezone:'Asia/Riyadh'};live();
+    const report={...legacy,legacy_evidence:needsLegacy,unified};joinR97(report);return report;
+  }
   async function verifyPrint(deps,report) {
-    const live=access(deps),code=validCode(report.code?.code);live();
+    const live=access(deps),code=validCode(report.code?.code);live();if(completenessState(report.unified).blocked)throw Error('REPORT_TRUNCATED');
     // Re-authorize via ORIGINAL owner calls and re-read every legacy + modern
     // page. Count/context alone cannot detect an in-place modification. No RPC
     // in this unit consumes, admits, resumes or recomputes a calculation.
-    const fresh=await loadReport(deps,code);live();
+    const fresh=await loadReport(deps,code);live();if(completenessState(fresh.unified).blocked)throw Error('REPORT_TRUNCATED');
     if(signature(fresh)!==signature(report)||stable(fresh.snapshots)!==stable(report.snapshots)||
        extraContextSignature({ok:true,...fresh})!==extraContextSignature({ok:true,...report})||
-       stable(fresh.extras)!==stable(report.extras))throw Error('REPORT_CHANGED');
+       stable(fresh.extras)!==stable(report.extras)||
+       unifiedSignature(fresh.unified)!==unifiedSignature(report.unified))throw Error('REPORT_CHANGED');
     return live;
   }
   async function printReport(deps,report,pdf=false) {
@@ -446,9 +683,10 @@
     if(typeof w.F99Reports97?.print!=='function')throw Error('PRINT_UNAVAILABLE');
     const html=render(report);check();
     // Shared API receives an escaped, RTL BODY FRAGMENT; never a whole document.
-    return w.F99Reports97.print('سجل استخدام الكود — FINO99',html,{pdf:pdf===true});
+    const issued=await w.F99Reports97.print('سجل استخدام الكود — FINO99',html,{pdf:pdf===true,guard:check,compact:report.unified?.applies===true});check();if(issued!==true)throw Error('PRINT_FAILED');return true;
   }
   const ERROR={ACCESS_REQUIRED:'لم تُربط إضافة التقرير بأدوات المالك الأصلية.',OWNER_REQUIRED:'يلزم دخول المالك المعتمد لقراءة التقرير أو طباعته.',SESSION_CHANGED:'تغيرت جلسة المالك؛ أُغلقت المعاينة ولم يُصدر تقرير.',INVALID_CODE:'أدخل رمز الاستخدام التجاري الصحيح وحده.',INVALID_REPORT:'تعذر التحقق من عقد البيانات؛ لم يُعرض تقرير غير موثوق.',INCOMPLETE_REPORT:'السجل غير مكتمل أو يحتوي تكرارًا؛ لم يُصدر تقرير ناقص.',REPORT_CHANGED:'تغير السجل أثناء القراءة أو قبل الطباعة؛ أعد استعراضه أولًا.',PRINT_UNAVAILABLE:'خدمة الطباعة المشتركة غير محملة؛ لا توجد طباعة بديلة غير مصرح بها.',PRINT_FAILED:'تعذرت الطباعة أو إصدار PDF. لم يُؤكَّد إنشاء الملف؛ أعد المحاولة.',EXTRA_UNAVAILABLE:'لم تتوفر قراءة الأدلة الحديثة المصرح بها؛ لا يمكن إصدار تقرير كامل حتى إتمام اعتماد مصدرها وربطه.'};
+  Object.assign(ERROR,{UNIFIED_UNAVAILABLE:'تعذرت القراءة الموحّدة المصرح بها؛ لم تكتمل المعاينة أو يصدر برنت بديل.',INVALID_UNIFIED:'صيغة التوثيق الموحّد غير مكتملة أو مكررة؛ لم يُصدر تقرير.',UNIFIED_SCOPE:'ورد دليل خارج نطاق التوثيق الجديد أو بوقت غير موثق؛ لم يُصدر التقرير.',REPORT_TRUNCATED:'المعاينة جزئية لوجود صفوف مقطوعة بحد القراءة؛ لم يُصدر PDF أو برنت يوحي بالاكتمال.',R97_LINK:'تعذر التحقق من الربط الصريح بالدليل المالي الأصلي؛ لم يُصدر تقرير ناقص.'});
   function safeError(e) {return ERROR[e?.message]||'تعذر التحقق من المركزية أو رفضت الصلاحية. لم يُعرض رد تقني أو بيانات سرية؛ أعد المحاولة بعد التحقق من دخول المالك.';}
   let activeClose=null;
   function open(deps) {
@@ -529,7 +767,7 @@
         const fence=access(deps);waiting?.touch?.();
         const value=await loadReport(deps,code.value,(n,total)=>{if(task===serial&&!disposed)notice.textContent='قراءة اللقطات '+n+' / '+total;});
         canDisplay();fence();if(task!==serial)return;
-        report=value;reportCheck=fence;preview.innerHTML=render(value);printBtn.disabled=false;pdfBtn.disabled=false;notice.textContent='اكتملت المعاينة؛ الطباعة تعيد التحقق من الصلاحية وثبات السجل.';
+        report=value;reportCheck=fence;preview.innerHTML=render(value);const coverage=completenessState(value.unified);printBtn.disabled=coverage.blocked;pdfBtn.disabled=coverage.blocked;notice.textContent=coverage.blocked?'معاينة جزئية — الطباعة وPDF محظوران بسبب صفوف مقطوعة.':coverage.partial?'المعاينة تعرض الأدلة المتاحة فقط؛ راجع حدود الاكتمال. الطباعة تعيد التحقق من السجل.':'اكتملت المعاينة ضمن النطاق المعلن؛ الطباعة تعيد التحقق من الصلاحية وثبات السجل.';
         if(ownerHome){preview.removeAttribute('aria-busy');focusQuiet(preview);shell.scrollTop=0;}
       }catch(e){if(task===serial&&!disposed){clearReport();error(e);}}
       finally{waiting?.end?.();if(!disposed&&task===serial){run.disabled=false;if(ownerHome)preview.removeAttribute('aria-busy');}}
@@ -539,8 +777,8 @@
       canDisplay();if(!report)return;reportCheck();printBtn.disabled=true;pdfBtn.disabled=true;
       notice.textContent='التحقق من صلاحية المالك وثبات السجل قبل الإصدار…';const value=report,task=serial;
       try {const live=await verifyPrint(deps,value);canDisplay();reportCheck();live();if(task!==serial||value!==report)throw Error('REPORT_CHANGED');if(typeof w.F99Reports97?.print!=='function')throw Error('PRINT_UNAVAILABLE');
-        const html=render(value);reportCheck();await w.F99Reports97.print('سجل استخدام الكود — FINO99',html,{pdf:pdf===true});canDisplay();if(task!==serial||value!==report)return;reportCheck();notice.textContent=pdf?'اكتمل طلب إصدار PDF عبر خدمة الطباعة المشتركة.':'اكتمل طلب الطباعة عبر خدمة الطباعة المشتركة.';
-      }catch(e){if(ownerHome&&(disposed||task!==serial||value!==report))return;if(e?.message==='REPORT_CHANGED')clearReport();error(ERROR[e?.message]?e:Error('PRINT_FAILED'));}
+        const html=render(value);reportCheck();const issued=await w.F99Reports97.print('سجل استخدام الكود — FINO99',html,{pdf:pdf===true,compact:value.unified?.applies===true,guard:()=>{canDisplay();reportCheck();live();if(task!==serial||value!==report)throw Error('REPORT_CHANGED');}});if(issued!==true)throw Error('PRINT_FAILED');canDisplay();if(task!==serial||value!==report)return;reportCheck();notice.textContent=pdf?'اكتمل طلب إصدار PDF عبر خدمة الطباعة المشتركة.':'اكتمل طلب الطباعة عبر خدمة الطباعة المشتركة.';
+      }catch(e){if(ownerHome&&(disposed||task!==serial||value!==report))return;clearReport();error(ERROR[e?.message]?e:Error('PRINT_FAILED'));}
       finally{if(!disposed){printBtn.disabled=!report;pdfBtn.disabled=!report;}}
     };
     const printBtn=button(output,'طباعة التقرير',()=>doPrint(false)),pdfBtn=button(output,'تصدير PDF',()=>doPrint(true));printBtn.disabled=true;pdfBtn.disabled=true;
@@ -556,27 +794,37 @@
         if(response?.ok!==true||!Array.isArray(response.items))throw Error('INVALID_REPORT');
         const total=count(response.total);if(!reset&&total!==catalogTotal)throw Error('REPORT_CHANGED');catalogTotal=total;
         if(!response.items.length&&catalogOffset<total)throw Error('INCOMPLETE_REPORT');
-        const c=context(response);
+        const enrichment=await enrichCatalog(deps,response.items,live);live();canDisplay();if(task!==catalogSerial)return;
+        const c=context({response,enrichment:[...enrichment.values()]});
         if(ownerHome&&catalogOffset+response.items.length>catalogTotal)throw Error('REPORT_CHANGED');
-        for(const e of response.items){
+        for(const raw of response.items){
+          if(!enrichment.has(raw.code))continue; // Authoritative customer eligibility; excluded owner/admin rows never render.
+          const e={...raw,unified_catalog:enrichment.get(raw.code)};
           if(ownerHome){
             const row=button(catalogue,'',()=>{code.value=validCode(e.code);focusQuiet(row);run.click();});row.className='f99op101-row';row.dataset.code=String(e.code||'');
-            node('span',arr(e.client_names).length?e.client_names.map(c.text).join('، '):'اسم العميل: '+ABSENT,row).className='f99op101-client';
-            const codeLine=node('span','الكود: ',row);node('bdi',c.text(e.code),codeLine).dir='ltr';
+            const uc=e.unified_catalog;
+            const role={holder:'اسم مسجل بصفة صاحب الكود في المصدر',beneficiary:'المستفيد',entered_name:'اسم مُدخل — الصفة غير مثبتة',self:'من أفاد أن الحسبة لنفسه — ليس إثبات ملكية الكود',explicit_self_declaration:'من أفاد أن الحسبة لنفسه — ليس إثبات ملكية الكود',unspecified:'اسم مسجل غير محدد الصفة'}[uc.name_role]||({calculation_holder:'صاحب الكود — الدور الأصلي المثبت',entry_declared_name:'اسم دخول مسجل — لا يثبت المستفيد',native_name_unclassified:'اسم أصلي غير محدد الصفة',contract_client_declared_name:'اسم عميل العقد — صفة المستفيد غير مثبتة',deduct_name_unclassified:'اسم فحص الاستقطاع — صفة المستفيد غير مثبتة'}[uc.name_role]||'اسم مسجل غير محدد الصفة');
+            node('span',present(uc.holder)?'صاحب الكود — المصدر الأصلي المثبت: '+c.text(uc.holder):present(uc.name)?role+' كما أُدخل: '+c.text(uc.name):arr(e.client_names).length?'أسماء دخولات أصلية — لا تثبت المستفيد: '+e.client_names.map(c.text).join('، '):'الاسم: '+ABSENT,row).className='f99op101-client';
+            if(present(uc.holder)&&present(uc.name)&&uc.name!==uc.holder)node('span',role+' كما أُدخل: '+c.text(uc.name),row);
+            if(present(uc.self_declarant))node('span','من أفاد أن الحسبة لنفسه — ليس إثبات ملكية الكود: '+c.text(uc.self_declarant),row);
+            if(present(uc.beneficiary))node('span','المستفيد كما أُدخل: '+c.text(uc.beneficiary),row);
+            node('span','حالة الكود حسب المصدر: '+uCodeStatus(uc,e),row);
+            node('span','آخر نشاط موثق: '+c.when(uc.last_activity),row).className='f99op103-last-activity';
+            const codeLine=node('span',e.namespace==='f99k'?'كود خزنة عقد: ':'الكود: ',row);node('bdi',c.text(e.code),codeLine).dir='ltr';
             if(present(e.code_name))node('span','اسم الكود: '+c.text(e.code_name),row);
             node('span','آخر دخول مسجّل: '+c.when(e.last_use),row).className='f99op101-last-entry';
-            node('span','الدخولات: '+c.text(e.entry_count)+' • الحسبات المسجلة: '+c.text(e.calculations_total),row).className='f99op101-counts';
+            node('span',catalogUsage(c,uc),row).className='f99op101-counts';
             node('span','مشاهدة البرنت الكامل',row).className='f99op101-open';
             continue;
           }
           const card=node('section',undefined,catalogue);card.style.cssText='padding:10px;border:1px solid #d4dfe6;margin:10px 0;border-radius:8px';
           node('h3',c.text(e.code_name||e.code),card);
-          node('p','الكود: '+c.text(e.code)+' • الدخولات: '+c.text(e.entry_count)+' • الحسبات المسجلة: '+c.text(e.calculations_total)+' • آخر استخدام: '+c.when(e.last_use),card);
-          node('p','أسماء العملاء: '+(arr(e.client_names).length?e.client_names.map(c.text).join('، '):ABSENT),card);
+          node('p','الكود: '+c.text(e.code)+' • آخر نشاط موثق: '+c.when(e.unified_catalog.last_activity)+' • تظهر تفاصيل العمليات في البرنت',card);
+          node('p','أسماء دخولات أصلية — لا تثبت المستفيد: '+(arr(e.client_names).length?e.client_names.map(c.text).join('، '):ABSENT),card);
           button(card,'استعراض سجل هذا الكود',()=>{code.value=validCode(e.code);run.click();});
         }
-        catalogOffset+=response.items.length;if(catalogOffset>catalogTotal)throw Error('REPORT_CHANGED');nextBtn.hidden=catalogOffset>=catalogTotal;catalogNotice.textContent=ownerHome&&catalogTotal===0?'لا توجد أكواد مستخدمة مسجلة.':'الأكواد المعروضة: '+catalogOffset+' من '+catalogTotal;
-      }catch(e){if(!disposed){if(!ownerHome||['INVALID_REPORT','INCOMPLETE_REPORT','REPORT_CHANGED'].includes(e?.message)){catalogue.replaceChildren();if(ownerHome)catalogOffset=0;}nextBtn.hidden=true;
+        catalogOffset+=response.items.length;if(catalogOffset>catalogTotal)throw Error('REPORT_CHANGED');nextBtn.hidden=catalogOffset>=catalogTotal;catalogNotice.textContent=ownerHome&&catalogTotal===0?'لا توجد أكواد مستخدمة مسجلة.':'أكواد العملاء المعروضة: '+catalogue.children.length+' • فُحص '+catalogOffset+' من '+catalogTotal+' سجل مصدر؛ قد توجد سجلات إدارية مستبعدة.';
+      }catch(e){if(!disposed){if(!ownerHome||['INVALID_REPORT','INCOMPLETE_REPORT','REPORT_CHANGED','UNIFIED_UNAVAILABLE','INVALID_UNIFIED'].includes(e?.message)){catalogue.replaceChildren();if(ownerHome)catalogOffset=0;}nextBtn.hidden=true;
         if(ownerHome&&e?.message!=='SESSION_CHANGED'&&e?.message!=='OWNER_REQUIRED'){catalogNotice.textContent=safeError(e);retryBtn.hidden=false;}
         else error(e);
       }}
@@ -594,5 +842,5 @@
     if(ownerHome)loadCatalog(true).catch(error);
     return {close,element:shell};
   }
-  return Object.freeze({version:'97.1.0',open,render,buildTimeline,loadReport,printReport,verifyPrint,safeError});
+  return Object.freeze({version:'103.2.0-local',open,render,buildTimeline,loadReport,printReport,verifyPrint,safeError});
 });
