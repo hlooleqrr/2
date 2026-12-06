@@ -6707,7 +6707,7 @@ body:has(#page1.active)>.app>.ambient { display:none !important; }
 <link rel="stylesheet" href="./extensions/fino99_session_security.css?v=20261115r18">
 <script src="./extensions/bank_followup17.js?v=20261117r24"></script>
 <script src="./extensions/bank_followup17_bootstrap.js?v=20261117r34a"></script>
-<script src="./extensions/fino99_session_security.3c0df0187724467a.js"></script>
+<script src="./extensions/fino99_session_security.def87c9276daa182.js"></script>
 <script src="./extensions/fino99_performance.js?v=p1900-0a533101b5457d57"></script>
 <script src="./extensions/fino99_source_gate107.js?v=r107-b627f2244a6a74d2"></script>
 <script src="./extensions/fino99_review107_calendar.js?v=r107-a334dc17f0492fe6"></script>
@@ -9004,6 +9004,8 @@ async function finoRpc(fn,args={},timeoutMs=12000){
         'apikey':FINO_SUPABASE_PUBLISHABLE_KEY,
         'Content-Type':'application/json',
         'Accept':'application/json',
+        // Only a private, live original-root smart lease registers this exact commit body.
+        ...(window.F99SessionSecurity?.ownerSmartHeaders?.(fn,args)||{}),
         // Only these existing owner APIs bind the body token to this device on the server.
         ...((fn==='f99r107_owner_online'||fn==='f99r107_owner_push'||fn==='f99r107_native_personal_cas'||fn==='f99legacy_owner'||fn==='f99v74_owner_feedback'||fn==='f99v74_owner_feedback_moderate'||fn==='f99v74_owner_review_display'||fn==='f99r97_owner_usage_evidence'||fn==='f99u_owner'||fn==='f99u_catalog'||fn==='f99u_list'||fn==='f99r97_owner_discount_report'||fn==='f99g98_owner'||fn==='f99g98_owner_scan')&&
           window.F99S12Runtime?.owner?.()===true&&!!finoCentralAdminToken&&
@@ -9493,7 +9495,7 @@ async function finoCentralRestart(){
   return {ok:r.data?.ok!==false,data:r.data};
 }
 
-async function finoCentralSaveCase(event={},result=null,calcNativeOverride=null){
+async function finoCentralSaveCase(event={},result=null,calcNativeOverride=null,ownerSmartNativeCapture=null){
   const e=finoCentralRestoreEntry();
   if(!e?.entryToken)return;
   const d=finoPortal?.data||{};
@@ -9527,7 +9529,7 @@ async function finoCentralSaveCase(event={},result=null,calcNativeOverride=null)
     p_event:event||null,
     p_compact_card:null,
     p_detailed_card:null
-  });
+  },12000,ownerSmartNativeCapture);
 }
 
 async function finoCentralSetPhone(phone){
@@ -13315,13 +13317,32 @@ function canRunSmartCalculator(){
   const services=restored?.allowed_services||[];
   return Array.isArray(services)&&services.includes('smart');
 }
+// Routing only, never authority. A root whose admin proof is missing MUST fail closed,
+// not silently take the existing free/delegated/customer calculation path.
+function f99OwnerSmartReceiptRequired(){
+  const e=window.F99S12Runtime?.entry?.()||{};
+  if(e.config?.role==='executive')return false;
+  const device=e.deviceId||window.F99S12Runtime?.device?.();
+  return window.F99SessionSecurity?.ownerReceiptSession?.(e.entryToken,device)===true||e.owner===true||window.F99S12Runtime?.owner?.()===true;
+}
+function f99OwnerSmartPrintContext(){
+  return JSON.stringify([cleanClientName(clientName)||'',getSmartClientNote(),smartOwnerShowsRate(),smartOwnerShowsDeduction(),
+    smartIncludeFees(),smartServiceFeesAmount(),smartServiceOfferName(),smartServiceOfferExpiry(),
+    smartTitleMode,smartCustomTitle,smartCustomFinancierName,smartObligationItems,smartSelectedBank,smartCustomerType,
+    smartFinanceKind,smartHasMortgage,smartPersonalInstallment,smartMortgageCurrent,smartMortgageMax,smartReducedInstallment]);
+}
 async function calculateSmartPersonal(fromResult=false,f99InheritedWait0736=null){
   const quotaContext=f99QuotaCapture();
+  const ownerSmartRequired=f99OwnerSmartReceiptRequired(),ownerSmartPrevious=smartLastResult;
+  // Synchronous slot acquisition precedes EVERY await, including the existing finance preflight.
+  const ownerSmartRun=ownerSmartRequired?window.F99OwnerSmartReceipt?.begin():null;
   const f99Wait0736=f99InheritedWait0736||f99CalcWait0736('calc',()=>f99CalcCurrent0736(quotaContext),'smart');
   let f99WaitDone0736=false;
   try{
+  if(ownerSmartRequired&&!ownerSmartRun){if(!window.F99OwnerSmartReceipt)f99QuotaUnknownMessage();return false;}
+  if(ownerSmartRequired&&!ownerSmartRun.live()){f99QuotaUnknownMessage();return false;}
   if(typeof window.F99V32BeforeFinance==='function' && !(await window.F99V32BeforeFinance('smart')))return false;
-  if(!f99QuotaIsCurrent(quotaContext))return false;
+  if(!f99QuotaIsCurrent(quotaContext)||(ownerSmartRequired&&!ownerSmartRun.live()))return false;
   if(!canRunSmartCalculator())return;
   const preservedSmartControls=fromResult?captureSmartResultControls():null;
 
@@ -13467,13 +13488,15 @@ async function calculateSmartPersonal(fromResult=false,f99InheritedWait0736=null
   }
 
   // Charge only an explicitly completed first calculation, never page views or passive result refreshes.
-  if(typeof window.F99V21ConsumeCalculation==='function'){
+  const ownerSmartPrintContext=ownerSmartRequired?f99OwnerSmartPrintContext():null;
+  if(ownerSmartRequired||typeof window.F99V21ConsumeCalculation==='function'){
     const quotaIntent=JSON.stringify({salary,rate,earlySettlement,external,commodityEnabled,bank:smartSelectedBank,
       type:smartCustomerType,kind:smartFinanceKind,hasMortgage:smartHasMortgage,deductionPercent,
       personal:smartPersonalInstallment,mortgageCurrent:smartMortgageCurrent,mortgageMax:smartMortgageMax,
       months,requested,requestedNetMode,principal,finalInstallment,cashAfterDebt});
-    const accepted=await window.F99V21ConsumeCalculation('smart',quotaIntent);
+    const accepted=ownerSmartRequired?await ownerSmartRun.admit(quotaIntent,ownerSmartPrintContext):await window.F99V21ConsumeCalculation('smart',quotaIntent);
     if(!accepted||!f99QuotaIsCurrent(quotaContext))return false;
+    if(ownerSmartRequired&&(!ownerSmartRun.live()||f99OwnerSmartPrintContext()!==ownerSmartPrintContext))throw Error('OWNER_SMART_CONTEXT_CHANGED');
   }
   const calcPreviousSmart=smartLastResult;
   smartLastResult={
@@ -13493,15 +13516,23 @@ async function calculateSmartPersonal(fromResult=false,f99InheritedWait0736=null
     bank,customerType:smartCustomerType
   };
 
-  if(window.F99CalcCommit?.hasPending()){
+  if(ownerSmartRequired||window.F99CalcCommit?.hasPending()){
+    const smartCommit=ownerSmartRequired?ownerSmartRun:window.F99CalcCommit;
     let artifact=null;
-    try{if(window.F99CalcCommit.needsArtifact()){if(!window.F99NativeSpecialPrint)throw Error('F99CALC_NATIVE_SPECIAL_HELPER_REQUIRED');artifact=await window.F99CalcCommit.withOriginalRenderer(()=>window.F99NativeSpecialPrint.captureSmart(smartLastResult));}}
-    catch(e){smartLastResult=calcPreviousSmart;f99QuotaUnknownMessage();return false;}
-    const committed=await window.F99CalcCommit.finishCase({type:'smart-calculation'},null,
+    try{if(smartCommit.needsArtifact()){if(!window.F99NativeSpecialPrint)throw Error('F99CALC_NATIVE_SPECIAL_HELPER_REQUIRED');artifact=await smartCommit.withOriginalRenderer(permit=>window.F99NativeSpecialPrint.captureSmart(smartLastResult,permit));}}
+    catch(e){if(!ownerSmartRequired||ownerSmartRun.live())smartLastResult=calcPreviousSmart;f99QuotaUnknownMessage();return false;}
+    if(ownerSmartRequired&&(!ownerSmartRun.live()||f99OwnerSmartPrintContext()!==ownerSmartPrintContext))throw Error('OWNER_SMART_CONTEXT_CHANGED');
+    const committed=await smartCommit.finishCase({type:'smart-calculation'},null,
       {kind:'smart',result:smartLastResult,artifact},{input:{client_name:cleanClientName(clientName)||'',salary,rate,settlement:earlySettlement,external,bank:smartSelectedBank,customer_type:smartCustomerType},result:smartLastResult});
-    if(!committed?.ok||committed.data?.state!=='committed'||!f99QuotaIsCurrent(quotaContext)){smartLastResult=calcPreviousSmart;f99QuotaUnknownMessage();return false;}
-    smartLastResult=committed.data.payload.print.result;
+    if(!committed?.ok||committed.data?.state!=='committed'||!f99QuotaIsCurrent(quotaContext)||(ownerSmartRequired&&!ownerSmartRun.live())){if(!ownerSmartRequired||ownerSmartRun.live())smartLastResult=calcPreviousSmart;f99QuotaUnknownMessage();return false;}
+    smartLastResult=ownerSmartRequired?JSON.parse(JSON.stringify(committed.data.payload.print.result)):committed.data.payload.print.result;
   }
+  {
+  // Render the acknowledged original values on replay, not freshly recomputed rates.
+  // Same original template and fields; no financial formula or print alteration.
+  const {salary,rate,earlySettlement,external,commodityEnabled,months,requested,requestedNetMode,
+    maxNetBeforeDebt,maxPrincipal,cashAfterDebt,obligationImpact,gross,principal,profit,adminFee,
+    adminVat,commodityFee,netBeforeDebt,bank,installment:finalInstallment,deductionPercent}=smartLastResult;
   const result=document.getElementById('smartResults');
   const pageTitle=document.getElementById('smartResultPageTitle');
   const pageSub=document.getElementById('smartResultPageSub');
@@ -13744,7 +13775,9 @@ async function calculateSmartPersonal(fromResult=false,f99InheritedWait0736=null
   f99WaitDone0736=true;
   try{if(smartLastResult?.titleMode==='personal'&&smartLastResult?.financeKind==='general'&&smartLastResult?.earlySettlement===0)window.F99Usage103?.note?.('display',{service:'personal',bank:smartLastResult.bank?.id,step:'result'});}catch(_){}if(!f99InheritedWait0736)f99Wait0736.end(()=>f99CalcVisible0736(result));
   return true;
-  }finally{if(!f99WaitDone0736)f99Wait0736.fail();}
+  }
+  }catch(error){if(!ownerSmartRequired)throw error;if(ownerSmartRun?.live())smartLastResult=ownerSmartPrevious;f99QuotaUnknownMessage();return false;
+  }finally{ownerSmartRun?.release();if(!f99WaitDone0736)f99Wait0736.fail();}
 }
 
 function renderBanks(){
@@ -17005,8 +17038,12 @@ function drawWrappedArabic(ctx,text,x,y,maxWidth,lineHeight,maxLines=4){
   return y+lines.length*lineHeight;
 }
 
-async function createSmartResultPngBlob(){
-  const persisted=await window.F99CalcCommit?.artifactBlob('smart-compact',smartLastResult);if(persisted)return persisted;
+async function createSmartResultPngBlob(ownerSmartCapturePermit=null){
+  if(f99OwnerSmartReceiptRequired()){
+    if(!window.F99OwnerSmartReceipt)throw Error('F99_OWNER_SMART_NOT_CONFIRMED');
+    const persisted=await window.F99OwnerSmartReceipt.artifactBlob('smart-compact',smartLastResult,ownerSmartCapturePermit);if(persisted)return persisted;
+    if(!window.F99OwnerSmartReceipt.mayCapture(ownerSmartCapturePermit))throw Error('F99_OWNER_SMART_NOT_CONFIRMED');
+  }else{const persisted=await window.F99CalcCommit?.artifactBlob('smart-compact',smartLastResult);if(persisted)return persisted;}
   const r=smartLastResult;
   if(!r)throw new Error('NO_SMART_RESULT');
 
@@ -17122,8 +17159,12 @@ async function createSmartResultPngBlob(){
   });
 }
 
-async function createSmartDetailedPngBlob(){
-  const persisted=await window.F99CalcCommit?.artifactBlob('smart-detailed',smartLastResult);if(persisted)return persisted;
+async function createSmartDetailedPngBlob(ownerSmartCapturePermit=null){
+  if(f99OwnerSmartReceiptRequired()){
+    if(!window.F99OwnerSmartReceipt)throw Error('F99_OWNER_SMART_NOT_CONFIRMED');
+    const persisted=await window.F99OwnerSmartReceipt.artifactBlob('smart-detailed',smartLastResult,ownerSmartCapturePermit);if(persisted)return persisted;
+    if(!window.F99OwnerSmartReceipt.mayCapture(ownerSmartCapturePermit))throw Error('F99_OWNER_SMART_NOT_CONFIRMED');
+  }else{const persisted=await window.F99CalcCommit?.artifactBlob('smart-detailed',smartLastResult);if(persisted)return persisted;}
   const r=smartLastResult;
   if(!r)throw new Error('NO_SMART_RESULT');
 
@@ -32405,11 +32446,11 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   return clean([r,typeof clientName==='undefined'?'':clientName,
    typeof getSmartClientNote==='function'?getSmartClientNote():'']);
  }
- async function captureSmart(r){
+ async function captureSmart(r,ownerSmartCapturePermit=null){
   const before=smartState(r);const rows=[];
   for(const [kind,fn] of [['smart-compact',w.createSmartResultPngBlob],['smart-detailed',w.createSmartDetailedPngBlob]]){
    if(typeof fn!=='function')fail('ACTIVE_RENDERER_REQUIRED');
-   rows.push([kind,await fn()]);if(before!==smartState(r))fail('STATE_CHANGED');
+   rows.push([kind,await fn(ownerSmartCapturePermit)]);if(before!==smartState(r))fail('STATE_CHANGED');
   }
   const out=await pack(rows);if(before!==smartState(r))fail('STATE_CHANGED');return out;
  }
@@ -32441,7 +32482,8 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 <script id="f99calc-local-build-gate">window.F99CalcCommitBuildEnabled=true; /* LOCAL CANDIDATE ROUTING ONLY; never server authorization. */</script>
 <script src="./extensions/fino99_maintenance_print.js?v=od-894a469311b5faf2"></script>
 <script src="./extensions/fino99_calc_commit.588fb4a898023b98.js"></script>
-<script src="./extensions/fino99_identity22.717d9fb367648290.js"></script>
+<script src="./extensions/fino99_identity22.e8410d9bc8154460.js"></script>
+<script src="./extensions/fino99_owner_smart_receipt.a0325f49999cc336.js"></script>
 <script src="./extensions/fino99_package_options22.js?v=20261117r34a"></script>
 <!-- r38: owner desk, appointments board, contracts & payments, client contract gate (additive). -->
 <link rel="stylesheet" href="./extensions/fino99_r38.css?v=r52a">
