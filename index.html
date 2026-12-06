@@ -9005,7 +9005,7 @@ async function finoRpc(fn,args={},timeoutMs=12000){
         'Content-Type':'application/json',
         'Accept':'application/json',
         // Only these existing owner APIs bind the body token to this device on the server.
-        ...((fn==='f99r107_owner_online'||fn==='f99r107_owner_push'||fn==='f99r107_native_personal_cas'||fn==='f99legacy_owner'||fn==='f99v74_owner_feedback'||fn==='f99v74_owner_feedback_moderate'||fn==='f99v74_owner_review_display')&&
+        ...((fn==='f99r107_owner_online'||fn==='f99r107_owner_push'||fn==='f99r107_native_personal_cas'||fn==='f99legacy_owner'||fn==='f99v74_owner_feedback'||fn==='f99v74_owner_feedback_moderate'||fn==='f99v74_owner_review_display'||fn==='f99r97_owner_usage_evidence'||fn==='f99r97_owner_discount_report')&&
           window.F99S12Runtime?.owner?.()===true&&!!finoCentralAdminToken&&
           (fn==='f99r107_owner_online'||fn==='f99r107_owner_push'?args?.p_admin_token:args?.p_token)===finoCentralAdminToken
           ?{'x-f99maint-device-id':finoCentralDeviceId()}:{})
@@ -31269,7 +31269,7 @@ let report=null;
 const showKV=(where,name,value)=>item(where,'p',`${name}: ${value??'غير مسجل'}`);
 const pretty=(obj)=>JSON.stringify(obj??{},null,2);
 const agent=(ua)=>!ua?'غير مسجل':/iPhone/i.test(ua)?'آيفون':/iPad/i.test(ua)?'آيباد':/Android/i.test(ua)?'أندرويد':/Windows/i.test(ua)?'كمبيوتر ويندوز':/Macintosh/i.test(ua)?'ماك':'غير معروف (راجع User-Agent)';
-async function ownerCodePrint(){if(!isOwner())return alert('لا يمكن فتح سجل الأكواد دون صلاحية المالك.');const {root:r}=dialog('برنت كامل لكل كود • سجل المالك');item(r,'p','بحث عن كود واحد: كل الدخولات والأسماء والتوقيتات والأجهزة والمواقع المسجلة وإعادات البدء والمدخلات والنتائج المحفوظة. لا يتم اختراع بيانات غير موجودة تاريخيًا.');const code=fld(r,'أدخل الكود المطلوب استخراج برنته','','text');code.classList.add('f76-ltr');const controls=actions(r),catalogue=card(r,'جميع الأكواد المستخدمة','استعرض جميع الأكواد التي استخدمها العملاء؛ ابحث بالاسم أو الكود، ثم افتح البرنت التفصيلي لكل كود.'),query=fld(catalogue,'بحث في الأكواد المستخدمة والأسماء',''),catActions=actions(catalogue),allArea=item(catalogue,'section'),body=item(r,'section');body.id='f76-report-body';let report=null,catalogPage=0,catalogFilter='',catalogTotal=0,allUsedCodes=[];
+async function ownerCodePrint(){if(!isOwner())return alert('لا يمكن فتح سجل الأكواد دون صلاحية المالك.');/* Reports97 usage: preserve all original lexical entrances; fail closed if unit is missing. */if(typeof window.F99Usage97?.open!=='function')return alert('إضافة تقرير الاستخدام غير محملة؛ أعد تحميل الصفحة.');return window.F99Usage97.open({isOwner,admin,session:()=>String(finoCentralAdminToken||'')});const {root:r}=dialog('برنت كامل لكل كود • سجل المالك');item(r,'p','بحث عن كود واحد: كل الدخولات والأسماء والتوقيتات والأجهزة والمواقع المسجلة وإعادات البدء والمدخلات والنتائج المحفوظة. لا يتم اختراع بيانات غير موجودة تاريخيًا.');const code=fld(r,'أدخل الكود المطلوب استخراج برنته','','text');code.classList.add('f76-ltr');const controls=actions(r),catalogue=card(r,'جميع الأكواد المستخدمة','استعرض جميع الأكواد التي استخدمها العملاء؛ ابحث بالاسم أو الكود، ثم افتح البرنت التفصيلي لكل كود.'),query=fld(catalogue,'بحث في الأكواد المستخدمة والأسماء',''),catActions=actions(catalogue),allArea=item(catalogue,'section'),body=item(r,'section');body.id='f76-report-body';let report=null,catalogPage=0,catalogFilter='',catalogTotal=0,allUsedCodes=[];
 const loadCatalog=async(reset=false)=>{
 /* F99WAIT0736-LEGACY: v76-renewal; inert until a named foreground await. */
 const __f99LegacyWait=window.F99ServiceWait?.scope(()=>window.F99ServiceWait.target("#f76-modal"),'generic');
@@ -33774,5 +33774,9 @@ if(d.readyState==='loading')d.addEventListener('DOMContentLoaded',mount,{once:tr
 <!-- Owner88: original owner feedback entries, root-only unified panel. -->
 <link rel="stylesheet" href="./extensions/fino99_feedback_owner88.css?v=owner88-1">
 <script src="./extensions/fino99_feedback_owner88.js?v=owner88-1"></script>
+
+<script src="./extensions/fino99_reports97_print.js?v=4b66cd0378ddab2e"></script>
+<script src="./extensions/fino99_reports97_usage.js?v=eccba2ae2cca3dc8"></script>
+<script src="./extensions/fino99_reports97_discount.js?v=1bd35708c858c007"></script>
 </body>
 </html>
