@@ -9005,7 +9005,7 @@ async function finoRpc(fn,args={},timeoutMs=12000){
         'Content-Type':'application/json',
         'Accept':'application/json',
         // Only these existing owner APIs bind the body token to this device on the server.
-        ...((fn==='f99r107_owner_online'||fn==='f99r107_owner_push'||fn==='f99r107_native_personal_cas'||fn==='f99legacy_owner'||fn==='f99v74_owner_feedback'||fn==='f99v74_owner_feedback_moderate'||fn==='f99v74_owner_review_display'||fn==='f99r97_owner_usage_evidence'||fn==='f99r97_owner_discount_report')&&
+        ...((fn==='f99r107_owner_online'||fn==='f99r107_owner_push'||fn==='f99r107_native_personal_cas'||fn==='f99legacy_owner'||fn==='f99v74_owner_feedback'||fn==='f99v74_owner_feedback_moderate'||fn==='f99v74_owner_review_display'||fn==='f99r97_owner_usage_evidence'||fn==='f99r97_owner_discount_report'||fn==='f99g98_owner'||fn==='f99g98_owner_scan')&&
           window.F99S12Runtime?.owner?.()===true&&!!finoCentralAdminToken&&
           (fn==='f99r107_owner_online'||fn==='f99r107_owner_push'?args?.p_admin_token:args?.p_token)===finoCentralAdminToken
           ?{'x-f99maint-device-id':finoCentralDeviceId()}:{})
@@ -33777,6 +33777,7 @@ if(d.readyState==='loading')d.addEventListener('DOMContentLoaded',mount,{once:tr
 
 <script src="./extensions/fino99_reports97_print.js?v=4b66cd0378ddab2e"></script>
 <script src="./extensions/fino99_reports97_usage.js?v=eccba2ae2cca3dc8"></script>
-<script src="./extensions/fino99_reports97_discount.js?v=1bd35708c858c007"></script>
+<script src="./extensions/fino99_reports97_discount.js?v=6446b77750336643"></script>
+<script defer src="./extensions/g98/center.js?v=9eb5046c1dd85252"></script>
 </body>
 </html>

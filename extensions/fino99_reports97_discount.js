@@ -289,6 +289,7 @@
       const m = {root, identity: identity(), page: d.querySelector('.page.active'), focus: d.activeElement, mode: 'owner', data: null, query: null, history: [], busy: false, cancel: 0, dirty: false}; panel = m;
       const sheet = node('section', null, 'f97d-sheet'); root.append(sheet); const h = node('h1', 'تقارير أكواد الخصم'); h.id = 'f97d-title'; sheet.append(h);
       const actions = node('div', null, 'f97d-actions'); sheet.append(actions); button(m, actions, 'إغلاق', () => close()).setAttribute('data-close', '');
+      if (w.F99G98Center) button(m, actions, 'أكواد الخصم والعمولات — المبيعات المستوردة', () => { requireLive(m); close(false); w.F99G98Center.open('coupons'); });
       for (const [mode, label] of [['owner', 'عرض المالك'], ['marketer', 'نسخة المسوّق المنقّحة']]) button(m, actions, label, () => {
         requireLive(m); if (m.mode === mode) return; m.mode = mode; if (m.dirty) { resetResults(m); m.dirty = false; } modeForm(m); render(m);
       });
