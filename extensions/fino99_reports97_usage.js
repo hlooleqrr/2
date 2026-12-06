@@ -455,74 +455,143 @@
     access(deps);
     if(!w.document)throw Error('ACCESS_REQUIRED');
     activeClose?.();const d=w.document,previous=d.activeElement;let disposed=false,report=null,reportCheck=null,serial=0,catalogSerial=0,catalogOffset=0,catalogTotal=0,catalogFilter='',catalogPending=false;
+    // Presentation opt-in only: older entrances must retain their original UI.
+    const ownerHome=deps.ownerPrintHome===true,bodyOverflow=d.body.style.overflow;
+    let reportView=false,listScroll=0,listFocus=null;
     const shell=d.createElement('div');shell.id='f99u97-modal';shell.dir='rtl';shell.setAttribute('role','dialog');shell.setAttribute('aria-modal','true');shell.setAttribute('aria-label','سجل استخدام الكود — المالك');
     shell.style.cssText='position:fixed;inset:0;z-index:2147483645;background:#081c30b8;overflow:auto;padding:12px;direction:rtl;color:#142f42;font:14px/1.8 Tahoma,Arial,sans-serif';
     const panel=d.createElement('article');panel.style.cssText='max-width:1050px;margin:auto;background:white;padding:18px;border-radius:14px';shell.append(panel);
+    if(ownerHome){shell.className='f99op101';shell.lang='ar';shell.setAttribute('aria-label','البرنتات — المالك');panel.className='f99op101-panel';}
     const node=(tag,text,host=panel)=>{const n=d.createElement(tag);if(text!==undefined)n.textContent=text;host.append(n);return n;};
     const bar=node('div');bar.style.cssText='display:flex;gap:8px;flex-wrap:wrap;align-items:center';
-    const h=node('h1','سجل استخدام الكود — المالك',bar);h.style.fontSize='23px';
-    const close=()=>{if(disposed)return;disposed=true;serial++;catalogSerial++;report=null;reportCheck=null;preview.replaceChildren();catalogue.replaceChildren();shell.remove();w.clearInterval(watcher);d.removeEventListener('keydown',keys);if(previous?.isConnected)previous.focus();if(activeClose===close)activeClose=null;};
+    const h=node('h1',ownerHome?'البرنتات':'سجل استخدام الكود — المالك',bar);h.style.fontSize='23px';
+    const focusQuiet=n=>{if(!n?.isConnected)return;try{n.focus({preventScroll:true});}catch(_){n.focus();}};
+    const close=()=>{if(disposed)return;disposed=true;serial++;catalogSerial++;report=null;reportCheck=null;preview.replaceChildren();catalogue.replaceChildren();shell.remove();w.clearInterval(watcher);d.removeEventListener('keydown',keys);if(ownerHome){d.body.style.overflow=bodyOverflow;focusQuiet(previous);}else if(previous?.isConnected)previous.focus();if(activeClose===close)activeClose=null;};
     const button=(host,label,fn)=>{const b=node('button',label,host);b.type='button';b.style.cssText='font:inherit;min-height:42px;padding:8px 14px;border:1px solid #b7cbd6;border-radius:8px;background:#eef5f8;color:#143f58;cursor:pointer';b.addEventListener('click',()=>{try{access(deps);Promise.resolve(fn()).catch(error);}catch(e){error(e);}});return b;};
     const error=e=>{if(disposed)return;if(e?.message==='SESSION_CHANGED'||e?.message==='OWNER_REQUIRED'){close();return;}notice.textContent=safeError(e);};
-    button(bar,'إغلاق',close);
-    node('p','قراءة فقط من أدوات المالك القائمة. اللقطات ليست حسبات جديدة. لا تصدير JSON ولا تحميل صور أو روابط خارجية.');
-    const label=node('label','رمز الكود المطلوب: '),code=node('input',undefined,label);code.type='text';code.dir='ltr';code.autocomplete='off';code.maxLength=32;code.setAttribute('aria-label','رمز الكود المطلوب');code.style.cssText='font:inherit;padding:10px;margin:8px;border:1px solid #a7bfce;border-radius:8px';
-    const actions=node('div');actions.style.cssText='display:flex;gap:8px;flex-wrap:wrap';
+    const homeBtn=button(bar,ownerHome?'الرئيسية':'إغلاق',close);
+    if(ownerHome){
+      bar.className='f99op101-header';h.tabIndex=-1;homeBtn.dataset.action='home';
+      const studio=button(bar,'المطبوعات السابقة',()=>{
+        if(typeof w.openFINOPrintStudio!=='function'){notice.textContent='خدمة المطبوعات الأصلية غير محملة؛ أعد تحميل الصفحة.';return;}
+        // Remove this dialog, its focus trap and scroll lock BEFORE native routing.
+        close();w.openFINOPrintStudio();
+        const studio=d.querySelector('#printStudio.active');
+        if(studio){
+          studio.dataset.owner101Visit='';
+          const endVisit=()=>{delete studio.dataset.owner101Visit;observer.disconnect();w.removeEventListener('pagehide',endVisit);w.removeEventListener('f99owner:destroyed',endVisit);};
+          const observer=new w.MutationObserver(()=>{if(!studio.classList.contains('active'))endVisit();});
+          observer.observe(studio,{attributes:true,attributeFilter:['class']});w.addEventListener('pagehide',endVisit);w.addEventListener('f99owner:destroyed',endVisit);
+        }
+      });studio.dataset.action='previous-prints';
+    }
+    const intro=node('p',ownerHome?'برنت الكود الكامل من السجل الأصلي — قراءة فقط.':'قراءة فقط من أدوات المالك القائمة. اللقطات ليست حسبات جديدة. لا تصدير JSON ولا تحميل صور أو روابط خارجية.');
+    const searchBox=ownerHome?node('section'):panel;
+    const label=node('label',ownerHome?'البحث بكود العميل':'رمز الكود المطلوب: ',searchBox),code=node('input',undefined,label);code.type='text';code.dir='ltr';code.autocomplete='off';code.maxLength=32;code.setAttribute('aria-label','رمز الكود المطلوب');code.style.cssText='font:inherit;padding:10px;margin:8px;border:1px solid #a7bfce;border-radius:8px';
+    const actions=node('div',undefined,searchBox);actions.style.cssText='display:flex;gap:8px;flex-wrap:wrap';
     const notice=node('p');notice.setAttribute('role','status');notice.setAttribute('aria-live','polite');
+    const output=ownerHome?node('div'):actions;
     const preview=node('section');preview.setAttribute('aria-label','معاينة التقرير');
     const catalogBox=node('details');node('summary','الأكواد المستخدمة — البحث والتحميل على دفعات',catalogBox);
-    const searchLabel=node('label','بحث بالاسم أو الكود: ',catalogBox),query=node('input',undefined,searchLabel);query.type='search';query.maxLength=180;
+    let query=null;
+    if(!ownerHome){const searchLabel=node('label','بحث بالاسم أو الكود: ',catalogBox);query=node('input',undefined,searchLabel);query.type='search';query.maxLength=180;}
+    let catalogNotice=notice;
+    if(ownerHome){
+      intro.className='f99op101-intro';searchBox.className='f99op101-search';notice.className='f99op101-notice';notice.tabIndex=-1;
+      code.autocapitalize='characters';code.spellcheck=false;code.setAttribute('enterkeyhint','search');code.setAttribute('autocorrect','off');
+      output.className='f99op101-output';output.hidden=true;preview.className='f99op101-preview';preview.tabIndex=-1;preview.hidden=true;
+      catalogBox.className='f99op101-catalog';catalogBox.open=true;catalogBox.firstElementChild.textContent='سجل الأكواد المستخدمة';
+      node('p','الأحدث أولًا بحسب آخر دخول مسجّل، وليس وقت آخر حسبة أو نشاط.',catalogBox).className='f99op101-order';
+      catalogNotice=node('p',undefined,catalogBox);catalogNotice.className='f99op101-catalog-status';catalogNotice.setAttribute('role','status');catalogNotice.setAttribute('aria-live','polite');
+    }
     const catBar=node('div',undefined,catalogBox),catalogue=node('section',undefined,catalogBox);
+    if(ownerHome){catBar.className='f99op101-catalog-actions';catalogue.className='f99op101-rows';catalogue.setAttribute('aria-label','الأكواد المستخدمة');}
     const canDisplay=()=>{if(disposed || !shell.isConnected)throw Error('SESSION_CHANGED');};
     const clearReport=()=>{report=null;reportCheck=null;preview.replaceChildren();printBtn.disabled=true;pdfBtn.disabled=true;};
-    const run=button(actions,'استعراض سجل الاستخدام',async()=>{
-      canDisplay();const task=++serial;clearReport();run.disabled=true;notice.textContent='التحقق وقراءة سجل الكود من المركزية…';
+    const showReport=()=>{
+      if(!ownerHome)return;
+      if(!reportView){listScroll=shell.scrollTop;listFocus=d.activeElement;}
+      reportView=true;code.blur();searchBox.hidden=true;catalogBox.hidden=true;output.hidden=false;preview.hidden=false;
+      shell.scrollTop=0;focusQuiet(notice);
+    };
+    const backToCatalog=()=>{
+      if(!ownerHome||!reportView)return;
+      serial++;clearReport();run.disabled=false;reportView=false;output.hidden=true;preview.hidden=true;searchBox.hidden=false;catalogBox.hidden=false;notice.textContent='';
+      // Keep the actual catalogue DOM, loaded pages and the selected row intact.
+      const target=listFocus?.isConnected&&listFocus!==code?listFocus:run;
+      focusQuiet(target);shell.scrollTop=listScroll;
+    };
+    const run=button(actions,ownerHome?'بحث واستعراض البرنت':'استعراض سجل الاستخدام',async()=>{
+      canDisplay();const task=++serial;clearReport();notice.textContent='التحقق وقراءة سجل الكود من المركزية…';
+      showReport();run.disabled=true;if(ownerHome)preview.setAttribute('aria-busy','true');
       const waiting=w.F99ServiceWait?.scope?.(()=>shell,'generic');
       try {
         const fence=access(deps);waiting?.touch?.();
         const value=await loadReport(deps,code.value,(n,total)=>{if(task===serial&&!disposed)notice.textContent='قراءة اللقطات '+n+' / '+total;});
         canDisplay();fence();if(task!==serial)return;
         report=value;reportCheck=fence;preview.innerHTML=render(value);printBtn.disabled=false;pdfBtn.disabled=false;notice.textContent='اكتملت المعاينة؛ الطباعة تعيد التحقق من الصلاحية وثبات السجل.';
+        if(ownerHome){preview.removeAttribute('aria-busy');focusQuiet(preview);shell.scrollTop=0;}
       }catch(e){if(task===serial&&!disposed){clearReport();error(e);}}
-      finally{waiting?.end?.();if(!disposed&&task===serial)run.disabled=false;}
+      finally{waiting?.end?.();if(!disposed&&task===serial){run.disabled=false;if(ownerHome)preview.removeAttribute('aria-busy');}}
     });
+    if(ownerHome){run.dataset.action='search-code';button(output,'رجوع لسجل الأكواد',backToCatalog).dataset.action='back-to-codes';}
     const doPrint=async(pdf)=>{
       canDisplay();if(!report)return;reportCheck();printBtn.disabled=true;pdfBtn.disabled=true;
       notice.textContent='التحقق من صلاحية المالك وثبات السجل قبل الإصدار…';const value=report,task=serial;
       try {const live=await verifyPrint(deps,value);canDisplay();reportCheck();live();if(task!==serial||value!==report)throw Error('REPORT_CHANGED');if(typeof w.F99Reports97?.print!=='function')throw Error('PRINT_UNAVAILABLE');
         const html=render(value);reportCheck();await w.F99Reports97.print('سجل استخدام الكود — FINO99',html,{pdf:pdf===true});canDisplay();if(task!==serial||value!==report)return;reportCheck();notice.textContent=pdf?'اكتمل طلب إصدار PDF عبر خدمة الطباعة المشتركة.':'اكتمل طلب الطباعة عبر خدمة الطباعة المشتركة.';
-      }catch(e){if(e?.message==='REPORT_CHANGED')clearReport();error(ERROR[e?.message]?e:Error('PRINT_FAILED'));}
+      }catch(e){if(ownerHome&&(disposed||task!==serial||value!==report))return;if(e?.message==='REPORT_CHANGED')clearReport();error(ERROR[e?.message]?e:Error('PRINT_FAILED'));}
       finally{if(!disposed){printBtn.disabled=!report;pdfBtn.disabled=!report;}}
     };
-    const printBtn=button(actions,'طباعة التقرير',()=>doPrint(false)),pdfBtn=button(actions,'تصدير PDF',()=>doPrint(true));printBtn.disabled=true;pdfBtn.disabled=true;
-    button(actions,'نسخ الكود وحده',async()=>{canDisplay();reportCheck?.();const value=validCode(code.value);if(!w.navigator?.clipboard?.writeText)throw Error('COPY_UNAVAILABLE');await w.navigator.clipboard.writeText(value);canDisplay();access(deps);notice.textContent='نُسخ رمز الاستخدام وحده.';});
+    const printBtn=button(output,'طباعة التقرير',()=>doPrint(false)),pdfBtn=button(output,'تصدير PDF',()=>doPrint(true));printBtn.disabled=true;pdfBtn.disabled=true;
+    button(output,'نسخ الكود وحده',async()=>{canDisplay();reportCheck?.();const value=validCode(code.value);if(!w.navigator?.clipboard?.writeText)throw Error('COPY_UNAVAILABLE');await w.navigator.clipboard.writeText(value);canDisplay();access(deps);notice.textContent='نُسخ رمز الاستخدام وحده.';});
     code.addEventListener('input',()=>{serial++;clearReport();run.disabled=false;});code.addEventListener('keydown',e=>{if(e.key==='Enter')run.click();});
     async function loadCatalog(reset) {
-      canDisplay();if(catalogPending)return;catalogPending=true;searchBtn.disabled=true;nextBtn.disabled=true;
+      canDisplay();if(catalogPending)return;catalogPending=true;if(searchBtn)searchBtn.disabled=true;nextBtn.disabled=true;
       const task=++catalogSerial,live=access(deps);const waiting=w.F99ServiceWait?.scope?.(()=>shell,'generic');
       try {
-        if(reset){catalogOffset=0;catalogFilter=query.value.trim();catalogue.replaceChildren();}
+        if(reset){catalogOffset=0;catalogFilter=ownerHome?'':query.value.trim();catalogue.replaceChildren();}
+        if(ownerHome){catalogue.setAttribute('aria-busy','true');retryBtn.hidden=true;catalogNotice.textContent='جارٍ تحميل سجل الأكواد…';}
         waiting?.touch?.();const response=await deps.admin(RC,{p_offset:catalogOffset,p_limit:50,p_filter:catalogFilter});live();canDisplay();if(task!==catalogSerial)return;
         if(response?.ok!==true||!Array.isArray(response.items))throw Error('INVALID_REPORT');
         const total=count(response.total);if(!reset&&total!==catalogTotal)throw Error('REPORT_CHANGED');catalogTotal=total;
         if(!response.items.length&&catalogOffset<total)throw Error('INCOMPLETE_REPORT');
         const c=context(response);
-        for(const e of response.items){const card=node('section',undefined,catalogue);card.style.cssText='padding:10px;border:1px solid #d4dfe6;margin:10px 0;border-radius:8px';
+        if(ownerHome&&catalogOffset+response.items.length>catalogTotal)throw Error('REPORT_CHANGED');
+        for(const e of response.items){
+          if(ownerHome){
+            const row=button(catalogue,'',()=>{code.value=validCode(e.code);focusQuiet(row);run.click();});row.className='f99op101-row';row.dataset.code=String(e.code||'');
+            node('span',arr(e.client_names).length?e.client_names.map(c.text).join('، '):'اسم العميل: '+ABSENT,row).className='f99op101-client';
+            const codeLine=node('span','الكود: ',row);node('bdi',c.text(e.code),codeLine).dir='ltr';
+            if(present(e.code_name))node('span','اسم الكود: '+c.text(e.code_name),row);
+            node('span','آخر دخول مسجّل: '+c.when(e.last_use),row).className='f99op101-last-entry';
+            node('span','الدخولات: '+c.text(e.entry_count)+' • الحسبات المسجلة: '+c.text(e.calculations_total),row).className='f99op101-counts';
+            node('span','مشاهدة البرنت الكامل',row).className='f99op101-open';
+            continue;
+          }
+          const card=node('section',undefined,catalogue);card.style.cssText='padding:10px;border:1px solid #d4dfe6;margin:10px 0;border-radius:8px';
           node('h3',c.text(e.code_name||e.code),card);
           node('p','الكود: '+c.text(e.code)+' • الدخولات: '+c.text(e.entry_count)+' • الحسبات المسجلة: '+c.text(e.calculations_total)+' • آخر استخدام: '+c.when(e.last_use),card);
           node('p','أسماء العملاء: '+(arr(e.client_names).length?e.client_names.map(c.text).join('، '):ABSENT),card);
           button(card,'استعراض سجل هذا الكود',()=>{code.value=validCode(e.code);run.click();});
         }
-        catalogOffset+=response.items.length;if(catalogOffset>catalogTotal)throw Error('REPORT_CHANGED');nextBtn.hidden=catalogOffset>=catalogTotal;notice.textContent='الأكواد المعروضة: '+catalogOffset+' من '+catalogTotal;
-      }catch(e){if(!disposed){catalogue.replaceChildren();nextBtn.hidden=true;error(e);}}
-      finally{waiting?.end?.();catalogPending=false;if(!disposed){searchBtn.disabled=false;nextBtn.disabled=false;}}
+        catalogOffset+=response.items.length;if(catalogOffset>catalogTotal)throw Error('REPORT_CHANGED');nextBtn.hidden=catalogOffset>=catalogTotal;catalogNotice.textContent=ownerHome&&catalogTotal===0?'لا توجد أكواد مستخدمة مسجلة.':'الأكواد المعروضة: '+catalogOffset+' من '+catalogTotal;
+      }catch(e){if(!disposed){if(!ownerHome||['INVALID_REPORT','INCOMPLETE_REPORT','REPORT_CHANGED'].includes(e?.message)){catalogue.replaceChildren();if(ownerHome)catalogOffset=0;}nextBtn.hidden=true;
+        if(ownerHome&&e?.message!=='SESSION_CHANGED'&&e?.message!=='OWNER_REQUIRED'){catalogNotice.textContent=safeError(e);retryBtn.hidden=false;}
+        else error(e);
+      }}
+      finally{waiting?.end?.();catalogPending=false;if(!disposed){if(searchBtn)searchBtn.disabled=false;nextBtn.disabled=false;if(ownerHome)catalogue.removeAttribute('aria-busy');}}
     }
-    const searchBtn=button(catBar,'بحث / عرض الأكواد المستخدمة',()=>loadCatalog(true)),nextBtn=button(catBar,'تحميل المزيد',()=>loadCatalog(false));nextBtn.hidden=true;
-    const keys=e=>{if(e.key==='Escape'){e.preventDefault();close();return;}if(e.key==='Tab'){const focus=[...shell.querySelectorAll('button,input,a[href],summary')].filter(n=>!n.disabled&&!n.hidden&&n.getClientRects().length);if(!focus.length)return;const first=focus[0],last=focus[focus.length-1];if(e.shiftKey&&d.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&d.activeElement===last){e.preventDefault();first.focus();}}};
-    d.addEventListener('keydown',keys);d.body.append(shell);code.focus();
+    const searchBtn=ownerHome?null:button(catBar,'بحث / عرض الأكواد المستخدمة',()=>loadCatalog(true)),nextBtn=button(catBar,'تحميل المزيد',()=>loadCatalog(false));nextBtn.hidden=true;
+    const retryBtn=ownerHome?button(catBar,'إعادة تحميل السجل',()=>loadCatalog(catalogOffset===0)):null;if(retryBtn)retryBtn.hidden=true;
+    if(ownerHome){catalogBox.append(catBar);nextBtn.dataset.action='more-codes';retryBtn.dataset.action='retry-codes';}
+    const keys=e=>{if(e.key==='Escape'){e.preventDefault();if(ownerHome&&reportView)backToCatalog();else close();return;}if(e.key==='Tab'){const focus=[...shell.querySelectorAll('button,input,a[href],summary')].filter(n=>!n.disabled&&!n.hidden&&n.getClientRects().length);if(!focus.length)return;const first=focus[0],last=focus[focus.length-1];if(ownerHome&&!focus.includes(d.activeElement)){e.preventDefault();(e.shiftKey?last:first).focus();}else if(e.shiftKey&&d.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&d.activeElement===last){e.preventDefault();first.focus();}}};
+    d.addEventListener('keydown',keys);d.body.append(shell);if(ownerHome){d.body.style.overflow='hidden';focusQuiet(h);}else code.focus();
     // Never keep confidential previews after owner logout/token change. No RPC polling.
     const sessionLive=access(deps),watcher=w.setInterval(()=>{try{sessionLive();}catch(_){close();}},350);
     activeClose=close;
+    // Same catalogue reader and owner authorization; ONE first page, never prefetch.
+    if(ownerHome)loadCatalog(true).catch(error);
     return {close,element:shell};
   }
   return Object.freeze({version:'97.1.0',open,render,buildTimeline,loadReport,printReport,verifyPrint,safeError});

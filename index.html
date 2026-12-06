@@ -31272,7 +31272,7 @@ let report=null;
 const showKV=(where,name,value)=>item(where,'p',`${name}: ${value??'غير مسجل'}`);
 const pretty=(obj)=>JSON.stringify(obj??{},null,2);
 const agent=(ua)=>!ua?'غير مسجل':/iPhone/i.test(ua)?'آيفون':/iPad/i.test(ua)?'آيباد':/Android/i.test(ua)?'أندرويد':/Windows/i.test(ua)?'كمبيوتر ويندوز':/Macintosh/i.test(ua)?'ماك':'غير معروف (راجع User-Agent)';
-async function ownerCodePrint(){if(!isOwner())return alert('لا يمكن فتح سجل الأكواد دون صلاحية المالك.');/* Reports97 usage: preserve all original lexical entrances; fail closed if unit is missing. */if(typeof window.F99Usage97?.open!=='function')return alert('إضافة تقرير الاستخدام غير محملة؛ أعد تحميل الصفحة.');return window.F99Usage97.open({isOwner,admin,session:()=>String(finoCentralAdminToken||'')});const {root:r}=dialog('برنت كامل لكل كود • سجل المالك');item(r,'p','بحث عن كود واحد: كل الدخولات والأسماء والتوقيتات والأجهزة والمواقع المسجلة وإعادات البدء والمدخلات والنتائج المحفوظة. لا يتم اختراع بيانات غير موجودة تاريخيًا.');const code=fld(r,'أدخل الكود المطلوب استخراج برنته','','text');code.classList.add('f76-ltr');const controls=actions(r),catalogue=card(r,'جميع الأكواد المستخدمة','استعرض جميع الأكواد التي استخدمها العملاء؛ ابحث بالاسم أو الكود، ثم افتح البرنت التفصيلي لكل كود.'),query=fld(catalogue,'بحث في الأكواد المستخدمة والأسماء',''),catActions=actions(catalogue),allArea=item(catalogue,'section'),body=item(r,'section');body.id='f76-report-body';let report=null,catalogPage=0,catalogFilter='',catalogTotal=0,allUsedCodes=[];
+async function ownerCodePrint(mode){if(!isOwner())return alert('لا يمكن فتح سجل الأكواد دون صلاحية المالك.');/* Reports97 usage: preserve all original lexical entrances; fail closed if unit is missing. */if(typeof window.F99Usage97?.open!=='function')return alert('إضافة تقرير الاستخدام غير محملة؛ أعد تحميل الصفحة.');return window.F99Usage97.open({isOwner,admin,session:()=>String(finoCentralAdminToken||''),ownerPrintHome:mode==='owner-prints'});const {root:r}=dialog('برنت كامل لكل كود • سجل المالك');item(r,'p','بحث عن كود واحد: كل الدخولات والأسماء والتوقيتات والأجهزة والمواقع المسجلة وإعادات البدء والمدخلات والنتائج المحفوظة. لا يتم اختراع بيانات غير موجودة تاريخيًا.');const code=fld(r,'أدخل الكود المطلوب استخراج برنته','','text');code.classList.add('f76-ltr');const controls=actions(r),catalogue=card(r,'جميع الأكواد المستخدمة','استعرض جميع الأكواد التي استخدمها العملاء؛ ابحث بالاسم أو الكود، ثم افتح البرنت التفصيلي لكل كود.'),query=fld(catalogue,'بحث في الأكواد المستخدمة والأسماء',''),catActions=actions(catalogue),allArea=item(catalogue,'section'),body=item(r,'section');body.id='f76-report-body';let report=null,catalogPage=0,catalogFilter='',catalogTotal=0,allUsedCodes=[];
 const loadCatalog=async(reset=false)=>{
 /* F99WAIT0736-LEGACY: v76-renewal; inert until a named foreground await. */
 const __f99LegacyWait=window.F99ServiceWait?.scope(()=>window.F99ServiceWait.target("#f76-modal"),'generic');
@@ -33033,7 +33033,7 @@ w.F99R104={personalSource,personalPlans,version:'R106',start,submit,answer,notic
 <script>window.F99PersonalOnDemandBuildEnabled=true; /* Issuance OFF; dual readers remain available after rollback. */</script>
 <script src="./extensions/fino99_personal_ondemand.d577f8e62f74e937.js"></script>
 <!-- R23 presentation-only enhancement: no calculator, inventory, or session modifications. -->
-<script src="extensions/fino99_review_owner107.js?v=review92-4df79dded12369cc"></script>
+<script src="extensions/fino99_review_owner107.js?v=0d6ba64247d5fc17"></script>
 <script src="extensions/fino99_review_push107.js?v=r107-e9f9a795ba4a3758"></script>
 <script>try{window.F99OwnerPushConnection107=window.F99OwnerPush107.install({supabaseUrl:FINO_SUPABASE_URL,publishableKey:FINO_SUPABASE_PUBLISHABLE_KEY});}catch(_){/* Periodic authenticated refresh stays active without WebSocket. */}</script>
 <style id="fino99-design1402" media="screen">
@@ -33418,6 +33418,14 @@ body:has(>.r67-ov.r67-cl[data-f99-advisory]) #f99-wait[data-kind="advisory"] .f9
 #ownerHub .f99od13-head>[data-review-alert]{width:100%;min-height:44px;margin:0!important;background:#fff!important;color:#102c49!important;border:1px solid #d7e1ec!important;border-radius:15px!important;font-size:12px!important;line-height:1.5!important;}
 #ownerHub .f99ro107-dashboard-notices{display:grid;gap:6px;margin:0!important;min-width:0;}
 #ownerHub .f99ro107-dashboard-notices>button{width:100%;min-height:44px;padding:8px 11px!important;border-radius:15px!important;font-size:11px!important;line-height:1.7!important;text-align:right;}
+/* Owner home only: the native alert surfaces stay active in the review department. */
+#ownerHub:not(.f38-legacy) [data-review107-notices],#ownerHub:not(.f38-legacy) [data-review107-entry="alerts107"]{display:none!important}
+#printStudio.active[data-owner101-visit] :is(.owner-exit,.print-actions button){min-height:44px;min-width:44px;touch-action:manipulation}
+#smartPage.active .smart-back[data-owner101-back]{min-height:44px;min-width:44px;font-size:16px;touch-action:manipulation}
+#f99-review-owner107 nav[aria-label="أقسام مراجعة النسب"] button,#f99-review-owner107 .f99ro107-head button{min-height:44px;min-width:44px}
+#f99-review-owner107 [data-owner101-review-slot]:not(:empty){margin:10px clamp(12px,4vw,20px)}
+#f99-review-owner107 [data-review107-notices]{display:grid;gap:7px;min-width:0}
+#f99-review-owner107 [data-review107-notices] button{min-height:44px;width:100%;text-align:start;line-height:1.65;font-size:14px;overflow-wrap:anywhere;background:#fff8e8;color:#5b4417}
 #ownerHub .f38-home{padding:0 15px 16px;margin:11px 0 0!important;}
 #ownerHub .f38-urgent{border:1px solid #d7e1ec!important;border-radius:15px!important;background:#f9fbfd!important;padding:9px 11px!important;margin:0 0 12px!important;overflow-wrap:anywhere;}
 #ownerHub .f38-urgent>b{font-size:12px!important;color:inherit!important;margin:0 0 4px!important;}
@@ -33713,9 +33721,11 @@ if(d.readyState==='loading')d.addEventListener('DOMContentLoaded',mount,{once:tr
     bank: '<path d="M2 9 12 3l10 6H2zm3 3v6m7-6v6m7-6v6M2 21h20"/>',
     people: '<circle cx="9" cy="7" r="3"/><path d="M3 21v-4a6 6 0 0 1 12 0v4m1-17a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 4v4"/>',
     grid: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+    smart101: '<rect x="4" y="2" width="16" height="20" rx="3"/><path d="M8 7h8M8 12h2m4 0h2m-8 5h2m4 0h2"/>',
+    prints101: '<path d="M7 8V3h10v5M7 17H4V9h16v8h-3M7 14h10v7H7zM16 11h1"/>',
     percent: '<circle cx="6" cy="6" r="3"/><circle cx="18" cy="18" r="3"/><path d="M4 20 20 4"/>'
   };
-  const homeMap = {appts:'calendar',k:'file',buyout:'calc',packages:'gear',settings:'key',legacy:'file',appicon:'grid',re42:'house',r67:'calc'};
+  const homeMap = {appts:'calendar',k:'file',buyout:'calc',smart101:'smart101',prints101:'prints101',packages:'gear',settings:'key',legacy:'file',appicon:'grid',re42:'house',r67:'calc'};
   const categoryMap = {packages:'key',banks:'bank',fees:'percent',human:'people',docs:'file',executive:'grid',calculators:'calc',extra:'gear'};
   function icon(host, kind) {
     if (!host || host.querySelector('[data-owner1402-icon]')) return;
@@ -33726,6 +33736,42 @@ if(d.readyState==='loading')d.addEventListener('DOMContentLoaded',mount,{once:tr
     svg.innerHTML = paths[kind] || paths.grid; host.append(svg);
   }
   let gridObserver = null, observedGrid = null;
+  // A shortcut changes only the route back from this owner-launched visit.
+  // Restore the shared calculator's original button whenever this visit ends.
+  let releaseShortcut = null;
+  function ownerSmartShortcut(origin) {
+    if (!window.F99OwnerDesktop?.isOwner?.() || typeof window.ownerOpenSmartCalculator !== 'function') return;
+    releaseShortcut?.();
+    window.ownerOpenSmartCalculator();
+    const page = d.querySelector('#smartPage.active'), back = page?.querySelector('button.smart-back');
+    if (!back) return;
+    const original = Array.from(back.childNodes), scroll = () => origin?.isConnected && origin.focus({preventScroll:true});
+    const clean = () => {
+      observer.disconnect(); back.removeEventListener('click',returnHome,true);
+      window.removeEventListener('f99owner:destroyed',clean); window.removeEventListener('pagehide',clean);
+      back.replaceChildren(...original); back.removeAttribute('data-owner101-back'); releaseShortcut=null;
+    };
+    const returnHome = e => {
+      if (!window.F99OwnerDesktop?.isOwner?.()) { clean(); return; }
+      e.preventDefault(); e.stopImmediatePropagation(); clean(); window.showPage('ownerHub'); window.requestAnimationFrame(scroll);
+    };
+    const observer = new MutationObserver(() => { if (!page.classList.contains('active')) clean(); });
+    back.textContent='العودة إلى رئيسية المالك'; back.dataset.owner101Back=''; back.addEventListener('click',returnHome,true);
+    observer.observe(page,{attributes:true,attributeFilter:['class']});
+    window.addEventListener('f99owner:destroyed',clean); window.addEventListener('pagehide',clean); releaseShortcut=clean;
+  }
+  function ownerShortcuts(grid) {
+    const buyout=grid?.querySelector('[data-k="buyout"]');
+    if (!buyout || !window.F99OwnerDesktop?.isOwner?.() || grid.querySelector('[data-k="smart101"]')) return;
+    function shortcut(key,title,sub,open) {
+      const b=d.createElement('button'); b.type='button'; b.dataset.k=key; b.className='f38-tile'; b.setAttribute('aria-label',title);
+      const i=d.createElement('span'), h=d.createElement('b'), s=d.createElement('small');
+      i.className='f38-ic'; i.setAttribute('aria-hidden','true'); h.textContent=title; s.textContent=sub;
+      b.append(i,h,s); b.addEventListener('click',() => { if (window.F99OwnerDesktop?.isOwner?.()) open(b); }); return b;
+    }
+    buyout.after(shortcut('smart101','الحاسبة الذكية','افتح نموذج الحسبة مباشرة',ownerSmartShortcut),
+      shortcut('prints101','البرنتات','سجلات الأكواد والمطبوعات السابقة',() => window.FINO99V76.ownerCodePrint('owner-prints')));
+  }
   function desktop() {
     const root = d.querySelector('#ownerHub.active #f99od13-desktop');
     if (!root) return;
@@ -33741,6 +33787,7 @@ if(d.readyState==='loading')d.addEventListener('DOMContentLoaded',mount,{once:tr
     if (grid && !home.querySelector('.f1402-owner-section')) {
       const title = d.createElement('h2'); title.className = 'f1402-owner-section'; title.textContent = 'الأدوات الحالية'; grid.before(title);
     }
+    ownerShortcuts(grid);
     const decorate = () => grid?.querySelectorAll('.f38-tile').forEach(b => icon(b.querySelector('.f38-ic'),homeMap[b.dataset.k]));
     decorate();
     if (grid && observedGrid !== grid) {
@@ -33772,7 +33819,8 @@ if(d.readyState==='loading')d.addEventListener('DOMContentLoaded',mount,{once:tr
 <script src="./extensions/fino99_feedback_owner88.js?v=owner88-1"></script>
 
 <script src="./extensions/fino99_reports97_print.js?v=4b66cd0378ddab2e"></script>
-<script src="./extensions/fino99_reports97_usage.js?v=eccba2ae2cca3dc8"></script>
+<link rel="stylesheet" media="screen" href="./extensions/fino99_owner_prints101.css?v=1e295ec0b70ee3f7">
+<script src="./extensions/fino99_reports97_usage.js?v=d9bf4b63b4191b9d"></script>
 <script src="./extensions/fino99_reports97_discount.js?v=6446b77750336643"></script>
 <script defer src="./extensions/g98/center.js?v=9eb5046c1dd85252"></script>
 <link rel="stylesheet" media="screen" href="./extensions/fino99_storefront_mobile.css?v=3177fe176e2c6ab5">

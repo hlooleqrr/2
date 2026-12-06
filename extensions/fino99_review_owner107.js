@@ -335,12 +335,13 @@
     }
     function startOnline(){if(!isDashboard()||onlineBusy||onlineTimer!=null)return;void pollOnline();}
     function noticeMount(){
-      // Reuse the ORIGINAL top dashboard alert area; do not move it into another section.
+      // Move the original live notice node, including its own actions, into the rates view.
+      const reviewSlot=layer?.querySelector('[data-owner101-review-slot]');
       const anchor=d.getElementById('f78-owner-alert-bell');
-      const host=d.querySelector('#f99od13-desktop .f99od13-head')||anchor?.parentElement||d.querySelector('#ownerHub .owner-hero');
+      const host=reviewSlot||d.querySelector('#f99od13-desktop .f99od13-head')||anchor?.parentElement||d.querySelector('#ownerHub .owner-hero');
       if(!host)return null;
-      let n=host.querySelector('[data-review107-notices]');if(!n){n=node('div',null,'f99ro107-dashboard-notices');n.dataset.review107Notices='1';n.setAttribute('aria-label','تنبيهات النسب للمالك');host.append(n);}
-      noticesHost=n;return n;
+      let n=noticesHost||host.querySelector('[data-review107-notices]');if(!n){n=node('div',null,'f99ro107-dashboard-notices');n.dataset.review107Notices='1';n.setAttribute('aria-label','تنبيهات النسب للمالك');}
+      if(n.parentNode!==host)host.append(n);noticesHost=n;return n;
     }
     function paintNoticeError(e){const host=noticeMount();if(!host)return;host.replaceChildren();const b=button(host,'تنبيهات النسب — تعذر التحقق: '+String(e?.message||e),()=>open('rates'));b.dataset.error='true';}
     function paintNotices(){
@@ -435,6 +436,7 @@
     function close() {
       captureDrafts();if(statusTimer!=null)w.clearTimeout(statusTimer);statusTimer=null;rateRender=null;generation++; resultSerial++; rateSerial++; alertSerial++;
       layer?.remove(); layer = panel = status = null; view = ''; mountedToken = ''; rows = []; selected.clear(); filters = {}; controls = {};
+      if(noticesHost&&!noticesHost.isConnected&&owner())noticeMount();
       printFrame?.remove(); printFrame = null;
       if (owner() && oldFocus?.isConnected) oldFocus.focus?.({preventScroll:true}); oldFocus = null;
     }
@@ -461,8 +463,10 @@
       const nav = node('nav', null, 'f99ro107-actions'); nav.setAttribute('aria-label','أقسام مراجعة النسب');
       for (const [id,label] of [['rates','النسب ومهل المراجعة'],['snapshots','الحالات والبرنت'],['alerts','تنبيهات الحالات']]) {
         const b = button(nav,label,() => open(id)); b.setAttribute('aria-current', which === id ? 'page' : 'false');
+        if(id==='alerts'){b.dataset.reviewAlert='1';entryNodes.add(b);updateBells();}
       }
       box.append(nav, node('p','مخصص للمالك • كل الجهات والمنتجات والشرائح من المصدر الحالي • حفظ المهلة لا يؤكد النسبة • العروض المؤكدة تبقى محفوظة • لا إصدار أكواد.', 'f99ro107-note'));
+      if(which==='rates'){const slot=node('div');slot.dataset.owner101ReviewSlot='';box.append(slot);noticeMount();}
       status = node('p','جاري القراءة من المركزية…','f99ro107-status'); status.setAttribute('role','status'); status.setAttribute('aria-live','polite'); box.append(status);
       panel = node('main', null, 'f99ro107-body'); box.append(panel); d.body.append(layer);
       layer.addEventListener('keydown',trap); layer.addEventListener('click', ev => { if (ev.target === layer) close(); }); head.querySelector('button').focus();
