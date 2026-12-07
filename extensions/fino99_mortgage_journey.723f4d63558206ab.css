@@ -24,3 +24,116 @@
 .re-mort-journey.kb>.re42-sheet>.re42-dock{max-height:52%;padding-bottom:8px}
 @media (min-width:700px){.re-mort-journey>.re42-sheet>.re42-body>.re42-log,.re-mort-journey>.re42-sheet>.re42-body>.re59-name{width:100%;max-width:760px;margin-inline:auto}.re-mort-journey>.re42-sheet>.re-mort-paths{width:calc(100% - 20px);max-width:760px;align-self:center}.re-mort-journey>.re42-sheet>.re42-dock>*{max-width:760px;width:100%;box-sizing:border-box;align-self:center}}
 @media (max-height:520px){.re-mort-journey>.re42-sheet>.re42-head{padding-block:3px}.re-mort-journey .re-mort-path{padding-block:4px}.re-mort-journey>.re42-sheet>.re42-dock{max-height:48%}}
+
+/* FINO99 | Mortgage quote · paid customer screen only. Preserve DOM, visibility and native actions. */
+@media screen {
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] {
+  --mq-ink: #102e46; --mq-muted: #465d6b; --mq-rule: #d1dde0; --mq-sheet: #f2f6f6;
+  --mq-navy: #123b54; --mq-deep: #0a2b42; --mq-teal: #195b53; --mq-mint: #e3f1ed;
+  --mq-gold: #c49b53; --mq-line: #dce5e7; --mq-pad: clamp(10px, 3.3vw, 18px);
+}
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] > .re42-sheet { background:var(--mq-sheet); }
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] > .re42-sheet > .re42-head {
+  min-height:0; gap:1px; padding:calc(8px + env(safe-area-inset-top,0px)) 46px 8px!important;
+  background:linear-gradient(110deg,#0b293e,#143f57)!important; border-bottom:2px solid var(--mq-gold);
+}
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] > .re42-sheet > .re42-head > b { font-size:15px!important; line-height:1.45; }
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] .f14-brand { font-size:23px; line-height:1.12; }
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] > .re42-sheet > .re42-head > .re42-x { inset-block-start:calc(7px + env(safe-area-inset-top,0px)); min-width:44px; }
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] > .re42-sheet > .re-mort-paths { margin:8px var(--mq-pad) 5px; gap:8px; }
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] .re-mort-path {
+  box-sizing:border-box; min-width:0; min-height:0; padding:7px 9px; text-align:start;
+  display:grid; grid-template-columns:minmax(0,1fr) auto; grid-template-rows:auto minmax(44px,auto);
+  align-content:start; align-items:center; gap:1px 4px; border:1px solid var(--mq-rule); border-radius:13px;
+  background:#fff; box-shadow:0 2px 5px #102e4607;
+}
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] .re-mort-path.on { border-color:#789e96; background:#f5faf8; box-shadow:inset 0 2px #4c8277; }
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] .re-mort-path > strong { grid-column:1/-1; min-height:0; display:block; color:var(--mq-ink); font-size:clamp(12.5px,3.5vw,15px); font-weight:750; line-height:1.6; }
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] .re-mort-left { min-width:0; font-size:12px; line-height:1.5; color:var(--mq-muted); font-weight:550; font-variant-numeric:tabular-nums; }
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] .re-mort-start.re42-go:not(:disabled) { width:auto; min-width:53px; min-height:44px; margin:0; border:1px solid #244f64; border-radius:10px; padding:4px 9px; background:var(--mq-navy); color:#fff; font-size:14px; gap:6px; }
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] .re-mort-start:disabled { width:auto; min-height:44px; margin:0; font-size:14px; padding:4px 7px; }
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] .re-mort-start::before { width:6px; height:6px; }
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] > .re42-sheet > .re59-st { min-height:0; margin:0 var(--mq-pad) 5px; padding:3px 8px; border:0; border-radius:5px; background:transparent; color:var(--mq-muted); line-height:1.5; }
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] .re87-tm { color:var(--mq-muted); font-size:11.5px; font-variant-numeric:tabular-nums; }
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] > .re42-sheet > .f99n78.f99n85 { margin:0 var(--mq-pad) 7px; padding:6px 9px; min-height:0; background:#faf7ee; color:#5e5036; border:1px solid #e8dfc9; border-inline-start:3px solid var(--mq-gold); border-radius:8px; font-size:11.5px; line-height:1.55; }
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] .f99n85 .f99n78-s { color:#665737; font-size:11px; }
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] > .re42-sheet > .re42-body { padding:4px var(--mq-pad) 16px; scroll-padding-block:6px 14px; }
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] .f14-foot { min-height:0; padding:5px var(--mq-pad) calc(5px + env(safe-area-inset-bottom,0px)); color:var(--mq-muted); background:#fbfcfc; border-top-color:var(--mq-line); font-size:11.5px; }
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] .f14-intro { box-sizing:border-box; display:grid; grid-template-columns:48px minmax(0,1fr); align-items:center; gap:2px 12px; padding:18px 15px;
+  background:linear-gradient(115deg,#143e55,#0a293e); border:1px solid #1d4052; border-radius:17px; box-shadow:0 4px 12px #0a293e13; text-align:start; }
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] .f14-house { grid-row:1/3; width:46px; height:46px; margin:0; background:#224858; border-color:#77918c; border-radius:13px; color:#f2d8a2; box-shadow:none; }
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] .f14-house svg { width:25px; height:25px; }
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] .f14-intro h2 { margin:0; font-size:20px; line-height:1.5; color:#fff; }
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] .f14-intro p { margin:0; font-size:13px; line-height:1.7; color:#d8e8ea; }
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] .re59-name { margin:4px 0 12px; padding:18px 16px; gap:8px; text-align:start; border:1px solid var(--mq-rule); border-top:3px solid var(--mq-gold); border-radius:16px; box-shadow:0 3px 12px #102e460a; background:#fff; }
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] .re59-eye { color:var(--mq-teal); font-size:12px; font-weight:750; }
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] .re59-name h2 { color:var(--mq-ink); font-size:21px; line-height:1.55; }
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] .re59-err:empty { min-height:0; }
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] .re42-log { gap:10px; min-width:0; }
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] .re42-msg { box-sizing:border-box; max-width:91%; min-width:0; overflow-wrap:anywhere; }
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] .re42-msg.bot:not(.re84-cur):not(.warn) { background:#fff; color:#334d5a; border:1px solid var(--mq-rule); border-radius:15px 5px 15px 15px; box-shadow:none; font-size:15px; font-weight:500; line-height:1.7; padding:8px 12px; }
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] .re42-msg.bot.re84-cur:not(.warn) { background:#fff; color:var(--mq-ink); border:1px solid #b9cdd0; border-inline-start:3px solid var(--mq-gold); border-radius:15px 5px 15px 15px; font-size:17px; font-weight:750; line-height:1.65; padding:10px 13px; box-shadow:0 2px 5px #102e4609; }
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] .re42-msg.me { background:var(--mq-mint); color:#164d44; border:1px solid #b9d5cc; border-radius:5px 15px 15px 15px; box-shadow:none; font-size:15px; font-weight:700; line-height:1.55; padding:7px 13px; }
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] .re42-msg.bot.warn { background:#fff3ed; color:#853515; border-inline-start-color:#a84924; }
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] .re42-msg img, .re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] .re42-logo img, .re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] .re42-chip img { max-width:100%; object-fit:contain; }
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] > .re42-sheet > .re42-dock { margin-top:0; padding:8px var(--mq-pad); border-top:1px solid #c8d8da; box-shadow:0 -3px 12px #102e4608; background:#fff; }
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] .re42-choices { gap:7px; }
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] .re42-dock .re42-chip { min-width:0; min-height:44px; padding:8px 12px; border-radius:10px; font-size:15.5px; line-height:1.55; overflow-wrap:anywhere; }
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] .re42-dock .re42-chip:not(:disabled):not(.on):not(.re85-p1):not(.na) { border-color:#aec3c8; background:#f8fbfb; color:var(--mq-ink); }
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] .re42-dock .re42-chip.on:not(:disabled) { background:var(--mq-navy); color:#fff; border-color:var(--mq-navy); }
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] .re59-name input, .re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] .re42-input input, .re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] .re42-drow input { box-sizing:border-box; min-width:0; min-height:46px; font-size:16px; line-height:1.5; border:1px solid #aac1c5; border-radius:10px; background:#fcfdfd; color:var(--mq-ink); }
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] input::placeholder { color:#586c76; }
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] .re42-go:not(.alt):not(.re42-wa):not(:disabled):not(.re-mort-start) { min-height:44px; border:1px solid var(--mq-navy); border-radius:10px; background:var(--mq-navy); color:#fff; }
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] :is(button,input,select,summary,[role=button]):focus-visible { outline:3px solid #357982; outline-offset:2px; }
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] .re42-card { min-width:0; box-sizing:border-box; border-radius:14px; }
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] .re42-dur.re42-card { padding:14px; border-color:var(--mq-rule); box-shadow:0 2px 6px #102e4609; }
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] .re42-big b { color:var(--mq-navy); font-variant-numeric:tabular-nums; }
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] .re42-res.re42-card { padding:0; border:0; background:transparent; box-shadow:none; }
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] .re42-res > h3 { justify-content:flex-start; text-align:start; margin:4px 0 10px; color:var(--mq-ink); font-size:clamp(20px,5.3vw,23px); line-height:1.5; }
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] .re42-res > h3::before, .re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] .re42-res > h3::after { flex:0 0 0; }
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] .re42-res .re42-seg { background:#e5edef; padding:3px; gap:3px; border:1px solid #cedbdd; border-radius:11px; }
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] .re42-res .re42-seg button { min-height:44px; padding:5px 8px; border-radius:8px; font-size:14px; }
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] .re42-res .re42-seg button.on:not(:disabled) { color:#fff; background:var(--mq-navy); }
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] .re42-res .re42-meta, .re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] .re42-res .re55-pdef, .re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] .re42-res .re84-sn { margin-block:6px; color:var(--mq-muted); font-size:13px; line-height:1.65; }
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] .re42-res .re42-info { border-color:#c9d8d9; }
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] .re42-res .re42-info summary { color:var(--mq-navy); font-weight:700; padding-block:9px; }
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] .re42-res .re42-bank { padding:13px; margin:12px 0; border:1px solid #c4d4d7; border-radius:16px; background:#fff; box-shadow:0 3px 10px #12374c0c; }
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] .re42-res .re42-bank.top1 { border-color:#bca575; box-shadow:inset 0 2px #c49b53,0 3px 10px #12374c0c; }
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] .re42-bank .re42-rk { flex-wrap:wrap; gap:5px 8px; padding:0 0 9px; margin:0 0 10px; border-radius:0; border-bottom:1px solid var(--mq-line); background:transparent; box-shadow:none; }
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] .re42-bank .re42-rkl { background:#e7eff3; color:#284b61; border-radius:6px; padding:3px 8px; font-size:12px; font-weight:750; line-height:1.5; }
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] .re42-bank.top1 .re42-rkl { background:#f6edd9; color:#6a501c; }
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] .re42-bank .re42-bh { align-items:center; gap:8px; }
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] .re42-bank .re42-logo { flex:none; width:39px; height:39px; background:#fff; border:1px solid var(--mq-line); border-radius:10px; }
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] .re42-bank .re42-bn b { color:var(--mq-ink); font-size:16px; line-height:1.55; overflow-wrap:anywhere; }
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] .re42-bank .re42-rate { margin-inline-start:auto; }
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] .re42-bank .re42-rate b { font-size:20px; color:var(--mq-teal); font-variant-numeric:tabular-nums; }
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] .re42-bank .re42-rate small { font-size:11px; color:var(--mq-muted); }
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] .re42-bank .re42-amt { margin:10px 0 5px; padding:11px 13px; border-radius:11px; border:1px solid #183f51; background:linear-gradient(115deg,#1a4559,#0c3046); text-align:start; }
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] .re42-bank .re42-amt small { color:#d6e8e9; font-size:13px; font-weight:550; line-height:1.55; }
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] .re42-bank .re42-amt b { color:#fff; font-size:clamp(25px,6.5vw,32px); line-height:1.4; font-variant-numeric:tabular-nums; }
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] .re42-bank .re42-kv { gap:6px 12px; align-items:baseline; }
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] .re42-bank .re42-kv b, .re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] .re42-bank .re42-insr b { min-width:0; font-variant-numeric:tabular-nums; }
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] .re42-bank .re55-q .re42-kv { border:0; border-radius:8px; background:#edf5f1; padding:8px 10px; flex-wrap:wrap; }
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] .re42-bank .re55-q .re42-kv span { font-size:13px; color:#36594f; }
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] .re42-bank .re55-q .re42-kv b { color:#184d41; font-size:17px; }
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] .re42-bank .re55-act { gap:6px; }
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] .re42-bank .re55-act button { min-height:44px; border-radius:9px; padding:7px 5px; line-height:1.5; font-size:13px; }
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] .re42-bank .re55-act button:not(.re42-wa) { background:#f7fafb; color:var(--mq-navy); border:1px solid #c0d0d3; }
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] .re42-bank .re55-det { border-top:1px solid var(--mq-rule); padding-top:9px; }
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] .re42-bank .re42-grid .re42-kv { padding-block:8px; border-color:var(--mq-line); align-items:baseline; flex-wrap:wrap; }
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] .re42-bank .re42-grid .re42-kv span { color:var(--mq-muted); font-size:13px; }
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] .re42-bank .re42-grid .re42-kv b { color:var(--mq-ink); font-size:14px; }
+}
+@media screen and (min-width:700px) {
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] > .re42-sheet > .re42-body > :is(.re42-log,.re59-name), .re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] > .re42-sheet > .re-mort-paths { max-width:730px; }
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] > .re42-sheet > :is(.f99n78.f99n85,.re59-st) { width:calc(100% - 36px); max-width:730px; box-sizing:border-box; align-self:center; }
+}
+@media screen and (max-width:359px) {
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] .re-mort-path { padding-inline:7px; } .re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] .re-mort-left { font-size:11px; } .re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] .re-mort-start.re42-go:not(:disabled) { min-width:45px; padding-inline:5px; }
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] .re42-bank .re42-insr { flex-wrap:wrap; } .re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] .re42-bank .re42-sum .re42-kv { flex-wrap:wrap; }
+}
+@media screen and (max-height:540px) {
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] > .re42-sheet > .re42-head { padding-block:calc(3px + env(safe-area-inset-top,0px)) 3px!important; }
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] > .re42-sheet > .re-mort-paths { margin-block:3px; } .re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] .re-mort-path { padding-block:3px; }
+.re42-ov.re42-bot.re-mort-journey[data-f99-wait-copy="mortgage"] > .re42-sheet > .f99n78.f99n85 { padding-block:3px; margin-bottom:3px; }
+}
