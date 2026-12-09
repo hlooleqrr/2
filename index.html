@@ -10123,6 +10123,50 @@ function showPortalWorkTypes(mode){
   if(mode==='buyout'){try{window.F99Usage103?.note?.('form_started',{service:'buyout',step:'work_type'})}catch(_){}}
 }
 
+function f99OwnerFeeDecimal(value){
+  const match=/^(\d*)(?:\.(\d*))?(?:e([+-]?\d+))?$/i.exec(String(value));
+  if(!match || !(match[1] || match[2]))return '';
+  let digits=match[1]+(match[2]||''),point=match[1].length+Number(match[3]||0);
+  const leading=digits.match(/^0*/)[0].length;digits=digits.slice(leading);point-=leading;
+  if(!digits)return '0';
+  if(!Number.isInteger(point) || point < -324 || point > 309)return '';
+  digits=digits.replace(/0+$/,'');
+  return point<=0?'0.'+'0'.repeat(-point)+digits:point>=digits.length?digits+'0'.repeat(point-digits.length):digits.slice(0,point)+'.'+digits.slice(point);
+}
+function f99OwnerFeeAmount(amount){
+  if(typeof amount!=='number' || !Number.isFinite(amount) || amount<0)return '';
+  const decimal=f99OwnerFeeDecimal(amount);if(!decimal)return '';
+  const parts=decimal.split('.');
+  return parts[0].replace(/\B(?=(\d{3})+(?!\d))/g,',')+'.'+(parts[1]||'').padEnd(2,'0');
+}
+function f99OwnerBuyoutFeeInput(value){
+  const raw=String(value??'').trim(),n=Number(raw);
+  const decimal=f99OwnerFeeDecimal(raw);
+  return raw!=='' && Number.isFinite(n) && n>=0 && decimal!=='' && decimal===f99OwnerFeeDecimal(n)?n:null;
+}
+
+// Private image presentation only. Not written to the editor, conversation, account or receipt.
+const f99BuyoutPictureFee=(()=>{
+  const entries=new WeakMap(),nodes=new WeakMap(),edited=new WeakSet();
+  function owner(){try{return window.F99S12Runtime?.owner?.()===true ? window.F99S12Runtime.ownerToken()||null:null;}catch(_){return null;}}
+  function scope(){const token=owner();if(!token || finoPortal.mode!=='buyout' || !document.getElementById('specialistBotPage')?.classList.contains('active'))return null;
+    const data=finoPortal.data,entry=entries.get(data);return {data,token,entry:entry?.token===token?entry:null};}
+  const value=s=>s?.entry?.enabled===true?s.entry.amount:null;
+  const current=s=>{if(!s)return true;const n=scope();return !!n&&n.token===s.token&&n.data===s.data&&value(n)===value(s);};
+  function watch(node,s){if(node){if(s)nodes.set(node,s);else nodes.delete(node);}}
+  function update(patch){const s=scope();if(!s)return;const prev=s.entry||{token:s.token,enabled:false,amount:null};
+    const entry={...prev,...patch};entries.set(s.data,entry);if(value(s)===value({entry}))return;
+    // Only invalidate visible PNG previews of this calculation, never historic downloads or chat text.
+    const overlay=document.getElementById('portalImageOverlay');if(nodes.get(overlay)?.data===s.data && overlay.classList.contains('show'))closeFINOPortalImageOverlay();
+    const chat=document.getElementById('finoBotChat');if(chat)for(const el of chat.querySelectorAll('.f38-image-wrap')){if(nodes.get(el)?.data!==s.data)continue;
+      const parent=el.closest('.portal-result');el.remove();if(parent){parent.classList.remove('f47-mode-photo');parent.removeAttribute('data-f47-processed');}}
+  }
+  // The initial form visibly has a legacy default. Do not take that or a bank amount as owner input.
+  document.addEventListener('input',e=>{if(e.target?.id==='portalFreeFeeAmount' && scope())edited.add(e.target);},true);
+  function form(){const s=scope();if(!s)return;const el=document.getElementById('portalFreeFeeAmount');update({enabled:!!document.getElementById('portalFreeFeesOn')?.checked,amount:el&&edited.has(el)?f99OwnerBuyoutFeeInput(el.value):s.entry?.amount??null});}
+  return Object.freeze({scope,current,owner,value,watch,form,enabled:v=>update({enabled:!!v}),amount:v=>{if(scope())update({enabled:!!finoPortal.includeFees,amount:f99OwnerBuyoutFeeInput(v)});},
+    key:()=>{const v=value(scope());return v===null||v===undefined?[]:[['owner-detailed-png-fee-v1',v]];}});
+})();
 function finoFreeSettingsDefaults(mode){
   const s=finoPortal.freeConversationSettings||{};
   return {
@@ -10219,6 +10263,7 @@ function showFINOFreeConversationSettings(mode){
   </div>`);
 }
 function applyFINOFreeConversationSettings(mode){
+  if(mode==='buyout')f99BuyoutPictureFee.form();
   const s={
     mode,
     termMonths:mode==='smart'?normalizeSmartTermMonths(document.getElementById('portalFreeTerm')?.value||60):normalizeFreeTermMonths(document.getElementById('portalFreeTerm')?.value||60),
@@ -10768,10 +10813,11 @@ function renderFINOPortalExpertShareControls(){
     </div>
   </div>`;
 }
-function setFINOPortalFeesEnabled(v){finoPortal.includeFees=!!v}
+function setFINOPortalFeesEnabled(v){finoPortal.includeFees=!!v;f99BuyoutPictureFee.enabled(v)}
 function setFINOPortalFeeAmount(v){
   const n=Number(v||0);
   finoPortal.feeAmount=Number.isFinite(n)&&n>=0?n:2800;
+  f99BuyoutPictureFee.amount(v);
 }
 function setFINOPortalClientNote(v){finoPortal.clientNote=String(v||'').trim()}
 function restartFINOPortalBuyout(){
@@ -10850,6 +10896,7 @@ function openFINOPortalImageOverlay(title,url,type,index,waitOp=null){
     const n=cleanClientName(clientName);
     note.textContent=`⚠️ ${n?`يا ${n}، `:''}إذا فتح واتساب بعد نسخ الصورة، افتح محادثة العميل واضغط لصق ثم إرسال.`;
   }
+  if(type==='detail')f99BuyoutPictureFee.watch(overlay,f99BuyoutPictureFee.scope());else f99BuyoutPictureFee.watch(overlay,null);
   overlay?.classList.add('show');
   if(window.F99CalcCommit?.enabled===true&&finoPortal.mode==='buyout'&&overlay?.classList.contains('show')){try{window.F99Usage103?.note?.('open',{service:'buyout',bank:(latestResults||[])[Number(index)]?.key,step:type==='detail'?'detailed_card':'compact_card'})}catch(_){}}
   const op=waitOp||window.F99WaitCards.previewStart();
@@ -15314,7 +15361,7 @@ window.F99CalcPersonalChoiceState=function(){
   return {bank_key:String(r.key||r.name||''),rank:Math.max(0,Math.min(Number(selectedResultIndex)||0,latestResults.length-1))+1,scenario,
     context:JSON.stringify([r,finoPortal.data,window.F99V50ActorState?.getScenario?.()||'',
       controls.desiredInstallment??null,controls.desiredPrincipal??null,controls.desiredCash??null,controls.simulated||false,
-      includeServiceFees(),serviceFeesAmount(),getClientCustomNote(),finoPortal.activeCodeConfig||null])};
+      includeServiceFees(),serviceFeesAmount(),getClientCustomNote(),finoPortal.activeCodeConfig||null,...f99BuyoutPictureFee.key()])};
 };
 
 function captureResultEditorState(){
@@ -25122,7 +25169,7 @@ window.F99V38ShowImage=async silent=>{if(!inBot())return;const chosen=JSON.strin
  const url=URL.createObjectURL(decorated);urls.push(url);if(urls.length>3)URL.revokeObjectURL(urls.shift());
  const imageId=window.F99V47RegisterImage?.(decorated)||'';
  tell(`<div class="f38-image-wrap"><p>بطاقة تفاصيل الحسبة ${adjustment?'بعد التخفيض':''} — حسبة مبدئية</p><img src="${esc(url)}" alt="بطاقة تمويل مبدئية مفصلة بعد التعديل" loading="lazy"><div class="f47-image-actions"><button type="button" onclick="F99V47SaveImage('${imageId}')">حفظ الصورة</button><button type="button" onclick="F99V47ShareImage('${imageId}')">مشاركة الصورة</button></div></div>`);
- const img=[...document.querySelectorAll('#finoBotChat .f38-image-wrap img')].at(-1);window.F99WaitCards.image(img,waitOp,null,()=>{if(!silent)note('تعذر تحميل الصورة الآن؛ التفاصيل النصية محفوظة في المحادثة.')});
+ const img=[...document.querySelectorAll('#finoBotChat .f38-image-wrap img')].at(-1);f99BuyoutPictureFee.watch(img?.closest('.f38-image-wrap'),f99BuyoutPictureFee.scope());window.F99WaitCards.image(img,waitOp,null,()=>{if(!silent)note('تعذر تحميل الصورة الآن؛ التفاصيل النصية محفوظة في المحادثة.')});
  }catch(e){window.F99WaitCards.error(e,waitOp,()=>{if(!silent)note('تعذر إنشاء الصورة الآن؛ التفاصيل النصية محفوظة في المحادثة.')})}};
 window.F99V38PersonalAdjustment=()=>adjustment?{kind:adjustment.kind,before:adjustment.before}:null;
 window.F99V38DecorateBlob=async(blob,model=null)=>{if(window.F99CalcCommit?.isImmutableArtifact(blob))return blob;const displayAdjustment=model?model.decoration.adjustment:adjustment;if(!displayAdjustment)return blob;
@@ -25970,10 +26017,10 @@ window.F99V47ResetChosen=async kind=>{if((!inBot()&&!f1143PersonalResume())||res
 let displaySeq=0;
 window.F99V47ApplyVisualMode=async()=>{if(window.F99PersonalOnDemand?.hasActive())return;if(!inBot()||mode()!=='image')return;const bank=chosen(),name=bank?.name;if(!bank)return;
  const list=[...document.querySelectorAll('#finoBotChat .portal-result:not(.f38-full)')];const result=list.at(-1);if(!result||result.dataset.f47Processed)return;
- const seq=++displaySeq,waitOp=window.F99WaitCards.start('card',result,()=>seq===displaySeq&&inBot()&&chosen()?.name===name,window.F99WaitCards.key('personal-detailed'));result.dataset.f47Processed='1';try{
+ const picScope=f99BuyoutPictureFee.scope(),seq=++displaySeq,waitOp=window.F99WaitCards.start('card',result,()=>seq===displaySeq&&inBot()&&chosen()?.name===name&&f99BuyoutPictureFee.current(picScope),window.F99WaitCards.key('personal-detailed'));result.dataset.f47Processed='1';try{
   let blob=await f99PersonalCustomerImage('personal-detailed');if(window.F99V38DecorateBlob)blob=await window.F99V38DecorateBlob(blob);
-  if(!waitOp.current()){waitOp.cancel();return;}
-  const url=URL.createObjectURL(blob),id=ident(blob);const card=document.createElement('div');card.className='f47-inline-image f38-image-wrap';
+  if(!waitOp.current()){if(!f99BuyoutPictureFee.current(picScope))result.removeAttribute('data-f47-processed');waitOp.cancel();return;}
+  const url=URL.createObjectURL(blob),id=ident(blob);const card=document.createElement('div');card.className='f47-inline-image f38-image-wrap';f99BuyoutPictureFee.watch(card,picScope);
   const caption=document.createElement('p');caption.textContent='صورة الحسبة المبدئية — '+name;const img=document.createElement('img');img.alt='صورة حسبة التمويل المقدرة';img.src=url;
   const actions=document.createElement('div');actions.className='f47-image-actions';for(const [text,fn] of [['حفظ الصورة',()=>window.F99V47SaveImage(id)],['مشاركة الصورة',()=>window.F99V47ShareImage(id)]]){const button=document.createElement('button');button.type='button';button.textContent=text;button.onclick=fn;button.addEventListener('click',()=>{if(text==='حفظ الصورة'){try{window.F99Usage103?.note?.('download_request',{service:'buyout',bank:bank.key,step:'personal_inline_image'})}catch(_){}}if(text==='مشاركة الصورة'){try{window.F99Usage103?.note?.('share_request',{service:'buyout',bank:bank.key,step:'personal_inline_image'})}catch(_){}}});actions.append(button)}
   card.append(caption,img,actions);const detail=result.querySelector('.portal-detail-lines');if(detail)detail.before(card);else result.append(card);
@@ -26731,13 +26778,21 @@ function rectangle(c,x,y,w,h,fill='#fff',stroke='#dae7ed',rad=18){c.beginPath();
 const lineValue=(label,v)=>[label,String(v)];
 async function buildCard(raw,opts={}){
  const model=opts.personalModel||null;if(model)window.F99PersonalRenderModel.assert(model);
+ const feeScope=!model && !opts.custom && !opts.demoData?f99BuyoutPictureFee.scope():null;
+ const feeOwner=model && !opts.custom && !opts.demoData?f99BuyoutPictureFee.owner():null;
+ const feeAmount=model?(feeOwner && model.feesOn===true?model.feeAmount:null):f99BuyoutPictureFee.value(feeScope);
  const cardScenario=model?model.scenario:requestedScenario;
  const r=model?model.result:(raw||{}),d=model?model.data:(opts.demoData||finoPortal?.data||{}),custom=opts.custom===true,person=model?model.person:(opts.demoPerson||who());
  const packageKey=model?model.packageKey:opts.packageKey||(window.F99V32MainAccess?.()?.packageKey||window.fino99ActivePackage?.()?.key||'');
  const design=model?model.design:opts.design||(await window.F99V54GetCardDesign?.(packageKey))||{};
  const resultOpts=model?model.resultOpts:(window.F99V70PreviewOverride?.key===packageKey?window.F99V70PreviewOverride.values:window.F99V70Read?.(packageKey))||{};
  let legalFlowDelta=0; // Move the footer together with the legal notice when the owner writes a longer note.
- const cp=(slot,x,y,size,color)=>{const z=design.positions?.[slot]||{};return {x:Number.isFinite(Number(z.x))?Math.max(50,Math.min(1430,Number(z.x))):x,y:(Number.isFinite(Number(z.y))?Math.max(25,Math.min(3000,Number(z.y))):y)+((slot==='contact'||slot==='phone')?legalFlowDelta:0)+((custom||cardScenario)?(slot==='legal'?40:(slot==='contact'||slot==='phone'?(custom?75:40):0)):0),size:Number.isFinite(Number(z.size))?Math.max(12,Math.min(66,Number(z.size))):size,color:/^#[0-9a-fA-F]{6}$/.test(String(z.color))?z.color:color}};
+ // For absolute layout coordinates only. Automatic positions already follow detailsEnd.
+ const flowSavedY=y=>feeRowHeight>0 && y>=feeInsertionY?y+feeRowHeight:y;
+ const cp=(slot,x,y,size,color)=>{const z=design.positions?.[slot]||{},savedY=Number.isFinite(Number(z.y));
+  const offset=((slot==='contact'||slot==='phone')?legalFlowDelta:0)+((custom||cardScenario)?(slot==='legal'?40:(slot==='contact'||slot==='phone'?(custom?75:40):0)):0);
+  const posY=savedY?flowSavedY(Math.max(25,Math.min(3000,Number(z.y)))+offset):y+offset;
+  return {x:Number.isFinite(Number(z.x))?Math.max(50,Math.min(1430,Number(z.x))):x,y:posY,size:Number.isFinite(Number(z.size))?Math.max(12,Math.min(66,Number(z.size))):size,color:/^#[0-9a-fA-F]{6}$/.test(String(z.color))?z.color:color}};
  const cardText=(key,fallback)=>{
   const override=key==='legal'?'legal_override':key==='contact'?'contact_override':null;
   if(override&&typeof design[override]==='string')return design[override]; // Empty contact means: show just the phone.
@@ -26755,8 +26810,10 @@ async function buildCard(raw,opts={}){
  lineValue('الرسوم الإدارية',fmt(r.adminFee)+' ريال'),
  lineValue('ضريبة الرسوم الإدارية',fmt(r.adminVat)+' ريال'),
  lineValue('رسوم السلعة',fmt(r.commodityFee)+' ريال')];
+ const originalRowCount=rows.length,feeDisplay=f99OwnerFeeAmount(feeAmount);if(feeDisplay)rows.push(lineValue('أتعاب إنجاز تحويل مديونية التمويل الشخصي',feeDisplay+' ريال'));
  const r106Sum=model?model.summaryPlan:(!opts.demoData&&window.F99R104?.summaryPlan?window.F99R104.summaryPlan('v50'):null),r106H=r106Sum?r106Sum.height:0; // R106 concise breakdown under the summary line
   const rowsCount=Math.ceil(rows.length/2),top=(custom||cardScenario?830:790)+r106H,step=126,detailsEnd=top+rowsCount*step;
+  const feeInsertionY=top+Math.ceil(originalRowCount/2)*step,feeRowHeight=detailsEnd-feeInsertionY;
   const lowDebtNotice=model?model.lowDebtNotice:(typeof fino99LowDebtNoticeText==='function'?fino99LowDebtNoticeText(Number(d.settlement||0)):''); // R102
   const lowDebtH=lowDebtNotice?100:0;
  const r104Block=model?model.fullPlan:(!opts.demoData&&window.F99R104?window.F99R104.imagePlan('v50',custom?null:raw):null); // Never inherit review from another bank/custom rate.
@@ -26821,11 +26878,12 @@ async function buildCard(raw,opts={}){
  c.fillStyle='#155c80';c.font='900 21px Cairo,Tahoma,Arial';if(resultOpts.result_show_brand!==false)c.fillText('المنصة الذكية للحلول التمويلية',1240,qrY+205);
  c.font='800 21px Arial';c.fillText(model?model.customerLink:customerLink,1240,qrY+242);
  for(const b of (Array.isArray(design.extra)?design.extra:[]).slice(0,8)){
-  if(!b||!b.text)continue;const px=Math.max(50,Math.min(1430,Number(b.x)||700)),py=Math.max(32,Math.min(H-85,Number(b.y)||footerY+70));
+  if(!b||!b.text)continue;const px=Math.max(50,Math.min(1430,Number(b.x)||700)),py=flowSavedY(Math.max(32,Math.min(H-feeRowHeight-85,Number(b.y)||footerY-feeRowHeight+70)));
   textRTL(c,String(b.text).slice(0,140),px,py,Math.min(px-30,1250),Math.max(12,Math.min(48,Number(b.size)||22)),800,/^#[0-9a-fA-F]{6}$/.test(b.color)?b.color:'#28536a');
  }
  c.fillStyle='#8397a3';c.font='700 17px Cairo,Tahoma,Arial';c.fillText((model?model.rights:experience?.rights)||'جميع الحقوق محفوظة © FINO99',W/2,H-27);
  const blob=await new Promise((ok,fail)=>canvas.toBlob(b=>b?ok(b):fail(Error('PNG_UNAVAILABLE')),'image/png'));
+ if(!f99BuyoutPictureFee.current(feeScope) || (feeOwner && f99BuyoutPictureFee.owner()!==feeOwner))throw Error('F99PERSONAL_PREVIEW_SELECTION_CHANGED');
  generatedBlobs.add(blob);return blob;
 }
 window.F99V50PersonalServicesQR=F50_SERVICES_QR;
