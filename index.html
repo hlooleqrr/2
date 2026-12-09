@@ -14764,6 +14764,12 @@ function applySmartTermMonths(value){
   window.F99WaitCards.run('term',()=>calculateSmartPersonal(),()=>window.F99WaitCards.visible(document.querySelector('#smartResults')));
 }
 
+// Bank-setting service fees are owner-only. Do not alter separate offer/card pricing.
+function f99OwnerBankFeeContext(){
+  const rt=window.F99S12Runtime;
+  return rt?.owner?.()===true && !!rt.ownerToken?.() &&
+    rt.entry?.()?.config?.role!=='executive';
+}
 function buildFinance(bank,salary,earlySettlement,externalObligations){
   const term=bankTerm(bank.key);
   const personalCap=salary*(customerType==='retired'?0.25:0.3333);
@@ -14786,7 +14792,7 @@ function buildFinance(bank,salary,earlySettlement,externalObligations){
   const commodityFeePercent=Math.max(0,Number(ownerBankPolicy.commodityFeePercent??1));
   const commodityFee=commodityEnabled ? principalBeforeFees*commodityFeePercent/100 : 0;
   const additionalFee=ownerBankPolicy.additionalFeeEnabled?Math.max(0,Number(ownerBankPolicy.additionalFeeAmount)||0):0;
-  const serviceFee=ownerBankPolicy.serviceFeeEnabled?Math.max(0,Number(ownerBankPolicy.serviceFeeAmount)||0):0;
+  const serviceFee=f99OwnerBankFeeContext() && ownerBankPolicy.serviceFeeEnabled?Math.max(0,Number(ownerBankPolicy.serviceFeeAmount)||0):0;
   const netBeforeDebt=principalBeforeFees-adminFee-adminVat-commodityFee-additionalFee;
   const cashAfterDebt=netBeforeDebt-earlySettlement;
   const totalProfit=grossWithProfit-principalBeforeFees;
@@ -15761,7 +15767,7 @@ function renderResults(salary,earlySettlement,externalObligations,out){
       <div class="finance-detail"><small>ضريبة الرسوم الإدارية 15%</small><b>${moneyExact(best.adminVat)}</b></div>
       ${best.commodityEnabled?`<div class="finance-detail commodity-fee"><small>رسوم فرق السلعة</small><b>${moneyExact(best.commodityFee)}</b></div>`:''}
       ${best.additionalFee>0?`<div class="finance-detail"><small>رسوم بنكية إضافية</small><b>${moneyExact(best.additionalFee)}</b></div>`:''}
-      ${best.serviceFee>0?`<div class="finance-detail"><small>أتعاب خدمة المتابعة</small><b>${moneyExact(best.serviceFee)}</b></div>`:''}
+      ${f99OwnerBankFeeContext() && best.serviceFee>0?`<div class="finance-detail"><small>أتعاب خدمة المتابعة</small><b>${moneyExact(best.serviceFee)}</b></div>`:''}
 
       <div class="finance-detail"><small>صافي التمويل بعد الرسوم وقبل السداد</small><b>${money(best.netBeforeDebt)}</b></div>
       <div class="finance-detail debt"><small>مبلغ السداد المبكر للمديونية</small><b>${money(earlySettlement)}</b></div>
@@ -24646,10 +24652,9 @@ document.addEventListener('click',e=>{if(e.target.closest('#f31-desk .f31-nav'))
    const bankPolicy=official?getFINOAdminConfig()?.banks?.[official.id]||{}:{};
    const commodityEnabled=!!official&&!!commodityFeeEnabledForBank(official.id);
    const commodityRate=commodityEnabled?Math.min(5,Math.max(0,Number(bankPolicy.commodityFeePercent??1)))/100:0;
-   // Both centrally configured additional bank fees and service fees are deducted before displaying cash.
-   // In V34 serviceFee was read but never deducted, potentially overstating the customer's cash.
+   // Preserve additional bank charges; only the owner uses the bank-setting service fee.
    const additionalFee=(bankPolicy.additionalFeeEnabled?Number(bankPolicy.additionalFeeAmount)||0:0);
-   const serviceFee=(bankPolicy.serviceFeeEnabled?Number(bankPolicy.serviceFeeAmount)||0:0);
+   const serviceFee=(f99OwnerBankFeeContext() && bankPolicy.serviceFeeEnabled?Number(bankPolicy.serviceFeeAmount)||0:0);
    if(!Number.isFinite(additionalFee)||additionalFee<0||!Number.isFinite(serviceFee)||serviceFee<0)
      throw Error('إعداد رسوم الخدمة البنكية غير صالح؛ راجع إعدادات المالك.');
    const fixedFees=additionalFee+serviceFee;
