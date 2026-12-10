@@ -10759,6 +10759,14 @@ function f99ScheduleBronzeCompletion(i){
   setTimeout(async()=>{
     const b=Array.from(document.querySelectorAll('#finoBotChat button[data-f99-bronze-complete]')).reverse().find(n=>n.dataset.f99BronzeComplete===String(i)&&!f99BronzeCompletionContexts.has(n));
     if(!b||!f99CurrentBronzeCompletion(b,c))return;
+    const grid=b.closest('.f99-current-grid');
+    if(grid&&!grid.nextElementSibling?.classList.contains('portal-actions-label')){
+      // On a follow-up question move, never duplicate, this result's original sharing controls.
+      for(const old of Array.from(document.querySelectorAll('#finoBotChat .f99-current-grid [data-f99-bronze-complete]')).reverse()){
+        const prev=f99BronzeCompletionContexts.get(old),label=old.closest('.f99-current-grid')?.nextElementSibling,shares=label?.nextElementSibling;
+        if(prev?.token===c.token&&prev.row===c.row&&prev.i===c.i&&prev.packageKey===c.packageKey&&label?.classList.contains('portal-actions-label')&&shares?.classList.contains('portal-result-actions')){grid.after(label,shares);break;}
+      }
+    }
     f99BronzeCompletionContexts.set(b,c);
     try{const s=await window.F99V42SyncOffer?.(),v=await f99BronzeCompletionState(s,c.packageKey);if(f99CurrentBronzeCompletion(b,c))f99PaintBronzeCompletion(b,v);}catch(_){/* keep unavailable */}
   },0);
@@ -10782,6 +10790,8 @@ function f99OrderBronzeReview(html){
   const card=t.content.firstElementChild,questions=card?.querySelector('.portal-chat-actions .f24-questions');
   const shares=card?.querySelector(':scope > .portal-result-actions'),label=shares?.previousElementSibling;
   if(!questions||!shares||!label?.classList.contains('portal-actions-label'))return html;
+  // The current package already emits its native questions in display order on every render.
+  if(questions.classList.contains('f99-current-grid')){questions.after(label,shares);return t.innerHTML;}
   const first=document.createDocumentFragment(),nodes=Array.from(questions.children);
   for(const handler of ["F99V37BeginAdjust('installment')","F99V37BeginAdjust('principal')","F99V37BeginAdjust('cash')",'F99V38NextBank()','F99V37Reset()']){
     const option=nodes.find(node=>node.getAttribute('onclick')===handler);if(option)first.append(option);
@@ -32610,7 +32620,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 <script id="f99calc-local-build-gate">window.F99CalcCommitBuildEnabled=true; /* LOCAL CANDIDATE ROUTING ONLY; never server authorization. */</script>
 <script src="./extensions/fino99_maintenance_print.js?v=od-894a469311b5faf2"></script>
 <script src="./extensions/fino99_calc_commit.588fb4a898023b98.js"></script>
-<script src="./extensions/fino99_identity22.f13e19f8c5993d03.js"></script>
+<script src="./extensions/fino99_identity22.03ec7ee33f9abf04.js"></script>
 <script src="./extensions/fino99_owner_smart_receipt.a0325f49999cc336.js"></script>
 <script src="./extensions/fino99_package_options22.js?v=20261117r34a"></script>
 <!-- r38: owner desk, appointments board, contracts & payments, client contract gate (additive). -->
@@ -33391,6 +33401,14 @@ w.F99R104={personalSource,personalPlans,version:'R106',start,submit,answer,notic
 #specialistBotPage.f99-smart-personal .f24-ask{font-size:15px;line-height:1.7;color:#102c49;margin:0 0 8px}
 #specialistBotPage.f99-smart-personal .f24-questions,#specialistBotPage.f99-smart-personal .f24-yes-no{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
 #specialistBotPage.f99-smart-personal .f25-menu button,#specialistBotPage.f99-smart-personal .f82-end-actions button{min-height:44px;padding:8px 10px!important;border:1px solid #bfcede!important;border-radius:13px!important;background:white!important;color:#082746!important;font-size:14px!important;line-height:1.5!important;font-weight:750!important;margin:0!important;width:100%}
+#finoBotChat .f25-menu .f24-questions.f99-current-grid{display:grid!important;direction:rtl;grid-template-columns:repeat(2,minmax(0,1fr))}
+#finoBotChat .f25-menu .f99-current-grid>button,#finoBotChat .f25-menu:has(>.f99-current-grid)>.f25-end>button{min-width:0}
+#finoBotChat .f25-menu .f99-current-grid>[data-f99-bronze-complete]:not([hidden]){width:100%;min-height:48px;background:#14644e!important;border:1px solid #10533f!important;color:#fff!important;font-weight:800!important}
+#finoBotChat .f25-menu .f99-current-grid>[data-f99-bronze-complete]:focus-visible{outline:3px solid #bc943e;outline-offset:2px}
+#finoBotChat .f25-menu:has(>.f99-current-grid)>.portal-result-actions{width:100%}
+#finoBotChat .f25-menu .f99-current-grid>details,#finoBotChat .f25-menu .f99-current-grid>[data-f99-bronze-complete]{grid-column:1/-1}
+#finoBotChat .f25-menu .f99-current-grid>button[onclick^="F99V41Ask('installment',"]{grid-column:2}
+#finoBotChat .f25-menu .f99-current-grid>button[onclick="F99V37BeginAdjust('installment')"]{grid-column:1}
 #specialistBotPage.f99-smart-personal .f25-end{margin-top:10px}
 #specialistBotPage.f99-smart-personal .f82-end-actions{padding:12px;border:1px solid #d7e1ec;border-radius:15px;background:#fff;line-height:1.7;font-size:14px}
 #specialistBotPage.f99-smart-personal .f82-last-card{background:#fff2f2;border-color:#ebc1c1;color:#ac2929}
