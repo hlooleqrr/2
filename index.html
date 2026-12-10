@@ -10784,12 +10784,28 @@ async function f99OpenBronzeCompletion(b){
     }
   }catch(_){state='off';}finally{if(f99CurrentBronzeCompletion(b,c))f99PaintBronzeCompletion(b,state);}
 }
-function f99OrderBronzeReview(html){
+// The picked-bank detail only: move existing formatted values, never recalculate them.
+function f99StyleSelectedBankDetail(card,row){
+  const head=card?.querySelector(':scope > .portal-result-head'),hero=card?.querySelector(':scope > .portal-cash-hero'),lines=card?.querySelector(':scope > .portal-detail-lines');
+  if(!row||!head||!hero||!lines)return;
+  const fields=Array.from(lines.children),field=label=>fields.find(n=>n.firstElementChild?.textContent===label);
+  const amount=field('أصل التمويل قبل الخصومات'),payment=field('القسط الشهري'),term=field('مدة التمويل');
+  if(!amount||!payment||!term)return;
+  head.classList.add('f99-offer-head');hero.classList.add('f99-offer-cash');lines.classList.add('f99-offer-lines');
+  const bank=bankData(String(row.key||'').toUpperCase())||BANKS.find(b=>b.name===row.name||b.short===row.name);
+  if(bank?.logo){const img=document.createElement('img');img.src=bank.logo;img.className='f99-offer-brand';img.alt='';img.width=68;img.height=44;head.prepend(img);}
+  hero.querySelector('small').textContent='صافي الكاش المتوقع بعد سداد المديونية والرسوم';
+  amount.firstElementChild.textContent='مبلغ التمويل قبل سداد مديونيتك والرسوم';
+  const metrics=document.createElement('div');metrics.className='f99-offer-metrics';metrics.append(payment,term);hero.after(metrics);
+  lines.prepend(amount);
+}
+function f99OrderBronzeReview(html,row){
   if(!f99BronzeReviewAccess())return html;
   const t=document.createElement('template');t.innerHTML=html;
   const card=t.content.firstElementChild,questions=card?.querySelector('.portal-chat-actions .f24-questions');
+  if(window.F99V32MainAccess?.()?.packageKey==='pkg-e5ae5ee6-47b0-4ad8-bc25-f6b51408d5e8')f99StyleSelectedBankDetail(card,row);
   const shares=card?.querySelector(':scope > .portal-result-actions'),label=shares?.previousElementSibling;
-  if(!questions||!shares||!label?.classList.contains('portal-actions-label'))return html;
+  if(!questions||!shares||!label?.classList.contains('portal-actions-label'))return card?.querySelector(':scope > .f99-offer-head')?t.innerHTML:html;
   // The current package already emits its native questions in display order on every render.
   if(questions.classList.contains('f99-current-grid')){questions.after(label,shares);return t.innerHTML;}
   const first=document.createDocumentFragment(),nodes=Array.from(questions.children);
@@ -10850,7 +10866,7 @@ function showFINOPortalRank(index){
     </div>
     <div class="f85-finish">${window.F99V86UsageText?.()||''}<button type="button" class="portal-option" onclick="F99V82FinishReview()">انتهيت من مراجعة هذه الحسبة — وش الخيارات بعدها؟</button></div>
   </div>`;
-  portalAssistant(f99OrderBronzeReview(detailHtml));
+  portalAssistant(f99OrderBronzeReview(detailHtml,r));
 
   void window.F99BuyoutReview107?.detailShown(index,r);
   if(activeAccess?.record?.central){
@@ -33473,6 +33489,25 @@ w.F99R104={personalSource,personalPlans,version:'R106',start,submit,answer,notic
 #specialistBotPage.f99-smart-personal .live-footer .f99-smart-web{grid-column:1;grid-row:1;justify-self:start}
 #specialistBotPage.f99-smart-personal .live-footer .contact-mini{grid-column:2;grid-row:1;justify-self:end}
 #specialistBotPage.f99-smart-personal .live-footer .footer-date{grid-column:1/-1;grid-row:2;width:100%;max-width:100%;justify-content:center;flex-wrap:wrap;overflow-wrap:anywhere;white-space:normal}
+/* Current storefront buyout: scoped to the financial face of the selected-bank result only. */
+#finoBotChat .portal-result>.f99-offer-head{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto;align-items:center;justify-items:start;column-gap:10px;row-gap:0;direction:rtl;margin:0 0 9px;padding:0;background:transparent;border:0;text-align:start}
+#finoBotChat .portal-result>.f99-offer-head:has(>.f99-offer-brand){grid-template-columns:68px minmax(0,1fr)}
+#finoBotChat .portal-result>.f99-offer-head>.f99-offer-brand{grid-column:1;grid-row:1/3;align-self:center;display:block;width:68px;height:44px;max-width:100%;object-fit:contain;object-position:center;border:0;border-radius:0;background:#fff}
+#finoBotChat .portal-result>.f99-offer-head>span{grid-row:1;grid-column:-2/-1;align-self:end;font-size:11px!important;line-height:1.45!important;font-weight:700;color:#5a696a;background:none;border:0;padding:0}
+#finoBotChat .portal-result>.f99-offer-head>b{grid-row:2;grid-column:-2/-1;align-self:start;color:#122f37;font-size:18px!important;line-height:1.5!important;font-weight:850;overflow-wrap:anywhere}
+#finoBotChat .portal-result>.f99-offer-cash{display:block;box-sizing:border-box;background:linear-gradient(115deg,#12483f,#08644f);color:#fff;border:0;border-radius:14px;text-align:start;padding:12px 15px 14px;margin:0 0 7px;direction:rtl}
+#finoBotChat .portal-result>.f99-offer-cash small{display:block;margin:0;color:#e5f4ea;font-size:12px!important;font-weight:700;line-height:1.65!important}
+#finoBotChat .portal-result>.f99-offer-cash b{display:block;width:fit-content;max-width:100%;color:#fff;font-size:clamp(25px,7.4vw,34px)!important;font-weight:850;line-height:1.4!important;margin:2px 0 0;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#finoBotChat .portal-result>.f99-offer-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:0;padding:8px 2px;background:#edf5f2;border-radius:11px;direction:rtl}
+#finoBotChat .f99-offer-metrics>.portal-detail-line{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:1px;min-width:0;padding:0 11px;border:0;border-radius:0;background:none}
+#finoBotChat .f99-offer-metrics>.portal-detail-line+.portal-detail-line{border-inline-start:1px solid #c9ded6}
+#finoBotChat .f99-offer-metrics>.portal-detail-line span{font-size:11px!important;line-height:1.6!important;color:#465b58;font-weight:700}
+#finoBotChat .f99-offer-metrics>.portal-detail-line b{color:#153f35;font-size:clamp(15px,4.4vw,20px)!important;line-height:1.55!important;font-weight:800;max-width:100%;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+#finoBotChat .portal-result>.f99-offer-lines{display:grid;grid-template-columns:minmax(0,1fr);gap:0;margin:7px 0 5px;direction:rtl}
+#finoBotChat .f99-offer-lines>.portal-detail-line{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:9px;padding:6px 1px;margin:0;border:0;border-radius:0;background:none}
+#finoBotChat .f99-offer-lines>.portal-detail-line+.portal-detail-line{border-top:1px solid #e7edeb}
+#finoBotChat .f99-offer-lines>.portal-detail-line span{font-size:12px!important;font-weight:650;line-height:1.6!important;color:#485b61;overflow-wrap:anywhere}
+#finoBotChat .f99-offer-lines>.portal-detail-line b{font-size:13px!important;font-weight:800;line-height:1.6!important;color:#17383d;text-align:left;font-variant-numeric:tabular-nums}
 /* FINO99 DESIGN 1402 mortgage */
 /* FINO99 1402 mortgage: native client DOM only. No canvas, body font, data or wait changes. */
 .re42-ov.re42-bot[data-f99-wait-copy="mortgage"],.re42-ov.re42-native-card{--f14-navy:#082746;--f14-ink:#102c49;--f14-gold:#c9962d;--f14-line:#d7e1ec;color:#102c49}
