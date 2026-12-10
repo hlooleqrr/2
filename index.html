@@ -10726,6 +10726,69 @@ function renderFINOPortalRankings(out){
       </button>`).join('')}</div>
   </div>`;
 }
+// Reorder existing controls only in the paid Bronze buyout detail. Do not alter handlers or entitlement gates.
+function f99BronzeReviewAccess(){
+  const a=window.F99V32MainAccess?.();
+  return finoPortal.mode==='buyout'&&a?.central===true&&a.owner===false&&a.packageKey==='fino99-bronze-buyout-20261107';
+}
+// A presentation-only adapter for the original entry-bound approval and selected-bank offer.
+// No pricing, offer construction, data writes, or fallback to another package.
+const f99BronzeCompletionContexts=new WeakMap();
+function f99CurrentBronzeCompletion(b,c){
+  return !!c&&c.token&&b.isConnected&&f99BronzeReviewAccess()&&finoPortal.step==='buyout_result'&&
+    window.F99S12Runtime?.entry?.()?.entryToken===c.token&&Number(selectedResultIndex)===c.i&&latestResults?.[c.i]===c.row;
+}
+async function f99BronzeCompletionState(s){
+  if(!s||s.package_key!=='fino99-bronze-buyout-20261107')return 'off';
+  if(s.base_configured===false&&s.has_first_calculation===true){
+    const catalog=await window.finoRpc('f99v25_public_completion_offers',{},12000);
+    const offers=catalog?.data?.data?.packages;
+    return catalog?.ok===true&&catalog.data?.ok===true&&offers&&!Object.hasOwn(offers,'fino99-bronze-buyout-20261107')?'unconfigured':'off';
+  }
+  return s.base_configured===true&&s.enabled===true&&s.allowed_by_code===true&&s.has_whatsapp===true&&s.has_first_calculation===true?'on':'off';
+}
+function f99PaintBronzeCompletion(b,state){
+  if(b.dataset.quotaClosed==='1')return;
+  b.hidden=state==='off';b.disabled=state==='off';
+  if(state==='unconfigured')b.title='لا يوجد عرض إنجاز معتمد لهذه الباقة حاليًا.';else b.removeAttribute('title');
+}
+function f99ScheduleBronzeCompletion(i){
+  const token=window.F99S12Runtime?.entry?.()?.entryToken, row=latestResults?.[i];if(!token||!row)return;
+  const c={token,row,i:Number(i)};
+  setTimeout(async()=>{
+    const b=Array.from(document.querySelectorAll('#finoBotChat button[data-f99-bronze-complete]')).reverse().find(n=>n.dataset.f99BronzeComplete===String(i)&&!f99BronzeCompletionContexts.has(n));
+    if(!b||!f99CurrentBronzeCompletion(b,c))return;
+    f99BronzeCompletionContexts.set(b,c);
+    try{const s=await window.F99V42SyncOffer?.(),v=await f99BronzeCompletionState(s);if(f99CurrentBronzeCompletion(b,c))f99PaintBronzeCompletion(b,v);}catch(_){/* keep unavailable */}
+  },0);
+}
+async function f99OpenBronzeCompletion(b){
+  const c=f99BronzeCompletionContexts.get(b);if(!f99CurrentBronzeCompletion(b,c)||b.disabled||b.hidden)return;
+  b.disabled=true;let state='off';
+  try{
+    const s=await window.F99V42SyncOffer?.();state=await f99BronzeCompletionState(s);
+    if(state==='off'||!f99CurrentBronzeCompletion(b,c)||b.dataset.quotaClosed==='1')return;
+    const ok=state==='on'&&await window.F99Followup22?.openCard(c.i);
+    if(ok!==true&&f99CurrentBronzeCompletion(b,c)){
+      let n=b.parentElement.querySelector('[data-bronze-offer-note]');if(!n){n=document.createElement('p');n.dataset.bronzeOfferNote='1';n.setAttribute('role','status');b.after(n);}
+      n.textContent=state==='unconfigured'?'لا يوجد عرض إنجاز معتمد لهذه الباقة حاليًا. لم يُرسل أي طلب.':(window.F99T?.('followup22.unavailable',{},'لا يتوفر عرض متابعة معتمد الآن.')||'لا يتوفر عرض متابعة معتمد الآن.');
+    }
+  }catch(_){state='off';}finally{if(f99CurrentBronzeCompletion(b,c))f99PaintBronzeCompletion(b,state);}
+}
+function f99OrderBronzeReview(html){
+  if(!f99BronzeReviewAccess())return html;
+  const t=document.createElement('template');t.innerHTML=html;
+  const card=t.content.firstElementChild,questions=card?.querySelector('.portal-chat-actions .f24-questions');
+  const shares=card?.querySelector(':scope > .portal-result-actions'),label=shares?.previousElementSibling;
+  if(!questions||!shares||!label?.classList.contains('portal-actions-label'))return html;
+  const first=document.createDocumentFragment(),nodes=Array.from(questions.children);
+  for(const handler of ["F99V37BeginAdjust('installment')","F99V37BeginAdjust('principal')","F99V37BeginAdjust('cash')",'F99V38NextBank()','F99V37Reset()']){
+    const option=nodes.find(node=>node.getAttribute('onclick')===handler);if(option)first.append(option);
+  }
+  const extra=nodes.find(node=>node.matches('details[data-r25-more]'));if(extra){extra.style.gridColumn='1 / -1';first.append(extra);}
+  questions.prepend(first);card.append(label,shares);
+  return t.innerHTML;
+}
 function showFINOPortalRank(index){
   const r=(latestResults||[])[index];
   if(!r)return;
@@ -10733,7 +10796,7 @@ function showFINOPortalRank(index){
   selectedResultIndex=index;
   window.F99V38OnRank?.(index);
   portalUser(r.name);
-  portalAssistant(`<div class="portal-result">
+  const detailHtml=`<div class="portal-result">
     <div class="portal-result-head"><b>${portalEsc(r.name)}</b><span>تفاصيل العرض</span></div>
     ${window.F99BuyoutReview107?.notice(r)||''}${window.F99BuyoutReview107?.status(r)||''}
 
@@ -10775,7 +10838,8 @@ function showFINOPortalRank(index){
       ${window.F99V38BotStepsHtml?.(index)||window.F99V37BotControlsHtml?.(index)||''}
     </div>
     <div class="f85-finish">${window.F99V86UsageText?.()||''}<button type="button" class="portal-option" onclick="F99V82FinishReview()">انتهيت من مراجعة هذه الحسبة — وش الخيارات بعدها؟</button></div>
-  </div>`);
+  </div>`;
+  portalAssistant(f99OrderBronzeReview(detailHtml));
 
   void window.F99BuyoutReview107?.detailShown(index,r);
   if(activeAccess?.record?.central){
@@ -32545,7 +32609,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 <script id="f99calc-local-build-gate">window.F99CalcCommitBuildEnabled=true; /* LOCAL CANDIDATE ROUTING ONLY; never server authorization. */</script>
 <script src="./extensions/fino99_maintenance_print.js?v=od-894a469311b5faf2"></script>
 <script src="./extensions/fino99_calc_commit.588fb4a898023b98.js"></script>
-<script src="./extensions/fino99_identity22.e8410d9bc8154460.js"></script>
+<script src="./extensions/fino99_identity22.f13e19f8c5993d03.js"></script>
 <script src="./extensions/fino99_owner_smart_receipt.a0325f49999cc336.js"></script>
 <script src="./extensions/fino99_package_options22.js?v=20261117r34a"></script>
 <!-- r38: owner desk, appointments board, contracts & payments, client contract gate (additive). -->
