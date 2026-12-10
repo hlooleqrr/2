@@ -10726,24 +10726,25 @@ function renderFINOPortalRankings(out){
       </button>`).join('')}</div>
   </div>`;
 }
-// Reorder existing controls only in the paid Bronze buyout detail. Do not alter handlers or entitlement gates.
+// Reorder existing controls only in the paid Bronze and exact immediate buyout detail. Do not alter handlers.
 function f99BronzeReviewAccess(){
   const a=window.F99V32MainAccess?.();
-  return finoPortal.mode==='buyout'&&a?.central===true&&a.owner===false&&a.packageKey==='fino99-bronze-buyout-20261107';
+  return finoPortal.mode==='buyout'&&a?.central===true&&a.owner===false&&(a.packageKey==='fino99-bronze-buyout-20261107'||
+    (a.packageKey==='pkg-e5ae5ee6-47b0-4ad8-bc25-f6b51408d5e8'&&Array.isArray(a.allowedServices)&&a.allowedServices.includes('bot_buyout')));
 }
 // A presentation-only adapter for the original entry-bound approval and selected-bank offer.
 // No pricing, offer construction, data writes, or fallback to another package.
 const f99BronzeCompletionContexts=new WeakMap();
 function f99CurrentBronzeCompletion(b,c){
   return !!c&&c.token&&b.isConnected&&f99BronzeReviewAccess()&&finoPortal.step==='buyout_result'&&
-    window.F99S12Runtime?.entry?.()?.entryToken===c.token&&Number(selectedResultIndex)===c.i&&latestResults?.[c.i]===c.row;
+    window.F99V32MainAccess?.()?.packageKey===c.packageKey&&window.F99S12Runtime?.entry?.()?.entryToken===c.token&&Number(selectedResultIndex)===c.i&&latestResults?.[c.i]===c.row;
 }
-async function f99BronzeCompletionState(s){
-  if(!s||s.package_key!=='fino99-bronze-buyout-20261107')return 'off';
+async function f99BronzeCompletionState(s,packageKey='fino99-bronze-buyout-20261107'){
+  if(!['fino99-bronze-buyout-20261107','pkg-e5ae5ee6-47b0-4ad8-bc25-f6b51408d5e8'].includes(packageKey)||!s||s.package_key!==packageKey)return 'off';
   if(s.base_configured===false&&s.has_first_calculation===true){
     const catalog=await window.finoRpc('f99v25_public_completion_offers',{},12000);
     const offers=catalog?.data?.data?.packages;
-    return catalog?.ok===true&&catalog.data?.ok===true&&offers&&!Object.hasOwn(offers,'fino99-bronze-buyout-20261107')?'unconfigured':'off';
+    return catalog?.ok===true&&catalog.data?.ok===true&&offers&&!Object.hasOwn(offers,packageKey)?'unconfigured':'off';
   }
   return s.base_configured===true&&s.enabled===true&&s.allowed_by_code===true&&s.has_whatsapp===true&&s.has_first_calculation===true?'on':'off';
 }
@@ -10754,19 +10755,19 @@ function f99PaintBronzeCompletion(b,state){
 }
 function f99ScheduleBronzeCompletion(i){
   const token=window.F99S12Runtime?.entry?.()?.entryToken, row=latestResults?.[i];if(!token||!row)return;
-  const c={token,row,i:Number(i)};
+  const c={token,row,i:Number(i),packageKey:window.F99V32MainAccess?.()?.packageKey};
   setTimeout(async()=>{
     const b=Array.from(document.querySelectorAll('#finoBotChat button[data-f99-bronze-complete]')).reverse().find(n=>n.dataset.f99BronzeComplete===String(i)&&!f99BronzeCompletionContexts.has(n));
     if(!b||!f99CurrentBronzeCompletion(b,c))return;
     f99BronzeCompletionContexts.set(b,c);
-    try{const s=await window.F99V42SyncOffer?.(),v=await f99BronzeCompletionState(s);if(f99CurrentBronzeCompletion(b,c))f99PaintBronzeCompletion(b,v);}catch(_){/* keep unavailable */}
+    try{const s=await window.F99V42SyncOffer?.(),v=await f99BronzeCompletionState(s,c.packageKey);if(f99CurrentBronzeCompletion(b,c))f99PaintBronzeCompletion(b,v);}catch(_){/* keep unavailable */}
   },0);
 }
 async function f99OpenBronzeCompletion(b){
   const c=f99BronzeCompletionContexts.get(b);if(!f99CurrentBronzeCompletion(b,c)||b.disabled||b.hidden)return;
   b.disabled=true;let state='off';
   try{
-    const s=await window.F99V42SyncOffer?.();state=await f99BronzeCompletionState(s);
+    const s=await window.F99V42SyncOffer?.();state=await f99BronzeCompletionState(s,c.packageKey);
     if(state==='off'||!f99CurrentBronzeCompletion(b,c)||b.dataset.quotaClosed==='1')return;
     const ok=state==='on'&&await window.F99Followup22?.openCard(c.i);
     if(ok!==true&&f99CurrentBronzeCompletion(b,c)){
