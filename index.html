@@ -10715,6 +10715,22 @@ async function runFINOPortalBuyout(){
   }finally{if(!f99WaitDone0736)f99Wait0736.fail();}
 }
 function renderFINOPortalRankings(out){
+  if(f99BronzeReviewAccess()&&window.F99V32MainAccess?.()?.packageKey==='pkg-e5ae5ee6-47b0-4ad8-bc25-f6b51408d5e8'){
+    const ranks=['الأول','الثاني','الثالث','الرابع','الخامس','السادس','السابع','الثامن','التاسع','العاشر','الحادي عشر','الثاني عشر'];
+    return `<div class="portal-result f99-rank-offers" dir="rtl">${window.F99BuyoutReview107?.status(out)||''}
+      <div class="f99-ro-intro"><h3>عروض التمويل المناسبة لك</h3><span class="f99-ro-count">عدد العروض: <bdi>${out.length}</bdi></span></div>
+      <p class="f99-ro-help">قارن بين جهات التمويل واختر العرض اللي يناسبك</p>
+      <div class="portal-rank-list">${out.map((r,i)=>{
+        const bank=bankData(String(r.key||'').toUpperCase())||BANKS.find(b=>b.name===r.name||b.short===r.name);
+        return `<button type="button" class="portal-rank f99-ro-card" onclick="F99BuyoutReview107.armDetails(event,${i});showFINOPortalRank(${i})">
+          <span class="f99-ro-brand">${bank?.logo?`<span class="f99-ro-logo"><img width="54" height="34" src="${portalEsc(bank.logo)}" alt=""></span>`:''}<span class="f99-ro-id"><span class="f99-ro-order">المرشح ${ranks[i]||String(i+1)}</span><span class="f99-ro-name">${portalEsc(r.name)}</span></span></span>
+          <span class="f99-ro-cash"><span>كم يصفّي لك كاش؟</span><bdi>${money(r.cashAfterDebt)}</bdi></span>
+          <span class="f99-ro-pair"><span><span>قسطك الشهري</span><bdi>${money(r.installment)}</bdi></span><span><span>هامش الربح</span><bdi>${fmt(r.rate)}%</bdi></span></span>
+          ${window.F99BuyoutReview107?.notice(r)||''}<span class="f99-ro-cta">شاهد تفاصيل التمويل<span aria-hidden="true">←</span></span>
+        </button>`;}).join('')}</div>
+      <p class="f99-ro-foot">العروض تقديرية وتخضع لشروط جهات التمويل</p>
+    </div>`;
+  }
   return `<div class="portal-result">${window.F99BuyoutReview107?.status(out)||''}
     <div class="portal-result-head"><b>اختر إحدى جهات التمويل المرشحة</b><span>${out.length} عروض متاحة</span></div>
     <div class="portal-rank-title">اضغط على أي بنك لفتح تفاصيل عرضه</div>
@@ -33492,6 +33508,32 @@ w.F99R104={personalSource,personalPlans,version:'R106',start,submit,answer,notic
 #specialistBotPage.f99-smart-personal .live-footer .f99-smart-web{grid-column:1;grid-row:1;justify-self:start}
 #specialistBotPage.f99-smart-personal .live-footer .contact-mini{grid-column:2;grid-row:1;justify-self:end}
 #specialistBotPage.f99-smart-personal .live-footer .footer-date{grid-column:1/-1;grid-row:2;width:100%;max-width:100%;justify-content:center;flex-wrap:wrap;overflow-wrap:anywhere;white-space:normal}
+/* Selected storefront package only: presentation of the pre-selection offer list. */
+#finoBotChat .f99-rank-offers{min-width:0;text-align:start}
+#finoBotChat .f99-rank-offers .f99-ro-intro{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:5px 8px}
+#finoBotChat .f99-ro-intro h3{margin:0;color:#102f4c;font:800 clamp(17px,4.6vw,21px)/1.55 Cairo,system-ui,sans-serif}
+#finoBotChat .f99-rank-offers .f99-ro-count{display:inline-flex;gap:4px;align-items:center;border-radius:20px;background:#edf2f5;color:#28445a;padding:2px 9px;font-size:11px;font-weight:750;white-space:nowrap;line-height:1.7}
+#finoBotChat .f99-rank-offers .f99-ro-help,#finoBotChat .f99-rank-offers .f99-ro-foot{margin:3px 0 0;font-size:12px;line-height:1.65;color:#4d6170;font-weight:600}
+#finoBotChat .f99-rank-offers .portal-rank-list{display:grid;grid-template-columns:minmax(0,1fr);gap:9px;margin:11px 0 0}
+#finoBotChat .f99-rank-offers .portal-rank.f99-ro-card{--ro-ink:#102f4c;--ro-soft:#4c6170;--ro-value:#102f4c;--ro-line:#e1e8ec;box-sizing:border-box;width:100%;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding:12px 14px!important;margin:0;border:1px solid #d6e1e7;border-radius:14px;background:#fff;color:var(--ro-ink);font-family:inherit;line-height:1.45;text-align:start;direction:rtl;cursor:pointer;touch-action:manipulation}
+#finoBotChat .f99-rank-offers .portal-rank.f99-ro-card:first-child{--ro-ink:#fff;--ro-soft:#fff;--ro-value:#eacb87;--ro-line:rgba(255,255,255,.22);background:#102f4c;border-color:#102f4c}
+#finoBotChat .f99-rank-offers .f99-ro-card:focus-visible{outline:3px solid #997229;outline-offset:2px}
+#finoBotChat .f99-rank-offers .f99-ro-brand{display:flex;align-items:center;gap:9px;min-width:0}
+#finoBotChat .f99-rank-offers .f99-ro-logo{display:grid;place-items:center;flex:0 0 58px;height:39px;box-sizing:border-box;padding:3px 4px;background:#fff;border-radius:7px}
+#finoBotChat .f99-rank-offers .f99-ro-logo img{width:100%;height:100%;min-width:0;max-height:33px;object-fit:contain;display:block}
+#finoBotChat .f99-rank-offers .f99-ro-id{display:grid;min-width:0}
+#finoBotChat .f99-rank-offers .f99-ro-order{font-size:11px;font-weight:650;color:var(--ro-soft)}
+#finoBotChat .f99-rank-offers .f99-ro-name{font-size:clamp(15px,4.2vw,19px);font-weight:850;color:var(--ro-ink);overflow-wrap:anywhere}
+#finoBotChat .f99-rank-offers .f99-ro-cash{display:grid;gap:0}
+#finoBotChat .f99-rank-offers .f99-ro-cash>span,#finoBotChat .f99-rank-offers .f99-ro-pair>span>span{font-size:12px;line-height:1.5;font-weight:650;color:var(--ro-soft)}
+#finoBotChat .f99-rank-offers .f99-ro-cash>bdi{justify-self:start;max-width:100%;font-size:clamp(23px,6.6vw,31px);font-weight:850;line-height:1.38;color:var(--ro-value);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#finoBotChat .f99-rank-offers .f99-ro-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:10px}
+#finoBotChat .f99-rank-offers .f99-ro-pair>span{display:grid;min-width:0}
+#finoBotChat .f99-rank-offers .f99-ro-pair>span+span{border-inline-start:1px solid var(--ro-line);padding-inline-start:12px}
+#finoBotChat .f99-rank-offers .f99-ro-pair bdi{justify-self:start;max-width:100%;font-size:15px;font-weight:800;color:var(--ro-ink);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#finoBotChat .f99-rank-offers .f99-ro-cta{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:7px;border-top:1px solid var(--ro-line);color:var(--ro-value);font-size:13px;font-weight:800}
+#finoBotChat .f99-rank-offers .f99-ro-cta>span{font-family:system-ui,sans-serif;line-height:1}
+#finoBotChat .f99-rank-offers .f99-ro-foot{margin-top:8px;text-align:center;font-size:11px}
 /* Current storefront buyout: scoped to the financial face of the selected-bank result only. */
 #finoBotChat .portal-result>.f99-offer-head{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto;align-items:center;justify-items:start;column-gap:10px;row-gap:0;direction:rtl;margin:0 0 9px;padding:0;background:transparent;border:0;text-align:start}
 #finoBotChat .portal-result>.f99-offer-head:has(>.f99-offer-brand){grid-template-columns:68px minmax(0,1fr)}
