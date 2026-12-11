@@ -6708,7 +6708,7 @@ body:has(#page1.active)>.app>.ambient { display:none !important; }
 <script src="./extensions/bank_followup17.js?v=20261117r24"></script>
 <script src="./extensions/bank_followup17_bootstrap.js?v=20261117r34a"></script>
 <script src="./extensions/fino99_session_security.def87c9276daa182.js"></script>
-<script src="./extensions/fino99_performance.js?v=entry-ccbccdd6ff6a0289"></script>
+<script src="./extensions/fino99_performance.js?v=rates-f30535489bea44f0"></script>
 <script src="./extensions/fino99_source_gate107.js?v=r107-b627f2244a6a74d2"></script>
 <script src="./extensions/fino99_review107_calendar.js?v=r107-a334dc17f0492fe6"></script>
 <script src="./extensions/fino99_review107.js?v=review90-cedd356369077ace"></script>
@@ -24390,7 +24390,7 @@ return {reduceFinance,impact};
 <script id="f99v32-live-controls">
 (()=>{'use strict';
 const Q=x=>document.getElementById(x),s=x=>String(x??''),N=x=>Number(x||0),amt=x=>N(x).toLocaleString('ar-SA',{maximumFractionDigits:0,minimumFractionDigits:0});
-let options={version:0,products:{}},liveAt=0,lastRef='',loading=null,desiredInstallment=null,desiredCash=null,desiredPrincipal=null,lastBuyout=null,items=[],simulated=false,busy=false;
+let options={version:0,products:{}},liveAt=0,lastRef='',desiredInstallment=null,desiredCash=null,desiredPrincipal=null,lastBuyout=null,items=[],simulated=false,busy=false;
 const access=()=>window.F99V32MainAccess?.()||{owner:false,central:false,packageKey:''};
 const current=()=>options.products?.[access().packageKey]||{};
 const can=key=>access().owner||((access().central)&&current()[key]!==false);
@@ -24407,11 +24407,36 @@ window.F99V32SmartRate=(bank,salary,type)=>{
  const r=window.F99V32GetBankRate?.(bank,salary,type);return Number.isFinite(r)?r:null;
 };
 function sourceKey(){return access().packageKey||''}
+const rateFlights=new Map();let rateScope=null,assetSnapshot=null;
+function currentRateScope(key){return rateScope && rateScope.key===key && f99QuotaIsCurrent(rateScope.ctx);}
 async function refresh(force=false){
- if(loading)return loading;
+ const key=sourceKey(),a=access(),target=a.central===true && !a.owner && key==='pkg-e5ae5ee6-47b0-4ad8-bc25-f6b51408d5e8';
+ if(!currentRateScope(key)){rateScope={key,ctx:f99QuotaCapture()};rateFlights.clear();assetSnapshot=null;liveAt=0;}
+ const scope=rateScope,lane=target&&force?'calculation':'background';
+ if(!force&&rateFlights.has('calculation'))return rateFlights.get('calculation');
+ if(rateFlights.has(lane))return rateFlights.get(lane);
  if(!force&&Date.now()-liveAt<1500)return true;
- loading=(async()=>{const key=sourceKey();const r=await window.finoRpc('f99v32_live_snapshot',{p_package_key:key},12000);
- if(!r?.ok||r?.data?.ok!==true||!r.data.finance?.banks)throw Error('تعذر الوصول للنسب المباشرة في المركزية. لا يمكن اعتماد حسبة من بيانات قديمة.');
+ const previous=assetSnapshot,tag=previous?.tag||'',ticket={};
+ if(target&&force)scope.foreground=ticket;
+ const foregroundAtStart=scope.foreground;
+ const work=(async()=>{const args=target?{p_package_key:key,p_logo_tag:tag,p_rate_lane:lane}:{p_package_key:key};
+ const r=await window.finoRpc('f99v32_live_snapshot',args,12000);
+ if(!r?.ok||r.data?.ok!==true||!r.data.finance?.banks)throw Error('تعذر الوصول للنسب المباشرة في المركزية. لا يمكن اعتماد حسبة من بيانات قديمة.');
+ if(scope!==rateScope||key!==sourceKey()||!f99QuotaIsCurrent(scope.ctx))throw Error('تعذر الوصول للنسب المباشرة في المركزية. لا يمكن اعتماد حسبة من بيانات قديمة.');
+ if(target&&!force&&foregroundAtStart!==scope.foreground)return true; // an older poll cannot replace a financial read
+ if(target){
+  const banks=r.data.finance.banks,valid=o=>o && typeof o==='object' && !Array.isArray(o);
+  if(!valid(banks)||!Object.keys(banks).length||!Object.values(banks).every(valid)||!r.data.finance_revision||r.data.source!=='central_finance_config'||!valid(r.data.package_options)||typeof r.data.logos_unchanged!=='boolean'||!/^[a-f0-9]{64}$/.test(r.data.logo_tag||''))throw Error('تعذر الوصول للنسب المباشرة في المركزية. لا يمكن اعتماد حسبة من بيانات قديمة.');
+  if(r.data.logos_unchanged){
+   if(!previous||previous.tag!==r.data.logo_tag)throw Error('تعذر الوصول للنسب المباشرة في المركزية. لا يمكن اعتماد حسبة من بيانات قديمة.');
+   const keys=Object.keys(banks).filter(k=>Object.hasOwn(banks[k],'logo'));
+   if(keys.length!==previous.logos.size||keys.some(k=>banks[k].logo!==null||!previous.logos.has(k)))throw Error('تعذر الوصول للنسب المباشرة في المركزية. لا يمكن اعتماد حسبة من بيانات قديمة.');
+   for(const k of keys)banks[k].logo=previous.logos.get(k);
+  }else{
+   if(Object.values(banks).some(b=>Object.hasOwn(b,'logo')&&b.logo!==null&&typeof b.logo!=='string'))throw Error('تعذر الوصول للنسب المباشرة في المركزية. لا يمكن اعتماد حسبة من بيانات قديمة.');
+   assetSnapshot={tag:r.data.logo_tag,logos:new Map(Object.entries(banks).filter(([,b])=>Object.hasOwn(b,'logo')).map(([k,b])=>[k,b.logo]))};
+  }
+ }
  const data=r.data, cfg=data.finance,revision=s(data.finance_revision||'')+'|'+JSON.stringify(cfg);
  window.F99BuyoutReview107?.rememberSource(cfg);
  if(revision!==lastRef){
@@ -24422,7 +24447,7 @@ async function refresh(force=false){
  }
  if(key){options.products[key]=data.package_options&&typeof data.package_options==='object'?data.package_options:{}}
  liveAt=Date.now();return true;
- })().finally(()=>{loading=null});return loading;
+ })().finally(()=>{if(rateFlights.get(lane)===work)rateFlights.delete(lane);});rateFlights.set(lane,work);return work;
 }
 window.F99V32Refresh=refresh;
 window.F99V32BeforeFinance=async (kind,request={})=>{try{

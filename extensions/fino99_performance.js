@@ -14,7 +14,7 @@
     f99v25_public_completion_offers: Object.freeze({ ttl: 5000, args: [] }),
     f99v27_preflight: Object.freeze({ ttl: 0, args: [] }),
     // essential: never answered by the local 402 cooldown (finance must reach central).
-    f99v32_live_snapshot: Object.freeze({ ttl: 0, args: ['p_package_key'], essential: true }),
+    f99v32_live_snapshot: Object.freeze({ ttl: 0, args: ['p_package_key','p_logo_tag','p_rate_lane'], essential: true }),
     // r22: exact read-only definitions audited in DELIVERY_21 schema (voice in EPS).
     // These reads previously fenced one another as unknown writes at startup,
     // causing 5–8 identical settings downloads. No settled cache for these RPCs.
@@ -211,6 +211,8 @@
       const descriptor = Object.getOwnPropertyDescriptor(args, key);
       if (!descriptor || !descriptor.enumerable || !Object.prototype.hasOwnProperty.call(descriptor, 'value')) return null;
       const value = descriptor.value;
+      if (key === 'p_rate_lane' && !['calculation','background'].includes(value)) return null;
+      if (key === 'p_logo_tag' && (typeof value !== 'string' || (value !== '' && !/^[a-f0-9]{64}$/.test(value)))) return null;
       if (key === 'p_read_view' && !['platform_identity','fino99_owner_experience','package_names'].includes(value)) return null;
       if (key === 'p_package_key' && (typeof value !== 'string' || value.length > 120 || (value !== '' && !/^[A-Za-z0-9_:-]+$/.test(value)))) return null;
       if ((key === 'p_entry_token' || key === 'p_device_id') && (typeof value !== 'string' || value.length < 8 || value.length > 256)) return null;
