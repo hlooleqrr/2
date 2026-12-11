@@ -10080,7 +10080,22 @@ function resetFINOSmartPortal(){
   }
   if(scope==='buyout'){
     finoPortal.strictServiceScope='buyout';
-    setTimeout(()=>startFINOPortalBuyout(),20);
+    // F99-NAME-LAUNCH0239: finish this accepted-name task before the native start.
+    // No timer/render turn between resetting the empty chat and its first message.
+    // The original start retains every quota, session, scope and feature wrapper.
+    const launchEntry=finoCentralRestoreEntry?.();
+    const launchRecord=activeAccess?.record;
+    const launchPackage=launchRecord?.centralData?.config?.f99x;
+    const immediate=launchRecord?.central===true && !launchRecord.owner &&
+      (launchPackage?.effective_package_key||launchPackage?.store_package_key||launchPackage?.package_key)==='pkg-e5ae5ee6-47b0-4ad8-bc25-f6b51408d5e8' &&
+      !!cleanClientName(clientName) && !!launchEntry?.entryToken;
+    if(immediate){
+      const launchToken=launchEntry.entryToken,launchDevice=launchEntry.deviceId,launchPortal=finoPortal;
+      queueMicrotask(()=>{const current=finoCentralRestoreEntry?.();
+        if(current?.entryToken===launchToken && current?.deviceId===launchDevice && finoPortal===launchPortal)
+          startFINOPortalBuyout();
+      });
+    }else setTimeout(()=>startFINOPortalBuyout(),20);
     return;
   }
   if(finoPortal.trial){
@@ -10732,19 +10747,8 @@ function renderFINOPortalRankings(out){
       <p class="f99-ro-help">قارن بين جهات التمويل واختر العرض اللي يناسبك</p>
       <div class="portal-rank-list">${out.map((r,i)=>{
         const bank=bankData(String(r.key||'').toUpperCase())||BANKS.find(b=>b.name===r.name||b.short===r.name);
-        // Card-only: use evaluated result counts, never extract a promise from promotional text.
-        // Reuse the existing no-I/O, server-clock source evaluator; review grace is NOT payment deferral.
-        const waiver=Number(r.waiverMonths),deferred=Number(r.deferMonths),base=Number(r.baseTermMonths),paid=Number(r.actualPayments);
-        const source=r._f99Review107?.descriptor,originalReview=r._f99Review107?.review;let review=null;
-        try{if(source)review=window.F99Review107?.evaluate(source);}catch(_){/* uncertain benefit stays absent */}
-        const approved=r.featureEnabled===true&&r.policyEligible===true&&source?.financeType==='personal'&&source.key?.startsWith('personal|')&&String(source.bankId)===String(r.key)&&originalReview?.key===source.key&&review?.key===source.key&&review.state==='active'&&review.stopped!==true&&String(review.sourceBank)===String(r.key)&&Number.isFinite(r.rate)&&Number(source.rate)===r.rate&&Number(review.rate)===r.rate;
-        // No structured condition evaluator exists for these free-text fields. Do not assert them.
-        const unconditional=![r.featureTitle,r.featureCopy,r.adminNote].some(v=>String(v||'').trim());
-        const validTerm=Number.isInteger(base)&&base>0&&Number.isInteger(paid)&&paid>0;
-        const appliedWaiver=approved&&unconditional&&validTerm&&Number.isInteger(waiver)&&waiver>0&&waiver<base&&deferred===0&&paid===base-waiver;
-        const appliedDeferral=approved&&unconditional&&validTerm&&Number.isInteger(deferred)&&deferred>0&&deferred<=base&&waiver===0&&paid===base;
-        const count=appliedWaiver?waiver:appliedDeferral?deferred:0;
-        const benefit=count?`${appliedWaiver?'إعفاء':'تأجيل'} ${count===1?'قسط واحد':count===2?'قسطين':`${count} ${count<=10?'أقساط':'قسطًا'}`}`:'';
+        // Approved source text is separate from calculated waiver/defer months; no prose-to-money inference.
+        const benefit=window.F99BuyoutReview107?.benefitText(r,{salary:finoPortal.data?.salary,customerType:finoPortal.data?.customerType})||'';
         return `<button type="button" class="portal-rank f99-ro-card" onclick="F99BuyoutReview107.armDetails(event,${i});showFINOPortalRank(${i})">
           <span class="f99-ro-brand">${bank?.logo?`<span class="f99-ro-logo"><img width="54" height="34" src="${portalEsc(bank.logo)}" alt=""></span>`:''}<span class="f99-ro-id"><span class="f99-ro-name">${portalEsc(r.name)}</span></span><span class="f99-ro-order">المرشح ${ranks[i]||String(i+1)}</span></span>
           <span class="f99-ro-hero"><span class="f99-ro-cash"><span>كم يصفّي لك كاش؟</span><bdi>${money(r.cashAfterDebt)}</bdi></span>${benefit?`<span class="f99-ro-benefit">${portalEsc(benefit)}</span>`:''}</span>
@@ -32572,7 +32576,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 <link rel="stylesheet" href="./extensions/fino99_exec_chat.css?v=20261115r18">
 <script src="./extensions/fino99_calc_policy.js?v=20261117r25"></script>
 <!-- R107 PERSONAL buyout review integration: scoped, source-backed, no meter changes. -->
-<script src="./extensions/fino99_review_buyout107.js?v=review1626-0eb2233def22b657"></script>
+<script src="./extensions/fino99_review_buyout107.1dca2149d909aa31.js"></script>
 <script src="./extensions/fino99_rate_manager.js?v=20261116r22J"></script>
 <script src="./extensions/fino99_lazy22.js?v=20261117r25"></script>
 
@@ -32700,7 +32704,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 <script id="f99calc-local-build-gate">window.F99CalcCommitBuildEnabled=true; /* LOCAL CANDIDATE ROUTING ONLY; never server authorization. */</script>
 <script src="./extensions/fino99_maintenance_print.js?v=od-894a469311b5faf2"></script>
 <script src="./extensions/fino99_calc_commit.588fb4a898023b98.js"></script>
-<script src="./extensions/fino99_identity22.999b32eab8379035.js"></script>
+<script src="./extensions/fino99_identity22.ab6f77d2c681af0d.js"></script>
 <script src="./extensions/fino99_owner_smart_receipt.a0325f49999cc336.js"></script>
 <script src="./extensions/fino99_package_options22.js?v=20261117r34a"></script>
 <!-- r38: owner desk, appointments board, contracts & payments, client contract gate (additive). -->
@@ -33489,7 +33493,7 @@ w.F99R104={personalSource,personalPlans,version:'R106',start,submit,answer,notic
 #finoBotChat .f25-menu .f99-current-grid>details,#finoBotChat .f25-menu .f99-current-grid>[data-f99-bronze-complete]{grid-column:1/-1}
 #finoBotChat .f25-menu .f99-current-grid>button[onclick^="F99V41Ask('installment',"]{grid-column:2}
 #finoBotChat .f25-menu .f99-current-grid>button:is([onclick^="F99V41Ask('rate',"],[onclick="F99V37BeginAdjust('installment')"],[onclick="F99R34BeginTerm()"],[onclick="F99V37Reset()"]){grid-column:1}
-#finoBotChat .f25-menu .f99-current-grid>button:is([onclick^="F99V41Ask('profit',"],[onclick="F99V37BeginAdjust('cash')"],[onclick="F99V37BeginAdjust('principal')"],[onclick="F99V38NextBank()"]){grid-column:2}
+#finoBotChat .f25-menu .f99-current-grid>button:is([onclick^="F99V41Ask('profit',"],[onclick="F99V37BeginAdjust('cash')"],[onclick="F99V37BeginAdjust('principal')"],[onclick="F99V38NextBank()"],[onclick^="F99V41Ask('fees',"]){grid-column:2}
 #finoBotChat .f25-menu .f99-current-grid>.f49-more-actions{display:grid;grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr));gap:inherit;padding:0}
 #finoBotChat .f25-menu .f99-current-grid>.f49-more-actions>button{min-width:0}
 #specialistBotPage.f99-smart-personal .f25-end{margin-top:10px}
@@ -34198,5 +34202,28 @@ if(d.readyState==='loading')d.addEventListener('DOMContentLoaded',mount,{once:tr
 #specialistBotPage.f99-smart-personal[data-f99-buyout-scroll] .viewport{height:var(--f99-scroll-height,100dvh)!important;max-height:var(--f99-scroll-height,100dvh)!important}
 </style>
 <script src="./extensions/fino99_buyout_scroll0213.js?v=a99e80e2ce5df118"></script>
+<style id="f99-buyout-keyboard0239-css">
+/* Native-keyboard-only chrome. Closing/blur restores the original 0213 layout. */
+#specialistBotPage.f99-smart-personal[data-f99-buyout-scroll][data-f99-buyout-keyboard] .header{min-height:44px!important;height:44px!important;flex-direction:row!important;gap:10px!important;padding:3px 48px!important}
+#specialistBotPage.f99-smart-personal[data-f99-buyout-scroll][data-f99-buyout-keyboard] .header .brand-name{font-size:18px!important;line-height:1.2!important}
+#specialistBotPage.f99-smart-personal[data-f99-buyout-scroll][data-f99-buyout-keyboard] .f99-smart-service{font-size:12px!important;line-height:1.3!important}
+#specialistBotPage.f99-smart-personal[data-f99-buyout-scroll][data-f99-buyout-keyboard] .smart-back{top:var(--f99-scroll-top,0px)!important;min-height:44px!important;height:44px!important}
+#specialistBotPage.f99-smart-personal[data-f99-buyout-scroll][data-f99-buyout-keyboard] #f99v23-live-status{margin:3px 8px!important;padding:3px 7px!important;gap:1px 7px!important;border-radius:8px!important;font-size:11px!important;line-height:1.4!important}
+#specialistBotPage.f99-smart-personal[data-f99-buyout-scroll][data-f99-buyout-keyboard] #f99v23-live-status .f23-meter{flex:0 0 36px!important;width:36px!important;min-width:36px!important;height:3px!important;margin:0!important;align-self:center!important}
+#specialistBotPage.f99-smart-personal[data-f99-buyout-scroll][data-f99-buyout-keyboard] .portal-topbar{padding:0 8px!important;gap:5px!important}
+#specialistBotPage.f99-smart-personal[data-f99-buyout-scroll][data-f99-buyout-keyboard] .portal-mini{height:44px!important;min-height:44px!important;padding:4px 9px!important;font-size:12px!important}
+#specialistBotPage.f99-smart-personal[data-f99-buyout-scroll][data-f99-buyout-keyboard] .portal-chat{padding:2px 10px 10px!important}
+#specialistBotPage.f99-smart-personal[data-f99-buyout-scroll][data-f99-buyout-keyboard] .portal-composer{flex:none!important;padding:4px 8px!important;gap:2px!important}
+#specialistBotPage.f99-smart-personal[data-f99-buyout-scroll][data-f99-buyout-keyboard] .portal-input-row{gap:6px!important}
+#specialistBotPage.f99-smart-personal[data-f99-buyout-scroll][data-f99-buyout-keyboard] .portal-input,#specialistBotPage.f99-smart-personal[data-f99-buyout-scroll][data-f99-buyout-keyboard] .portal-send{height:44px!important;min-height:44px!important}
+#specialistBotPage.f99-smart-personal[data-f99-buyout-scroll][data-f99-buyout-keyboard] :is(input:not([type]),input[type="text"],input[type="number"],input[type="tel"],input[type="email"],input[type="url"],input[type="search"],input[type="password"],textarea,[contenteditable="true"],[contenteditable="plaintext-only"]){font-size:16px!important}
+#specialistBotPage.f99-smart-personal[data-f99-buyout-scroll][data-f99-buyout-keyboard] .portal-helper{font-size:10px!important;line-height:1.4!important}
+/* Footer dates/support return unchanged as soon as the native keyboard closes. */
+#specialistBotPage.f99-smart-personal[data-f99-buyout-scroll][data-f99-buyout-keyboard] .live-footer{display:none!important}
+/* A focused answer must be >=16px before iOS decides whether to auto-zoom. */
+#specialistBotPage.f99-smart-personal[data-f99-buyout-scroll] :is(#finoBotChat,#portalComposer) :is(input:not([type]),input[type="text"],input[type="number"],input[type="tel"],input[type="email"],input[type="url"],input[type="search"],input[type="password"],textarea,[contenteditable="true"],[contenteditable="plaintext-only"]):focus{font-size:16px!important}
+</style>
+<script src="./extensions/fino99_buyout_keyboard0239.e2af6426d88709ca.js"></script>
+<script src="./extensions/fino99_name_keyboard0239.ee3da0a085c28b4a.js"></script>
 </body>
 </html>
