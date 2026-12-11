@@ -10,7 +10,7 @@
   // Financial snapshots are deliberately NEVER served from a settled cache.
   const policies = Object.freeze({
     // R93: 20 s settled settings; owner writes still invalidate at dispatch and success.
-    fino_public_settings: Object.freeze({ ttl: 20000, args: [] }),
+    fino_public_settings: Object.freeze({ ttl: 20000, args: ['p_read_view'] }),
     f99v25_public_completion_offers: Object.freeze({ ttl: 5000, args: [] }),
     f99v27_preflight: Object.freeze({ ttl: 0, args: [] }),
     // essential: never answered by the local 402 cooldown (finance must reach central).
@@ -211,6 +211,7 @@
       const descriptor = Object.getOwnPropertyDescriptor(args, key);
       if (!descriptor || !descriptor.enumerable || !Object.prototype.hasOwnProperty.call(descriptor, 'value')) return null;
       const value = descriptor.value;
+      if (key === 'p_read_view' && !['platform_identity','fino99_owner_experience','package_names'].includes(value)) return null;
       if (key === 'p_package_key' && (typeof value !== 'string' || value.length > 120 || (value !== '' && !/^[A-Za-z0-9_:-]+$/.test(value)))) return null;
       if ((key === 'p_entry_token' || key === 'p_device_id') && (typeof value !== 'string' || value.length < 8 || value.length > 256)) return null;
       clean[key] = value;

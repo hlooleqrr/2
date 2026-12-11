@@ -6708,7 +6708,7 @@ body:has(#page1.active)>.app>.ambient { display:none !important; }
 <script src="./extensions/bank_followup17.js?v=20261117r24"></script>
 <script src="./extensions/bank_followup17_bootstrap.js?v=20261117r34a"></script>
 <script src="./extensions/fino99_session_security.def87c9276daa182.js"></script>
-<script src="./extensions/fino99_performance.js?v=p1900-0a533101b5457d57"></script>
+<script src="./extensions/fino99_performance.js?v=entry-ccbccdd6ff6a0289"></script>
 <script src="./extensions/fino99_source_gate107.js?v=r107-b627f2244a6a74d2"></script>
 <script src="./extensions/fino99_review107_calendar.js?v=r107-a334dc17f0492fe6"></script>
 <script src="./extensions/fino99_review107.js?v=review90-cedd356369077ace"></script>
@@ -9392,15 +9392,22 @@ async function finoCentralRuntime(retrySettings=false){
   if(!e?.entryToken)return {ok:true,local:true};
   const token=e.entryToken, device=e.deviceId||finoCentralDeviceId(), epoch=f99QuotaSessionEpoch;
   const current=()=>{const v=finoCentralRestoreEntry();return epoch===f99QuotaSessionEpoch && v?.entryToken===token && (v.deviceId||finoCentralDeviceId())===device;};
-  const read=()=>finoRpc('fino_client_runtime',{p_entry_token:token,p_device_id:device});
+  const record=activeAccess?.record, knownKey=record?.centralData?.config?.f99x?.store_package_key, services=record?.centralData?.allowed_services;
+  // The first entry can have only server-issued service scopes; the RPC itself checks the actual paid package.
+  const compact=record?.central && !record.owner && (knownKey==='pkg-e5ae5ee6-47b0-4ad8-bc25-f6b51408d5e8' || (!knownKey && Array.isArray(services) && services.length===1 && services[0]==='bot_buyout'));
+  const args={p_entry_token:token,p_device_id:device,...(compact?{p_read_view:'buyout_entry_v1'}:{})};
+  const read=()=>finoRpc('fino_client_runtime',args);
+  const valid=d=>d?.ok===true && typeof d.code?.id==='string' && Array.isArray(d.code.allowed_services) && d.code.config!==null && typeof d.code.config==='object' && !Array.isArray(d.code.config);
+  const incomplete=r=>r?.ok===true && r.data?.ok!==false && !r.data?.reason && !r.data?.error && !valid(r.data);
   let r=await read();
   if(!current())return {ok:false,stale:true};
-  if(retrySettings && window.F99SessionSecurity?.statementTimeout(r)){
+  if(retrySettings && (window.F99SessionSecurity?.statementTimeout(r) || (compact && (r?.network===true || incomplete(r))))){
     r=await read(); // never reopen the code or retry a financial operation
     if(!current())return {ok:false,stale:true};
   }
   if(!r.ok)return r;
   if(r.data?.ok===false)return {ok:false,data:r.data};
+  if(compact && !valid(r.data))return {ok:false,...(incomplete(r)?{network:true}:{}),data:r.data};
   // Refresh the customer-scoped package from the authenticated central session.
   // Do not overwrite the owner's local preview or finance calculations.
   if(r.data?.code && activeAccess?.record?.central && !activeAccess.record.owner){
@@ -14193,7 +14200,7 @@ function applyFINIUMIdentity(){
 async function loadPublicFINIUMIdentity(){
   loadLocalFINIUMIdentity();
   try{
-    const r=await finoRpc('fino_public_settings',{});
+    const r=await finoRpc('fino_public_settings',{p_read_view:'platform_identity'});
     const v=r?.data?.settings?.platform_identity||r?.data?.platform_identity;
     if(v){finiumIdentity=normalizeFINIUMIdentity(v);f99LocalStorage.setItem(FINIUM_IDENTITY_KEY,JSON.stringify(finiumIdentity));applyFINIUMIdentity()}
   }catch(e){}
@@ -18563,7 +18570,7 @@ try{
 }
 let f99TipIndex=0;
 setInterval(()=>{const p=f99ExperienceState;if(!p.enabled||!p.tips.length)return;const el=document.getElementById('f99OwnerTicker');if(el){el.textContent=p.tips[f99TipIndex%p.tips.length];f99TipIndex++;}},8500);
-async function f99SyncExperience(){try{const r=await finoRpc('fino_public_settings',{},12000);if(r.ok&&r.data?.settings?.fino99_owner_experience)f99ApplyExperience(r.data.settings.fino99_owner_experience);}catch(e){}}
+async function f99SyncExperience(){try{const r=await finoRpc('fino_public_settings',{p_read_view:'fino99_owner_experience'},12000);if(r.ok&&r.data?.settings?.fino99_owner_experience)f99ApplyExperience(r.data.settings.fino99_owner_experience);}catch(e){}}
 setTimeout(()=>{f99ApplyExperience(f99ExperienceState);f99SyncExperience()},400);
 setInterval(()=>{if(!document.hidden)f99SyncExperience()},30000);
 /* contractual capture / confirmation within customer view */
@@ -23397,7 +23404,7 @@ function publicHome(){
  const heading=entry.querySelector('label[for="password"]');if(heading)heading.textContent='أدخل كود الاشتراك';
 }
 function ownerTile(){const grid=$('ownerHub')?.querySelector('.owner-grid');if(!grid||$('f24-owner-tile'))return;const btn=el('button','owner-tile');btn.id='f24-owner-tile';btn.type='button';btn.append(el('span','owner-icon','▧'),el('b','', 'مركز التصميم والعقود'),el('small','', 'قوالب النتائج وPDF ومعاينة الباقات في مكان واحد'));btn.onclick=()=>window.F99V24OpenStudio('card');grid.prepend(btn)}
-async function cachePublishedPackages(){try{const d=await rpc('fino_public_settings');window.F99V24PackagesCache=(d.settings?.f99x_storefront?.products||[]).map(p=>({key:p.key,name:p.name})).filter(p=>p.key); }catch{window.F99V24PackagesCache=[]}}
+async function cachePublishedPackages(){try{const d=await rpc('fino_public_settings',{p_read_view:'package_names'});window.F99V24PackagesCache=(d.settings?.f99x_storefront?.products||[]).map(p=>({key:p.key,name:p.name})).filter(p=>p.key); }catch{window.F99V24PackagesCache=[]}}
 // A PDF is protected by the existing contract session on the server; never expose data in public settings.
 window.F99V24EnhanceContractClient=async()=>{
 /* F99WAIT0736-LEGACY: f99v24-studio-app; inert until a named foreground await. */
@@ -33267,7 +33274,7 @@ w.F99R104={personalSource,personalPlans,version:'R106',start,submit,answer,notic
  diag:()=>({step:P()?.step||null,state:S?JSON.parse(JSON.stringify(S)):null,car:car?JSON.parse(JSON.stringify(car)):null,last:lastCalc?JSON.parse(JSON.stringify(lastCalc)):null,marker:P()?.data?.f104||null,cfg:serialize(C)})};
 })(window);
 </script>
- <script src="./extensions/fino99_personal_render_model.js?v=f2030-f6e37870b7205962"></script>
+ <script src="./extensions/fino99_personal_render_model.js?v=entry-a8b7769fde4c4415"></script>
 <script>window.F99PersonalOnDemandBuildEnabled=true; /* Issuance OFF; dual readers remain available after rollback. */</script>
 <script src="./extensions/fino99_personal_ondemand.685bbef3d4efa9ef.js"></script>
 <!-- R23 presentation-only enhancement: no calculator, inventory, or session modifications. -->

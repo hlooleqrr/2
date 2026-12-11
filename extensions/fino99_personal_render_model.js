@@ -27,7 +27,8 @@
  async function prepare(rows,input){
   if(!Array.isArray(rows)||!rows.length||rows.length>100||!w.F99V50PersonalInputs||!w.F99V24PersonalInputs||!w.F99R104)fail('NATIVE_DEPENDENCY');
   const before=canonical([rows,input]),person=typeof clientName==='undefined'?'':cleanClientName(clientName),scenario=w.F99V50ActorState?.getScenario?.()||'';
-  const full=await w.F99V50PersonalInputs(),studio=await w.F99V24PersonalInputs(rows);delete full.platformQR;delete full.servicesQR;
+  const target=typeof activeAccess!=='undefined' && activeAccess?.record?.central && !activeAccess.record.owner && activeAccess.record.centralData?.config?.f99x?.store_package_key==='pkg-e5ae5ee6-47b0-4ad8-bc25-f6b51408d5e8';
+  const [full,studio]=target?await Promise.all([w.F99V50PersonalInputs(),w.F99V24PersonalInputs(rows)]):[await w.F99V50PersonalInputs(),await w.F99V24PersonalInputs(rows)];delete full.platformQR;delete full.servicesQR;
   const designKeys=['title','custom_title','legal','contact','legal_override','contact_override','positions','extra'];full.design=Object.fromEntries(designKeys.filter(k=>Object.hasOwn(full.design,k)).map(k=>[k,full.design[k]]));
   if(before!==canonical([rows,input])||person!==(typeof clientName==='undefined'?'':cleanClientName(clientName))||scenario!==(w.F99V50ActorState?.getScenario?.()||''))fail('STATE_CHANGED');
   const date=new Date(),p={person,scenario,notes:{customer:getClientCustomNote(),low_debt:fino99LowDebtNoticeText(Number(input.earlySettlement||0)),legal:smartLegalNoticeText()},service_fee:{enabled:includeServiceFees(),amount:serviceFeesAmount()},calculated_at:date.toISOString(),
