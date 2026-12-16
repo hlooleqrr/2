@@ -10739,6 +10739,16 @@ async function runFINOPortalBuyout(){
   return true;
   }finally{if(!f99WaitDone0736)f99Wait0736.fail();}
 }
+function f99SabBuyoutNotice(key,salary){
+  if(key!=='SAB'||!(Number(salary)>0 && Number(salary)<10000))return '';
+  return '<span class="sab-buyout-note" dir="rtl" style="display:block;white-space:normal;line-height:1.6;font-size:13px;font-weight:600;margin-top:6px;color:inherit">قد يشترط البنك ألا يقل راتبك عن 10,000 ريال لقبول طلب شراء المديونية، يرجى التحقق من البنك.</span>';
+}
+function f99PersonalPayoff(kind,title,settlement){
+  return kind==='general' && title!=='mortgage' && Number(settlement)>0;
+}
+function f99SmartSabNotice(r){
+  return f99PersonalPayoff(r?.financeKind,r?.titleMode,r?.earlySettlement)?f99SabBuyoutNotice(r?.bank?.id,r?.salary):'';
+}
 function renderFINOPortalRankings(out){
   if(f99BronzeReviewAccess()&&window.F99V32MainAccess?.()?.packageKey==='pkg-e5ae5ee6-47b0-4ad8-bc25-f6b51408d5e8'){
     const ranks=['الأول','الثاني','الثالث','الرابع','الخامس','السادس','السابع','الثامن','التاسع','العاشر','الحادي عشر','الثاني عشر'];
@@ -10754,6 +10764,7 @@ function renderFINOPortalRankings(out){
           <span class="f99-ro-hero"><span class="f99-ro-cash"><span>كم يصفّي لك كاش؟</span><bdi>${money(r.cashAfterDebt)}</bdi></span>${benefit?`<span class="f99-ro-benefit">${portalEsc(benefit)}</span>`:''}</span>
           <span class="f99-ro-pair"><span><span>قسطك الشهري</span><bdi>${money(r.installment)}</bdi></span><span><span>مدة التمويل</span><bdi>${portalEsc(r.actualPayments)} شهر</bdi></span><span><span>هامش الربح</span><bdi>${fmt(r.rate)}%</bdi></span></span>
           ${window.F99BuyoutReview107?.notice(r)||''}<span class="f99-ro-cta">شاهد تفاصيل التمويل<span aria-hidden="true">←</span></span>
+          ${f99SabBuyoutNotice(r.key,finoPortal.data?.salary)}
         </button>`;}).join('')}</div>
       <p class="f99-ro-foot">العروض تقديرية وتخضع لشروط جهات التمويل</p>
     </div>`;
@@ -10764,7 +10775,7 @@ function renderFINOPortalRankings(out){
     <div class="portal-rank-list">${out.map((r,i)=>`
       <button type="button" class="portal-rank" onclick="F99BuyoutReview107.armDetails(event,${i});showFINOPortalRank(${i})">
         <span class="num">${i+1}</span>
-        <span><b>${portalEsc(r.name)}</b><small>صافي الكاش ${money(r.cashAfterDebt)} • القسط ${money(r.installment)}</small>${window.F99BuyoutReview107?.notice(r)||''}</span>
+        <span><b>${portalEsc(r.name)}</b><small>صافي الكاش ${money(r.cashAfterDebt)} • القسط ${money(r.installment)}</small>${window.F99BuyoutReview107?.notice(r)||''}${f99SabBuyoutNotice(r.key,finoPortal.data?.salary)}</span>
         <strong>${fmt(r.rate)}%</strong>
       </button>`).join('')}</div>
   </div>`;
@@ -10868,7 +10879,7 @@ function showFINOPortalRank(index){
   portalUser(r.name);
   const detailHtml=`<div class="portal-result">
     <div class="portal-result-head"><b>${portalEsc(r.name)}</b><span>تفاصيل العرض</span></div>
-    ${window.F99BuyoutReview107?.notice(r)||''}${window.F99BuyoutReview107?.status(r)||''}
+    ${window.F99BuyoutReview107?.notice(r)||''}${window.F99BuyoutReview107?.status(r)||''}${f99SabBuyoutNotice(r.key,finoPortal.data?.salary)}
 
     <div class="portal-cash-hero">
       <small>صافي الكاش المتوقع بعد سداد المديونية</small>
@@ -11583,6 +11594,7 @@ async function runFINOPortalSmart(){
   f99Wait0736.phase('recommend');
   portalAssistant(`<div class="portal-result">
     <div class="portal-result-head"><b>${portalEsc(r.displayTitle||'الحاسبة الذكية')}</b><span>${portalEsc(r.bank?.name||d.bankName||'')}</span></div>
+    ${f99SmartSabNotice(r)}
     <div class="smart-result-ratio"><span>نسبة الاستقطاع المستخدمة${r.hasMortgage?' • يوجد عقاري قائم':''}</span><b>${fmt(r.deductionPercent)}%</b></div>
     ${r.hasMortgage?`<div class="portal-note">أعلى قسط عقاري محتسب: ${money(r.mortgageObligation)} • الالتزامات الأخرى: ${money(r.external)} • المتاح لقسط جديد: ${money(r.availableAfterOther)}</div>`:''}
     ${Number(r.salary||0)>=25000?`<div class="portal-note">${portalEsc(smartRatio80NoteText(r))}</div>`:''}
@@ -12108,6 +12120,7 @@ function renderFINOAIRankingCard(r,rank){
       <div class="bot-ai-stat"><small>الأرباح</small><b>${money(r.totalProfit)}</b></div>
       <div class="bot-ai-stat"><small>الأقساط الفعلية</small><b>${r.actualPayments} شهر</b></div>
     </div>
+    ${f99SabBuyoutNotice(r.key,finoAIState.lastBuyoutSalary)}
     ${r.policyWarning?`<div class="bot-ai-image-note">${r.policyWarning}</div>`:''}
     <div class="bot-ai-actions">
       <button class="bot-ai-primary" type="button" onclick="openFINOAIBuyoutRank(${rank})">فتح التفاصيل الكاملة</button>
@@ -12119,7 +12132,7 @@ function renderFINOAIRankingsSummary(list){
   return `<div class="bot-ai-result">
     <div class="bot-ai-result-head"><b>ملخص الترشيحات</b><span>${list.length} عروض</span></div>
     <div class="bot-rate-list">
-      ${list.map((r,i)=>`<div class="bot-rate-line"><span>${i+1}. ${r.name} • صافي ${money(r.cashAfterDebt)}</span><b>${fmt(r.rate)}%</b></div>`).join('')}
+      ${list.map((r,i)=>`<div class="bot-rate-line"><span>${i+1}. ${r.name} • صافي ${money(r.cashAfterDebt)}</span><b>${fmt(r.rate)}%</b>${f99SabBuyoutNotice(r.key,finoAIState.lastBuyoutSalary)}</div>`).join('')}
     </div>
   </div>`;
 }
@@ -12134,6 +12147,7 @@ function renderFINOAISmartCard(r){
       <div class="bot-ai-stat"><small>إجمالي الأرباح</small><b>${money(r.profit)}</b></div>
       <div class="bot-ai-stat"><small>المدة</small><b>${r.months} شهر</b></div>
     </div>
+    ${f99SmartSabNotice(r)}
     <div class="bot-ai-actions">
       <button class="bot-ai-primary" type="button" onclick="openFINOAISmartFullResult()">فتح الحسبة النهائية</button>
     </div>
@@ -12166,6 +12180,7 @@ async function executeFINOAIBuyout(args){
   finoAIState.lastMode='buyout';
   finoAIState.lastInput={salary,earlySettlement:settlement,externalObligations:external,customerType:type,salaryBankId:bankId,months};
   finoAIState.lastRankings=results;
+  finoAIState.lastBuyoutSalary=salary;
   return {ok:true,results};
 }
 function openFINOAIBuyoutRank(rank){
@@ -12448,6 +12463,7 @@ function renderFINOLocalSmartPreview(data,r){
         <div class="bot-quick-item"><small>جهة العمل</small><b>${FINOLocalCustomerTypeLabel(data.type)}</b></div>
       </div>
       ${impact}
+      ${Number(r.settlement)>0?f99SabBuyoutNotice(data.bankId,data.salary):''}
       <div class="bot-actions">
         <button class="bot-primary" type="button" onclick="openFINOLocalSmartFullResult()">فتح النتيجة الكاملة</button>
       </div>
@@ -13727,6 +13743,7 @@ async function calculateSmartPersonal(fromResult=false,f99InheritedWait0736=null
   result.innerHTML=`
     ${name?`<div class="personal-greeting">${personalizedGreeting().replace(/[☀️🌤️🌙✨]/g,'').trim()} • ${smartEffectiveTitle()||'نتيجة الحاسبة الذكية'}</div>`:''}
 
+    ${f99SmartSabNotice(smartLastResult)}
     <div class="cash-hero${smartCashClass}">
       <div class="cash-label">النتيجة الأهم للعميل</div>
       <div class="cash-title">${smartResultCashTitle(smartLastResult)}</div>
@@ -15932,6 +15949,7 @@ function renderResults(salary,earlySettlement,externalObligations,out){
     ${best.offerExpiry?`<div class="offer-expiry-notice">⏳ هذا العرض محدد حتى تاريخ <b>${best.offerExpiry}</b> • تطبق الشروط والأحكام.</div>`:''}
 
     ${window.F99BuyoutReview107?.notice(best)||''}
+    ${f99SabBuyoutNotice(best.key,salary)}
     ${best.policyWarning?`<div class="bank-policy-warning">${best.policyWarning}</div>`:''}
     ${lowDebtNoticeHtml}
 
@@ -16114,7 +16132,7 @@ function renderResults(salary,earlySettlement,externalObligations,out){
     if(b.key==='SNB')notes+=`<div class="note">⭐ الأهلي: <b>إعفاء من أول قسطين</b>؛ لذلك الحسبة على 58 قسطًا فعليًا.</div>`;
     if(b.key==='RAJHI')notes+=`<div class="note">⭐ الراجحي: إمكانية <b>تأجيل قسطين</b> — تأجيل وليس إعفاء.</div>`;
     if(b.key==='ANB')notes+=`<div class="note">📅 العربي الوطني: إمكانية <b>تأجيل قسط أو قسطين</b> حسب شروط العرض.</div>`;
-    if(b.key==='SAB')notes+=`<div class="note">قد يبدأ شراء المديونية في هذا البنك لبعض الجهات من راتب <b>10,000 ريال فأعلى.</b></div>`;
+    if(b.key==='SAB')notes+=f99SabBuyoutNotice(b.key,salary);
 
     h+=`
       <div class="result-bank selectable-result ${idx===0 && selectedResultIndex!==0?'rank-one-alt':''}" role="button" tabindex="0"
@@ -24421,10 +24439,11 @@ window.F99V34CustomQuoteConfig=()=>{const a=access(),key=a.packageKey;return a.c
 
 window.F99V32DesiredInstallment=()=>desiredInstallment;
 window.F99V32GetSignature=()=>{const a=access(),v=Q('salary')?.value||'',d=Q('earlySettlement')?.value||'',o=Q('externalObligations')?.value||'';return JSON.stringify([a.packageKey,v,d,o,window.F99V32Sector?.()||'',window.F99V32SalaryBank?.()||'']);};
+function f99SmartPayoffInput(){return f99PersonalPayoff(smartFinanceKind,smartTitleMode,Q('smartEarlySettlement')?.value)}
 window.F99V32SmartRate=(bank,salary,type)=>{
  // Never replace an owner's explicit scenario manually; only codes use authoritative current bank table.
  if(access().owner||!access().central)return null;
- const r=window.F99V32GetBankRate?.(bank,salary,type);return Number.isFinite(r)?r:null;
+ const r=window.F99V32GetBankRate?.(bank,salary,type,f99SmartPayoffInput());return Number.isFinite(r)?r:null;
 };
 function sourceKey(){return access().packageKey||''}
 const rateFlights=new Map();let rateScope=null,assetSnapshot=null;
@@ -24474,7 +24493,7 @@ window.F99V32BeforeFinance=async (kind,request={})=>{try{
  if(window.__F99V43QuotaExhausted===true&&!access().owner&&request?.recalculate!==true){window.F99V43BlockNewCalculation?.();return false;}
  if(busy)return false;busy=true;
  await refresh(true);
- const a=access();if(kind==='smart'&&a.central&&!a.owner&&typeof smartSelectedBank!=='undefined'&&smartSelectedBank){const sr=window.F99V32GetBankRate?.(smartSelectedBank,N(Q('smartSalary')?.value),typeof smartCustomerType!=='undefined'?smartCustomerType:'government');if(!Number.isFinite(sr)){alert('لا توجد نسبة معتمدة الآن لهذا البنك والقطاع؛ لا يمكن إجراء حسبة من نسبة يدوية قديمة.');return false;}}if(a.central&&!a.owner){const required=kind==='buyout'?['buyout','bot_buyout']:['smart','bot_smart'];
+ const a=access();if(kind==='smart'&&a.central&&!a.owner&&typeof smartSelectedBank!=='undefined'&&smartSelectedBank){const sr=window.F99V32GetBankRate?.(smartSelectedBank,N(Q('smartSalary')?.value),typeof smartCustomerType!=='undefined'?smartCustomerType:'government',f99SmartPayoffInput());if(!Number.isFinite(sr)){alert('لا توجد نسبة معتمدة الآن لهذا البنك والقطاع؛ لا يمكن إجراء حسبة من نسبة يدوية قديمة.');return false;}}if(a.central&&!a.owner){const required=kind==='buyout'?['buyout','bot_buyout']:['smart','bot_smart'];
  const allowed=Array.isArray(a.allowedServices)?a.allowedServices:[];
  if(!required.some(k=>allowed.includes(k))){alert('هذا الكود لا يشمل خدمة '+(kind==='buyout'?'تحويل المديونية':'الحاسبة الذكية')+' أو تعذر التحقق من صلاحيات الكود');return false;}}
  if(kind==='smart'&&!can('reduce_installment')&&typeof smartReducedInstallment!=='undefined')smartReducedInstallment=null;
@@ -24483,7 +24502,7 @@ window.F99V32BeforeFinance=async (kind,request={})=>{try{
 function ownerAndBank(b){
  const config=getFINOAdminConfig(),entry=config?.banks?.[b];return entry&&entry.buyoutEnabled?entry:null;
 }
-window.F99V32GetBankRate=(id,salary,type)=>{try{const p=adminRateForBank(id,Number(salary),type);return p===null?null:Number(p)}catch{return null}};
+window.F99V32GetBankRate=(id,salary,type,personalPayoff=false)=>{try{if(id==='SAB'&&!personalPayoff&&Number(salary)<10000)return null;const p=adminRateForBank(id,Number(salary),type);return p===null?null:Number(p)}catch{return null}};
 window.F99V32ResolveBankOffer=o=>{
  if(!o?.verified)return null;
  const b=(typeof BANKS!=='undefined'?BANKS:[]).find(z=>z.id===o.bank_id||z.id===o.name||z.name===o.name);
@@ -25316,7 +25335,7 @@ function details(r,type){const title=type==='installment'?'تم تخفيض ال�
  const newAmount=type==='installment'?r.installment:type==='principal'?r.principalBeforeFees:r.cashAfterDebt;
  const beforeLine=old!==null&&old!==undefined?`<div class="f38-change"><div><small>قبل التخفيض</small><s>${m(old)} ريال</s></div><div><small>بعد التخفيض</small><b>${m(newAmount)} ريال</b></div></div>`:'';
  const l=[['الجهة المرشحة',r.name],['أصل التمويل قبل الرسوم',m(r.principalBeforeFees)+' ريال'],['الرسوم الإدارية',m(r.adminFee)+' ريال'],['الضريبة على الرسوم الإدارية',m(r.adminVat)+' ريال'],['رسوم السلعة',m(r.commodityFee)+' ريال'],['رسوم بنكية إضافية',m(r.additionalFee)+' ريال'],['الصافي قبل سداد المديونية',m(r.netBeforeDebt)+' ريال'],['السداد المبكر',m(finoPortal?.data?.settlement)+' ريال'],['صافي الكاش بعد السداد',m(r.cashAfterDebt)+' ريال'],['القسط الشهري',m(r.installment)+' ريال'],['مدة التمويل',String(r.actualPayments)+' شهر'],['هامش الربح السنوي',m(r.rate)+'%'],['إجمالي الأرباح',m(r.totalProfit)+' ريال'],['إجمالي الأقساط مع الأرباح',m(r.grossWithProfit)+' ريال']];
- return `<div class="portal-result f38-full"><div class="portal-result-head"><b>${esc(title)} — ${esc(nm())}</b><span>حسبة مبدئية</span></div>${beforeLine}${window.F99BuyoutReview107?.notice(r)||''}${window.F99BuyoutReview107?.status(r)||''}<div class="portal-detail-lines">${l.map(([a,b])=>`<div class="portal-detail-line"><span>${esc(a)}</span><b>${esc(b)}</b></div>`).join('')}</div><small>التاريخ والوقت (الرياض): ${time()} • الأرقام تقريبية وخاضعة لشروط جهة التمويل.</small><div class="portal-chat-actions">${window.F99V38BotStepsHtml?.(Number(selectedResultIndex)||0)||''}</div></div>`;
+ return `<div class="portal-result f38-full"><div class="portal-result-head"><b>${esc(title)} — ${esc(nm())}</b><span>حسبة مبدئية</span></div>${beforeLine}${window.F99BuyoutReview107?.notice(r)||''}${window.F99BuyoutReview107?.status(r)||''}${f99SabBuyoutNotice(r.key,finoPortal.data?.salary)}<div class="portal-detail-lines">${l.map(([a,b])=>`<div class="portal-detail-line"><span>${esc(a)}</span><b>${esc(b)}</b></div>`).join('')}</div><small>التاريخ والوقت (الرياض): ${time()} • الأرقام تقريبية وخاضعة لشروط جهة التمويل.</small><div class="portal-chat-actions">${window.F99V38BotStepsHtml?.(Number(selectedResultIndex)||0)||''}</div></div>`;
 }
 window.F99V38FullResultHtml=details;
 window.F99V38BeforeAdjustment=(kind,r)=>{adjustment={kind,before:kind==='installment'?Number(r.installment):kind==='principal'?Number(r.principalBeforeFees):Number(r.cashAfterDebt)};};
@@ -25351,7 +25370,7 @@ window.F99V38ComparePicker=()=>{if(!inBot()||!canCompare())return note('المق
 };
 window.F99V38CompareNow=()=>{if(!inBot()||!canCompare())return;const lastPicker=[...($('finoBotChat')?.querySelectorAll('.f38-picker')||[])].at(-1);const xs=[...(lastPicker?.querySelectorAll('.f38-cmp:checked')||[])].map(x=>Number(x.value));const sel=[...new Set(xs)];if(sel.length<2||sel.length>4)return note('حدد عرضين على الأقل وأربعة عروض كحد أقصى.');
  const arr=sel.map(i=>results()[i]).filter(Boolean);if(arr.length!==sel.length)return;const lines=[['القسط','installment'],['الصافي','cashAfterDebt'],['هامش الربح','rate'],['الأرباح','totalProfit'],['الإدارية','adminFee'],['الضريبة','adminVat'],['رسوم السلعة','commodityFee']];
- tell(`<div class="f38-table-scroll"><table class="f38-table"><thead><tr><th>البند</th>${arr.map(r=>`<th>${esc(r.name)}${window.F99BuyoutReview107?.notice(r)||''}</th>`).join('')}</tr></thead><tbody>${lines.map(([name,key])=>`<tr><th>${name}</th>${arr.map(r=>`<td>${m(r[key])}${key==='rate'?'%':' ر.س'}</td>`).join('')}</tr>`).join('')}</tbody></table><small>مقارنة تقديرية من نفس نتائج الحسبة وبنسب المالك الحالية. لا تعني عروضًا ملزمة.</small></div>`);
+ tell(`<div class="f38-table-scroll"><table class="f38-table"><thead><tr><th>البند</th>${arr.map(r=>`<th>${esc(r.name)}${window.F99BuyoutReview107?.notice(r)||''}${f99SabBuyoutNotice(r.key,finoPortal.data?.salary)}</th>`).join('')}</tr></thead><tbody>${lines.map(([name,key])=>`<tr><th>${name}</th>${arr.map(r=>`<td>${m(r[key])}${key==='rate'?'%':' ر.س'}</td>`).join('')}</tr>`).join('')}</tbody></table><small>مقارنة تقديرية من نفس نتائج الحسبة وبنسب المالك الحالية. لا تعني عروضًا ملزمة.</small></div>`);
 };
 // Owner controls: code-specific options, without forging a new package or bypassing paid services.
 function element(tag,txt){const n=document.createElement(tag);if(txt!==undefined)n.textContent=txt;return n}
