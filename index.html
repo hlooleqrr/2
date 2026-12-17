@@ -24441,6 +24441,7 @@ window.F99V32DesiredInstallment=()=>desiredInstallment;
 window.F99V32GetSignature=()=>{const a=access(),v=Q('salary')?.value||'',d=Q('earlySettlement')?.value||'',o=Q('externalObligations')?.value||'';return JSON.stringify([a.packageKey,v,d,o,window.F99V32Sector?.()||'',window.F99V32SalaryBank?.()||'']);};
 function f99SmartPayoffInput(){return f99PersonalPayoff(smartFinanceKind,smartTitleMode,Q('smartEarlySettlement')?.value)}
 window.F99V32SmartRate=(bank,salary,type)=>{
+ if(bank==='BSF'&&smartTitleMode==='mortgage')return null;
  // Never replace an owner's explicit scenario manually; only codes use authoritative current bank table.
  if(access().owner||!access().central)return null;
  const r=window.F99V32GetBankRate?.(bank,salary,type,f99SmartPayoffInput());return Number.isFinite(r)?r:null;
